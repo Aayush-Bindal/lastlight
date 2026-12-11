@@ -1,1 +1,17 @@
-.vercel
+/.vercel/
+
+# Keep the original extracts available locally.
+/Sunset-India-0.1/
+/Sunset-India-0.2/
+/Lastlight-Connected-v0.2/
+
+# Local observations, exports, and development files.
+/local-data/
+*.sqlite3
+*.sqlite3-*
+__pycache__/
+*.py[cod]
+/.venv/
+/node_modules/
+.env
+.env.*

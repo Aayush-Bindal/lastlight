@@ -1,0 +1,33 @@
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+
+const pwa = new URL('./lastlight/', import.meta.url);
+const output = new URL('./Lastlight-Forecast.html', import.meta.url);
+const readText = file => readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
+const asset = (name, type) => {
+  const base64 = readFileSync(new URL(name, pwa)).toString('base64');
+  return `data:${type};base64,${base64}`;
+};
+
+const modules = ['model.mjs', 'weather.mjs', 'app.mjs'].map(name =>
+  readText(new URL(name, pwa))
+    .replace(/^import [^\n]+\n/gm, '')
+    .replace(/^export /gm, '')
+    .replace(/^if \('serviceWorker' in navigator[^\n]*\n[^\n]*\n}\n/m, ''),
+);
+
+const html = readText(new URL('index.html', pwa))
+  .replace('<link rel="manifest" href="app.webmanifest">\n', '')
+  .replaceAll('icon-192.png', asset('icon-192.png', 'image/png'))
+  .replaceAll('punjab.webp', asset('punjab.webp', 'image/webp'))
+  .replace('<script type="module" src="./app.mjs"></script>', () =>
+    `<script type="module">\n${modules.join('\n\n')}\n</script>`,
+  );
+
+if (!existsSync(output) || readText(output) !== html) {
+  if (process.argv.includes('--check')) {
+    console.error('Lastlight-Forecast.html is out of sync. Run node build_standalone.mjs.');
+    process.exitCode = 1;
+  } else {
+    writeFileSync(output, html);
+  }
+}
