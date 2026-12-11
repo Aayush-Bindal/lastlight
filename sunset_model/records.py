@@ -4,7 +4,8 @@ import json
 import time
 import sqlite3
 from datetime import date, datetime, timedelta
-from sky import IST, VERSION, coordinates, sunset, sample_points, combine
+from sky import IST, VERSION, coordinates, sunset, sample_points
+from twilight import forecast
 from weather import retrieve
 
 
@@ -65,7 +66,7 @@ def record(db, site, day=None, replay_lead=None, *, get=retrieve,
         if asof >= target:
             raise ValueError("Sunset passed during retrieval, skipping this record")
     lead = (target-asof).total_seconds()/60
-    score = combine(data["models"], data["aod"], day, lead)
+    score = forecast(data,target,bearing,lead)
     item = dict(version=VERSION, kind=kind, site=key, day=day.isoformat(),
                 sunset=target.isoformat(), bearing=bearing, lead_minutes=round(lead,2),
                 asof=asof.isoformat(), saved=saved.isoformat(), data=data, **score)
@@ -151,9 +152,9 @@ def dataset(db, lead=180, kind="live"):
         snap = db.execute("""SELECT payload FROM forecasts WHERE site=? AND day=?
             AND version=? AND kind=? AND target-asof BETWEEN ? AND ?
             ORDER BY asof DESC LIMIT 1""",
-            (v["site"], v["day"], VERSION, kind, 60*lead, 60*(lead+180))).fetchone()
+            (v["site"], v["day"], VERSION, kind, 60*lead, 60*(lead+(0 if kind=='replay' else min(lead,180))))).fetchone()
         if snap:
             item = json.loads(snap["payload"])
-            rows.append(dict(site=v["site"], day=v["day"], f=item["features"],
+            rows.append(dict(site=v["site"], day=v["day"], f=item["features"], mode=item["mode"],
                              y=int(v["vote"]>0)))
     return rows

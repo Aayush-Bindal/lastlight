@@ -3,10 +3,11 @@ import argparse
 import json
 import sqlite3
 import sys
-from datetime import date
+from datetime import date, datetime
+from twilight import forecast
 from pathlib import Path
 
-from sky import SITES, combine, sunset
+from sky import SITES, sunset, sample_points
 from weather import CREDIT
 from records import connect, dataset, rate, record, site_key, import_ratings, backfill
 from learn import compare, fit, corrected
@@ -21,10 +22,13 @@ def demo():
                                  ("mumbai", "2026-11-10", 0, 0)]:
         local = dict(low=0, mid=mid, high=high, rh=70, rain=0)
         for low in (0, .9):
-            path = [dict(low=low, mid=0, high=0)]*3
-            item = combine({"scenario":[local]+path}, None, date.fromisoformat(day), 180)
+            path = [dict(low=low, mid=0, high=0)]*5
+            target,bearing = sunset(date.fromisoformat(day),*SITES[name])
+            m = [local]+path
+            item = forecast(dict(models={"scenario":m}, points=sample_points(*SITES[name],bearing),
+                                 windows={"scenario":{"-15":m,"10":m}}, aod=None),target,bearing,180)
             print(f"{name:10} {day} | sunward low cloud {low:3.0%} | "
-                  f"{item['index']:4.1f}/100 | {item['verdict']}")
+                  f"old {item['legacy_index']:4.1f} | new {item['index']:4.1f}/100 | {item['verdict']}")
     print("Hypothetical paths and humidity. No predictions or labels were saved.")
 
 
@@ -32,9 +36,15 @@ def display(site, item, cached, model):
     print(f"{site} | {item['kind']} | sunset {item['sunset']} | {item['bearing']} degrees")
     print(f"Forecast as of {item['asof']} " + ("(cached)" if cached else ""))
     print(f"Colour index {item['index']}/100 | {item['verdict']} | {item['model_indices']}")
+    if "phases" in item:
+        print(f"{item['mode']} | v0.1 on the same inputs {item['legacy_index']}/100")
+        if item["phases"]:
+            print("Around sunset | " + " | ".join(f"{p['minutes']:+} min {p['index']}" for p in item["phases"]))
+        if item["data"].get("run_utc"):
+            print("Archived cycle",item["data"]["run_utc"],"UTC")
     if model:
         transfer = model["kind"] == "replay" and item["kind"] == "live"
-        if (model["kind"] != item["kind"] and not transfer) or not model["lead"] <= item["lead_minutes"] <= model["lead"]+180:
+        if (model["kind"] != item["kind"] and not transfer) or not model["lead"] <= item["lead_minutes"] <= model["lead"]+min(model["lead"],180):
             print("Candidate skipped. Source or forecast lead outside training window.")
         elif item["day"] <= model["last_day"]:
             print("Candidate skipped. Date overlaps training period.")
@@ -42,8 +52,8 @@ def display(site, item, cached, model):
             features = item["features"]
             if transfer:
                 print("Experimental archive transfer. Excluding aerosols to match historical training.")
-                features = combine(item["data"]["models"], None, date.fromisoformat(item["day"]),
-                                   item["lead_minutes"])["features"]
+                features = forecast(dict(item["data"],aod=None), datetime.fromisoformat(item["sunset"]),
+                                    item["bearing"],item["lead_minutes"])["features"]
             print(f"Experimental learned score {100*corrected(features, model):.1f}/100")
     for note in item["reasons"]+item["data"]["warnings"]:
         print("  -", note)
@@ -54,6 +64,9 @@ def main():
     p.add_argument("--db", default="evenings.sqlite3", help="local data file")
     sub = p.add_subparsers(dest="command", required=True)
     sub.add_parser("demo", help="offline cases, no network or database")
+    audit = sub.add_parser("audit",help="compare both indices on rated dates, no fitted model needed")
+    audit.add_argument("--kind",choices=["live","replay"],default="live")
+    audit.add_argument("--lead",type=int,default=180)
     sub.add_parser("status", help="count saved events and ratings")
     sub.add_parser("import-ratings",help="validate a local CSV and import ratings").add_argument("file",type=Path)
     batch = sub.add_parser("backfill",help="look up archived forecasts for rated evenings")
@@ -118,6 +131,13 @@ def main():
                 count = db.execute("SELECT count(*) FROM forecasts WHERE kind=?", (kind,)).fetchone()[0]
                 print(kind, count, "snapshots |", len(dataset(db,kind=kind)), "rated T-3h events")
             print(db.execute("SELECT count(*) FROM ratings").fetchone()[0], "ratings")
+        elif cmd == "audit":
+            from learn import audit_scores
+            if not 1 <= args.lead <= 1440:
+                raise ValueError("Lead must be 1-1440 minutes")
+            report = audit_scores(dataset(db,args.lead,args.kind))
+            print(json.dumps(report,indent=2))
+            print("Descriptive comparison only. Test a frozen version on later dates before deciding.")
         elif cmd == "train":
             if not 1 <= args.lead <= 1440:
                 raise ValueError("Lead must be 1-1440 minutes")

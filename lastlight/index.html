@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#fcfbf7">
+<title>Lastlight · Patiala</title>
+<link rel="manifest" href="app.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<style>
+*{box-sizing:border-box}
+:root{--paper:#fcfbf7;--ink:#19252b;--rust:#bd3c16;--orange:#f35b27;--muted:#596268;--line:#d6d8d4;color:var(--ink);background:var(--paper);font:100% Arial,Helvetica,sans-serif}
+body{width:min(90%,1190px);margin:0 auto;padding-bottom:max(2rem,env(safe-area-inset-bottom))}
+button,summary{color:inherit;font:inherit;cursor:pointer}
+button{border:0;background:none;padding:0}
+button:focus-visible,summary:focus-visible{outline:3px solid #147e9a;outline-offset:4px}
+header,.brand,nav,.dates,.place,.guide,summary,.scoreline,.when,.look,footer{display:flex;align-items:center}
+header,nav,footer,.when,summary{justify-content:space-between}
+header{padding:1.4rem 0;border-bottom:1px solid var(--line)}
+.brand{gap:.55rem;font-weight:700;letter-spacing:-.065em;font-size:1.65rem}
+.brand svg{width:2.3rem;color:var(--orange)}
+.guide{gap:1rem;color:var(--muted);font-size:.92rem}
+.guide button{border-bottom:1px solid currentColor;color:var(--ink);padding:.12rem 0}
+nav{padding:1rem 0;gap:.6rem}
+.place{font-size:1.07rem;gap:.45rem;letter-spacing:-.025em}
+.place svg{width:1.15rem}
+.dates{gap:1.4rem}
+.dates button{font-size:.95rem;padding:.7rem 0;color:var(--muted);border-bottom:2px solid transparent}
+.dates [aria-pressed=true]{color:var(--ink);border-color:var(--orange)}
+.dates button:hover,.guide button:hover,summary:hover{color:var(--rust)}
+.poster{border-radius:7px;isolation:isolate;overflow:hidden;position:relative;aspect-ratio:3/1;color:#fffaf0;background:#193d55}
+.poster img{position:absolute;inset:0;z-index:-2;width:100%;height:100%;object-fit:cover;object-position:61% 50%}
+.poster:after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(125deg,rgba(0,24,47,.33),transparent 50%)}
+body[data-day="1"] img{filter:saturate(.47) brightness(.87)}
+body[data-day="2"] img{filter:hue-rotate(-13deg) saturate(.85)}
+.caption{padding:clamp(1.4rem,3.2vw,3rem)}
+h1,h2,p,figure{margin:0}
+h1{font-weight:400;font-size:clamp(1rem,1.45vw,1.25rem);letter-spacing:-.02em}
+.time{font-size:clamp(5rem,9.1vw,8.9rem);letter-spacing:-.078em;line-height:1.11;font-weight:400;margin-left:-.045em}
+.time small{font-size:.27em;letter-spacing:-.04em;margin-left:.42em}
+.report{display:grid;grid-template-columns:1fr 2.28fr 1.16fr;align-items:center;gap:4%;padding:2.15rem 0 2.45rem}
+.label,footer{color:var(--muted);font-size:.9rem}
+.scoreline{gap:.45rem;margin-top:.2rem;font-size:clamp(3.7rem,5.1vw,5.1rem);letter-spacing:-.075em;line-height:1}
+.scoreline span{font-size:1.12rem;letter-spacing:-.025em;color:var(--muted);align-self:flex-end;padding-bottom:.35em}
+.meter{width:92%;max-width:185px;height:.65rem;margin-top:.85rem;background:linear-gradient(to right,var(--orange) var(--value,78%),#d8d9d6 0);mask:repeating-linear-gradient(90deg,#000 0 3px,transparent 3px 6px);-webkit-mask:repeating-linear-gradient(90deg,#000 0 3px,transparent 3px 6px)}
+h2{font-size:clamp(1.85rem,3.1vw,2.85rem);font-weight:500;letter-spacing:-.055em;line-height:1.12}
+p{font-size:clamp(1rem,1.38vw,1.15rem);line-height:1.47;color:#465159;max-width:49ch;letter-spacing:-.014em;margin-top:.55rem;text-wrap:pretty}
+.look{gap:1.2rem;justify-content:flex-end}
+.look svg{width:clamp(5.75rem,8.3vw,7.4rem);flex:none}
+.look b{display:block;font-weight:500;font-size:1.48rem;letter-spacing:-.045em;margin:.3rem 0}
+.look span{white-space:nowrap}
+.evening{border-block:1px solid var(--line);padding:1.65rem 0 1.9rem}
+.when h2,summary{font-size:1.24rem;letter-spacing:-.035em}
+.when strong{font-size:1rem;font-weight:400}
+.ribbon{margin-top:1.35rem;position:relative;height:1.5rem;background:linear-gradient(90deg,#ebaa58,#ffbc58 23%,#fe8c43 40%,#f25c32 55%,#c15970 67%,#795577 76%,#2a405c);border-radius:2px}
+.ribbon:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(1.66667% - 2px),var(--paper) calc(1.66667% - 2px) 1.66667%)}
+.ribbon:before{content:"";position:absolute;bottom:-4px;top:-5px;left:50%;background:var(--ink);width:2px;z-index:1}
+.ticks{display:flex;justify-content:space-between;margin-top:.7rem;font-size:.92rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.ticks div{width:33.33%}.ticks div:nth-child(2){text-align:center}.ticks div:last-child{text-align:right}
+.ticks b{display:block;color:var(--ink);font-weight:500;margin-bottom:.2rem}
+details{border-bottom:1px solid var(--line)}
+summary{padding:1.35rem 0;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary:after{content:"+";font-size:1.45rem}
+details[open] summary:after{content:"−"}
+details p{max-width:68ch;font-size:1rem;margin:0 0 1.55rem}
+footer{padding-top:1.5rem;font-size:.84rem}
+@media(max-width:920px){
+.report{grid-template-columns:1fr 2.5fr 1.25fr;gap:3%}.look{gap:.65rem;flex-direction:column;text-align:center}.look svg{width:4.8rem}.look b{font-size:1.2rem}.poster{aspect-ratio:2.4}.time{font-size:5.8rem}
+}
+@media(max-width:660px){
+body{width:calc(100% - 36px)}header{padding:1rem 0}.brand{font-size:1.4rem}.brand svg{width:2rem}.guide{font-size:.82rem;gap:.7rem}
+nav{align-items:flex-start;flex-direction:column;padding:1rem 0 .82rem;gap:.45rem}
+.place{font-size:1.15rem}.dates{width:100%;justify-content:space-between;gap:0}.dates button{font-size:.93rem;padding:.65rem 0}
+.poster{aspect-ratio:1.12}.poster img{object-position:61% center}.poster:after{background:linear-gradient(160deg,#07244199,transparent 60%)}.time{font-size:clamp(4.1rem,18vw,6.2rem)}.caption{padding:1.15rem}
+.report{grid-template-columns:1fr 1.6fr;gap:1.55rem .6rem;padding:1.5rem 0;align-items:center}.summary{grid-column:1/-1;grid-row:1}.look{flex-direction:row;text-align:left;gap:.55rem}.look svg{width:4.5rem}.look .label{font-size:.83rem}.look b{font-size:1.14rem}.scoreline{font-size:3rem}.scoreline span{font-size:.96rem}.meter{max-width:98px;margin-top:.45rem;height:.5rem}
+.when{align-items:start;flex-direction:column;gap:.4rem}.evening{padding:1.25rem 0}.ticks,footer{font-size:.8rem}.ribbon{margin-top:1rem;height:1.25rem}summary{font-size:1.1rem}footer{gap:.5rem;flex-wrap:wrap}
+}
+@media(max-width:375px){.guide{gap:.5rem;font-size:.76rem}.look svg{width:3rem}.scoreline{font-size:2.6rem}.place{font-size:1rem}.brand{font-size:1.25rem}.brand svg{width:1.65rem}.dates button{font-size:.85rem}}
+</style>
+</head>
+<body>
+<header>
+<div class="brand"><svg viewBox="0 0 42 32" aria-hidden="true"><path d="M2 21a19 19 0 0 1 38 0ZM0 24h42v3H0zm6 6h30v2H6z" fill="currentColor"/></svg>Lastlight</div>
+<div class="guide">Sample data<button id="about">About the score</button></div>
+</header>
+<main>
+<nav aria-label="Example evenings">
+<div class="place"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 10q0 5-8 12Q4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>Patiala, Punjab</div>
+<div class="dates"><button aria-pressed="true">Fri, 11 Dec</button><button aria-pressed="false">Sat, 12 Dec</button><button aria-pressed="false">Sun, 13 Dec</button></div>
+</nav>
+<div aria-live="polite">
+<div class="poster">
+<img src="punjab.webp" alt="Illustration of birds crossing an orange sky over the Punjab plains">
+<div class="caption"><h1>Sunset in Patiala</h1><div class="time"><span id="time">5:25</span><small>PM</small></div></div>
+</div>
+<section class="report" aria-label="Sunset outlook">
+<div><span class="label">Colour score</span><div class="scoreline"><div id="score">78</div><span>/ 100</span></div><div class="meter"></div></div>
+<div class="summary"><h2 id="title">Worth stepping out.</h2><p id="copy">High clouds could turn peach and pink above a clear western horizon. Stay a few minutes after the sun dips.</p></div>
+<div class="look"><svg viewBox="0 0 100 100" fill="none" aria-hidden="true">
+<circle cx="50" cy="50" r="42" stroke="#bcc0bc" stroke-dasharray="1.2 2.465"/>
+<path d="M8 50h7m70 0h7M50 85v7" stroke="currentColor" stroke-width="1.5"/>
+<path d="M41 5h18v13H41z" fill="#fcfbf7"/><text x="50" y="16" font-size="13" text-anchor="middle" fill="currentColor">N</text>
+<g transform="rotate(244 50 50)"><path d="M50 14 57 50H43Z" fill="#ef5224"/><path d="M50 86 57 50H43Z" fill="#223441"/><circle cx="50" cy="50" r="3" fill="white"/></g></svg>
+<div><span class="label">Direction</span><b>244° WSW</b><span class="label">West-southwest</span></div></div>
+</section>
+<section class="evening">
+<div class="when"><h2>Evening light</h2><strong id="windowText">Best from 5:10 to 5:35 PM</strong></div>
+<div class="ribbon"></div>
+<div class="ticks"><div><b id="early">4:55 PM</b>Golden light</div><div><b id="middle">5:25 PM</b>Sunset</div><div><b id="late">5:55 PM</b>Twilight</div></div>
+</section>
+</div>
+<details id="help"><summary>How to read the score</summary><p>A higher score means more potential for colour. A 78 is a rating out of 100, not a 78% chance. Low cloud can hide the sun while higher clouds still catch light. These examples use invented forecasts and an illustrated sky.</p></details>
+<footer><span>Patiala · December 2026</span><span>All times in IST</span></footer>
+</main>
+<script>
+const byId = id => document.getElementById(id);
+const examples = [
+[78,25,byId('title').textContent,byId('copy').textContent,'5:10 to 5:35'],
+[28,25,'A quieter evening.','A low bank of cloud could hide the sun. Look for a thin strip of amber just before it sets.','5:10 to 5:25'],
+[54,26,'Keep an eye on the clouds.','The horizon looks hazy, but breaks in the cloud could let a little colour through after sunset.','5:26 to 5:36']
+];
+const buttons = [...document.querySelectorAll('.dates button')];
+buttons.forEach((b,i)=>b.onclick=()=>{
+ buttons.forEach(x=>x.setAttribute('aria-pressed',String(b===x)));
+ const [score,m,title,copy,range]=examples[i];
+ document.body.dataset.day=i;
+ document.body.style.setProperty('--value',score+'%');
+ const values={score,title,copy,time:'5:'+m,early:'4:'+(m+30)+' PM',middle:'5:'+m+' PM',late:'5:'+(m+30)+' PM',windowText:'Best from '+range+' PM'};
+ Object.entries(values).forEach(([k,v])=>byId(k).textContent=v);
+});
+byId('about').onclick=()=>{const info=byId('help');info.open=true;info.querySelector('summary').focus();info.scrollIntoView({block:'nearest'})};
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('./sw.js').catch(console.warn);
+</script>
+</body></html>

@@ -32,12 +32,12 @@ def fake_data(points, target, asof):
 
 
 def mock_api(url, params):
-    times = [int(TARGET.timestamp())//3600*3600 + i*3600 for i in range(2)]
+    times = [int(TARGET.timestamp())//3600*3600 + i*3600 for i in range(3)]
     if url == AIR:
-        return {"hourly":dict(time=times,aerosol_optical_depth=[.4,.5])}
-    return [dict(latitude=x,longitude=y,hourly=dict(time=times,cloud_cover_low=[0,20],
-                 cloud_cover_mid=[20,30],cloud_cover_high=[70,80],
-                 relative_humidity_2m=[70,80],precipitation=[5,0])) for x,y in POINTS]
+        return {"hourly":dict(time=times,aerosol_optical_depth=[.4,.5,.6])}
+    return [dict(latitude=x,longitude=y,hourly=dict(time=times,cloud_cover_low=[0,20,20],
+                 cloud_cover_mid=[20,30,30],cloud_cover_high=[70,80,80],
+                 relative_humidity_2m=[70,80,80],precipitation=[5,0,0])) for x,y in POINTS]
 
 
 class Geometry(unittest.TestCase):

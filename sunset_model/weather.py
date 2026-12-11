@@ -7,6 +7,7 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 from http.client import HTTPException
 from sky import UTC
+from twilight import OFFSETS
 
 LIVE = "https://api.open-meteo.com/v1/forecast"
 PAST = "https://single-runs-api.open-meteo.com/v1/forecast"
@@ -19,7 +20,7 @@ ERRORS = (OSError, HTTPException, ValueError, KeyError, TypeError, IndexError, A
 
 
 def download(url, params):
-    request = Request(url + "?" + urlencode(params), headers={"User-Agent": "SunsetIndiaResearch/0.1"})
+    request = Request(url + "?" + urlencode(params), headers={"User-Agent": "SunsetIndiaResearch/0.2"})
     try:
         with urlopen(request, timeout=40) as response:
             return json.load(response)
@@ -98,7 +99,7 @@ def retrieve(points, sunset, asof=None, fetch=download):
         query["run"] = run
         for field in ("start_date", "end_date", "timezone"):
             query.pop(field)
-    models, issues = {}, []
+    models, issues, windows = {}, [], {}
     for name in names:
         try:
             params = dict(query, models=name)
@@ -115,7 +116,18 @@ def retrieve(points, sunset, asof=None, fetch=download):
                     except HTTPError as second:
                         raise ValueError(f"batch {first}, single point {second}") from second
                     payload.append(part[0] if isinstance(part,list) else part)
-            models[name] = parse(payload, points, stamp, name)
+            try:
+                models[name] = parse(payload, points, stamp, name)
+            except ERRORS:
+                models[name] = parse(payload[:4], points[:4], stamp, name)
+                issues.append(f"{name} missing extended path, using v0.1")
+            windows[name] = {}
+            for t in OFFSETS:
+                if t:
+                    try:
+                        windows[name][str(t)] = parse(payload,points,stamp+t*60,name)
+                    except ERRORS:
+                        issues.append(f"{name} lacks {t:+} min window")
         except ERRORS as error:
             issues.append(f"{name} unavailable ({error})")
     if not models:
@@ -130,4 +142,4 @@ def retrieve(points, sunset, asof=None, fetch=download):
             issues.append(f"Aerosols unavailable ({error})")
     else:
         issues.append("Historical replay assumes a 7h release lag and excludes aerosols")
-    return dict(models=models, points=points, aod=aod, run_utc=run, warnings=issues)
+    return dict(models=models, points=points, aod=aod, run_utc=run, warnings=issues, windows=windows)

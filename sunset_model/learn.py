@@ -4,7 +4,8 @@ from statistics import mean
 from sky import VERSION
 
 FEATURES = ("low", "mid", "high", "gap", "rain", "moist", "haze", "no_aod",
-            "glow", "clear", "spread", "single", "season_sin", "season_cos", "lead")
+            "glow", "clear", "spread", "single", "season_sin", "season_cos", "lead",
+            "legacy","timing_range","high_glow","mid_glow","missing_window","ifs_delta","later_change")
 
 
 def prior(f):
@@ -87,6 +88,27 @@ def compare(rows, holdout=None):
     model = fit(train)
     return dict(train=len(train), test=len(test), test_from=cutoff, unseen_site=holdout,
                 overhead_only=evaluate(test, overhead_only),
+                v01=evaluate(test, lambda f: sigmoid(4*(f["legacy"]-.5))),
                 without_path=evaluate(test, lambda f: sigmoid(4*(f["no_path"]-.5))),
                 prior=evaluate(test, lambda f: sigmoid(prior(f))),
                 candidate=evaluate(test, lambda f: corrected(f, model)))
+
+
+def audit_scores(rows):
+    """Compare paired scores on exactly the same evenings without fitting anything."""
+    full = [r for r in rows if r["mode"]=="multi-height" and not r["f"]["missing_window"]]
+    if not full:
+        raise ValueError("Need a full v0.2 forecast and a rating at the selected lead and source")
+
+    def summary(group):
+        counts = dict(events=len(group), worthwhile=sum(r["y"] for r in group))
+        for name, key in [("v01","legacy"),("v02","base")]:
+            stats = evaluate(group,lambda f: sigmoid(4*(f[key]-.5)))
+            stats["low_scored_good"] = sum(r["y"] and round(r["f"][key]*100,1)<36 for r in group)
+            stats["high_scored_ordinary"] = sum(not r["y"] and round(r["f"][key]*100,1)>=65 for r in group)
+            counts[name] = stats
+        return counts
+
+    return dict(excluded_partial=len(rows)-len(full), overall=summary(full),
+                sites={s:summary([r for r in full if r["site"]==s])
+                       for s in sorted({r["site"] for r in full})})

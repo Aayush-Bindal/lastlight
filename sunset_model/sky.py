@@ -5,7 +5,7 @@ from statistics import mean
 
 IST = timezone(timedelta(hours=5, minutes=30))
 UTC = timezone.utc
-VERSION = "india-0.1"
+VERSION = "india-0.2"
 # Reference sites span different seasons, coasts, mountains and plains.
 SITES = {
     "patiala": (30.340, 76.387), "new-delhi": (28.614, 77.209),
@@ -43,10 +43,10 @@ def sunset(day, lat, lon):
 
 
 def sample_points(lat, lon, bearing):
-    """Observer, then 25, 75 and 150 km along a great circle toward the Sun."""
+    """Observer and five samples on the sunset great circle."""
     points = [(lat, lon)]
     p, b = radians(lat), radians(bearing)
-    for km in (25, 75, 150):
+    for km in (25, 75, 150, 250, 350):
         d = km / 6371.0
         q = asin(sin(p)*cos(d) + cos(p)*sin(d)*cos(b))
         dl = atan2(sin(b)*sin(d)*cos(p), cos(d)-sin(p)*sin(q))

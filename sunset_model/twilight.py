@@ -1,0 +1,135 @@
+"""Experimental multi-height illumination estimates. Distances and heights in km."""
+from math import asin, cos, sin, sqrt, radians, degrees
+from statistics import mean
+from sky import clip, combine
+
+DISTANCES = (0,25,75,150,250,350)
+OFFSETS = (-15,0,10)
+R = 6371.
+
+
+def elevation(lat, bearing, minutes):
+    # Rotate the sunset direction around the celestial pole in local ENU.
+    p, b, a = map(radians, (lat, bearing, -.833))
+    east, north, up = cos(a)*sin(b), cos(a)*cos(b), sin(a)
+    theta = radians(minutes*.25)
+    return degrees(asin(up*cos(theta) + cos(p)*east*sin(theta)
+                        + sin(p)*(north*cos(p)+up*sin(p))*(1-cos(theta))))
+
+
+def altitude(height, angle, distance):
+    # Intersection of an unrefracted ray with the radial at the next sample.
+    a = radians(angle)
+    return (R+height)*cos(a)/cos(a+distance/R)-R
+
+
+def obstruction(p, z):
+    # Blend along approximate 3 and 8 km layer boundaries. Optical thickness unknown.
+    low = 1-clip((z-2.3)/1.4)
+    high = clip((z-7)/2)
+    return (.90*p["low"]*low + .70*p["mid"]*(1-low-high)
+            + .31*p["high"]*high*(1-clip((z-12)/3)))
+
+
+def light_path(points, height, angle, start=0):
+    # Negative solar elevation puts the ray's closest approach ahead of us.
+    a = angle+degrees(DISTANCES[start]/R)
+    if a < 0 and (R+height)*cos(radians(a)) <= R:
+        return 0.
+    blocks = []
+    for i in range(start+1,len(points)):
+        z = altitude(height,a,DISTANCES[i]-DISTANCES[start])
+        blocks.append(obstruction(points[i],z))
+    # Cloud fractions in adjacent cells are correlated, not independent events.
+    return 1-.60*max(blocks)-.40*mean(blocks)
+
+
+def frame(points, angle, aod):
+    local = points[0]
+    haze = .25 if aod is None else clip((aod-.25)/1.25)
+    air = (1-.44*haze)*(1-.36*clip(local["rain"]/2))*(1-.12*clip((local["rh"]-85)/15))
+    visible = air*(1-.77*local["low"])
+    direct = light_path(points, .05, max(0.,angle))
+    # Direct means warm horizon potential. It can persist as diffuse colour.
+    clear = .60*direct*visible*(1-.45*max(local["mid"],local["high"]))
+    middle, upper = [], []
+    for i in (0,1):
+        p = points[i]
+        visibility = visible if i == 0 else visible*.86*(1-.60*p["low"])
+        mid_light = mean(light_path(points,h,angle,i) for h in (4.,6.))
+        high_light = mean(light_path(points,h,angle,i) for h in (9.,11.))
+        middle.append(.93*sqrt(p["mid"])*mid_light*visibility)
+        upper.append(sqrt(p["high"])*high_light*visibility*(1-.54*p["mid"]))
+    glow = max(*middle,*upper)
+    return dict(score=max(glow,clear), high_glow=max(upper), mid_glow=max(middle),
+                clear=clear, gap=direct, glow=glow)
+
+
+def forecast(data, target, bearing, lead):
+    models, aod = data["models"], data["aod"]
+    old = combine({k:v[:4] for k,v in models.items()},aod,target.date(),lead)
+    old_index = old["index"]
+    f = old["features"]
+    f.update(legacy=f["base"], timing_range=0., high_glow=0., mid_glow=0.,
+             missing_window=1., ifs_delta=0., later_change=0.)
+    old.update(legacy_index=old_index, phases=[], mode="single-time baseline")
+    if not all(len(v)==len(DISTANCES) for v in models.values()):
+        return old
+    lat = data["points"][0][0]
+    windows = data.get("windows",{})
+    offsets = [t for t in OFFSETS if t==0 or all(str(t) in windows.get(k,{}) for k in models)]
+    angles = {t:elevation(lat,bearing,t) for t in offsets}
+    results, indices, raw = {}, {}, {}
+    for k, points in models.items():
+        results[k] = [frame(points if t==0 else windows[k][str(t)],angles[t],aod) for t in offsets]
+        vals = [r["score"] for r in results[k]]
+        # Reward a brief window, but temper a single isolated maximum.
+        raw[k] = .6*mean(vals)+.4*max(vals)
+        # Conservative blend until independent evening ratings support a different weight.
+        indices[k] = .65*raw[k]+.35*old["model_indices"][k]/100
+    phases = [dict(minutes=t, elevation=round(angles[t],2),
+                   index=round(65*mean(seq[i]["score"] for seq in results.values())+35*f['legacy'],1))
+              for i,t in enumerate(offsets)]
+    vals = list(indices.values())
+    for key in ("glow","high_glow","mid_glow","clear","gap"):
+        f[key] = mean(x[key] for seq in results.values() for x in seq)
+    f.update(base=mean(vals),spread=max(vals)-min(vals),
+             ifs_delta=indices.get("ecmwf_ifs",mean(vals))-mean(vals),
+             timing_range=(max(x["index"] for x in phases)-min(x["index"] for x in phases))/100,
+             later_change=(phases[-1]["index"]-phases[0]["index"])/100,
+             missing_window=float(len(phases)!=3))
+    score = round(100*f["base"],1)
+    verdict = "promising" if score>=65 else "possible" if score>=36 else "muted"
+    reasons = []
+    if abs(mean(raw.values())-f["legacy"]) >= .35:
+        verdict = "uncertain - check the sky"
+        reasons.append("strong sensitivity to assumed cloud heights")
+    if f["spread"]>=.25:
+        reasons.append("models disagree by at least 25 points")
+        if max(vals)>=.60:
+            verdict = "mixed forecasts - worth checking"
+    if len(vals)==1:
+        reasons.append("only one weather model available")
+    if len(phases)<3:
+        reasons.append("partial weather window")
+    if f["timing_range"]>=.2:
+        reasons.append("potential changes sharply around sunset")
+    if f["gap"]<.55:
+        reasons.append("cloud may obscure the solar disk")
+    if f["low"]>.60:
+        reasons.append("extensive low cloud overhead")
+    if f["glow"]>.42 and f["glow"]>f["clear"]:
+        reasons.append(("high" if f["high_glow"]>f["mid_glow"] else "middle")+
+                       " clouds could catch light even away from the disk")
+    if f["clear"]>f["glow"]:
+        reasons.append("warm horizon more likely than illuminated clouds")
+    if f["haze"]>.55:
+        reasons.append("substantial aerosol load")
+    if f["rain"]>.35:
+        reasons.append("rain around sunset")
+    if aod is None:
+        reasons.append("haze unmeasured, using a fixed allowance")
+    old.update(index=score,verdict=verdict,reasons=reasons,phases=phases,
+               model_indices={k:round(v*100,1) for k,v in indices.items()},
+               mode="multi-height")
+    return old

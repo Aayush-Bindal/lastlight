@@ -1,8 +1,27 @@
-# Sunset India 0.1
+# Sunset India 0.2
 
 A local research model for the question “Is this sunset worth going out for?” It runs on Python 3.10+ using the standard library. Tested with Python 3.12 on Windows. No GPU, payment, trial, account, camera or OpenAI API required.
 
 **Current state.** A hand-designed weather score is ready for experiments. The optional logistic model has no fitted Indian weights yet. Weather downloads could not be verified in the development environment because DNS failed. Tests use offline weather fixtures. No India-wide accuracy result is available.
+
+## Upgrading and checking 9 December
+
+Copy the new Python files into a fresh folder. To keep earlier observations, copy your existing evenings.sqlite3 there after closing the old app. Keep your CSV separately. Older snapshots stay in the database under their original version. The new weather geometry needs extra inputs, so replay an old evening again to compare versions. Old JSON weights are incompatible. Refit using v0.2 observations.
+
+    python sunset.py replay patiala 2026-12-09 --lead 180
+    python sunset.py demo
+    python check_scenarios.py
+    python sunset.py audit --kind replay --lead 180
+
+Replay prints both indices computed on the same archived cycle. The first command needs internet. Demo and the 384-case scenario sweep are offline. Audit needs rated evenings and no ML fitting. It skips incomplete weather windows, counts worthwhile sunsets scoring below 36 and ordinary sunsets scoring 65 or above, and compares recall at the same outing budget. These counts use numeric thresholds even if the text warns about uncertainty. Test future evenings too.
+
+## What changed
+
+The old score applied one cloud obstruction to the Sun and all illuminated clouds. The new calculation separates warm horizon colour from middle and high cloud illumination. It traces straight rays on a spherical Earth from nominal 4, 6, 9 and 11 km heights above the observer and 25 km sunward. The height at each further sample determines which cloud layer matters. A ray passing through the Earth gets no direct light. No terrain, cloud thickness, detailed refraction or spectral scattering is modelled. Rays above 350 km horizontal distance are not sampled. All phases use the sunset bearing and a local approximation to the Sun's rotation.
+
+The three phases are 15 minutes before, at sunset and 10 minutes after. Weather between hourly values is interpolated. These are hypotheses using a common forecast, not independent observations or minute-accurate timing. The new component weights the phase mean 60% and the best phase 40%. The displayed index blends 65% new component with 35% of v0.1. A large difference between them triggers a warning. Phase indices also retain a fixed 35% v0.1 anchor. If distant samples are missing the older method is used, and missing phases are left out. All weights are provisional. A weaker low-cloud penalty can introduce false positives as well as prevent misses.
+
+The offline demo holds the local weather constant across phases. The scenario sweep spans 12 sites on four dates with eight artificial cloud arrangements each. It checks for modelling mistakes, not accuracy. No trial, paid endpoint or generated training label is used.
 
 ## Start in PowerShell
 
@@ -51,7 +70,7 @@ Backfill only requests archived weather for rated evenings, in small batches. Re
 
 ## Train and evaluate
 
-Use a consistent lead. For a three-hour decision, collect a prediction between three and six hours before sunset. The latest eligible snapshot wins. A two-hour prediction cannot enter that evaluation. Use separate runs for 45, 180 and 360 minutes. The three-hour lookback means these experiments can overlap. Do not pool their sample counts.
+Use a consistent lead. For a three-hour decision, collect a prediction between three and six hours before sunset. The latest eligible snapshot wins. A two-hour prediction cannot enter that evaluation. Use separate runs for 45, 180 and 360 minutes. The live lookback is capped at the shorter of three hours and the requested lead. Archive training requires an exact lead. Live experiments can overlap. Do not pool their sample counts.
 
     python sunset.py train --lead 180
     python sunset.py train --lead 180 --holdout kochi
@@ -61,13 +80,14 @@ Use a consistent lead. For a three-hour decision, collect a prediction between t
 
 The target is a majority of ratings at 4 or 5. Tied votes are excluded. Each coordinate and date counts once at a given lead. Use consistent reference coordinates for observers from the same site. Training requires multiple dates and both outcomes among the earlier dates. Unrated snapshots are excluded.
 
-The last 20% of unique dates, rounded up, are reserved for evaluation. An optional named site is excluded from training on every date and tested on those later dates. The holdout matches that coordinate only. Neighbouring locations may share weather, so a regional study needs wider exclusions. Compare four scores on the exact same test events.
+The last 20% of unique dates, rounded up, are reserved for evaluation. An optional named site is excluded from training on every date and tested on those later dates. The holdout matches that coordinate only. Neighbouring locations may share weather, so a regional study needs wider exclusions. Compare five scores on the exact same test events.
 
 | Output | Question |
 |---|---|
 | overhead_only | How far can local cloud layers alone get us? |
-| without_path | How does the baseline perform with local weather and haze alone? |
-| prior | Does adding the sunward path help? |
+| without_path | How did v0.1 score local weather and haze alone? |
+| v01 | How did v0.1 score the first three sunward samples? |
+| prior | How does v0.2 compare with v0.1? |
 | candidate | Does the learned correction improve the full baseline? |
 
 Recall measures the share of worthwhile sunsets caught when recommending the highest-ranked third of evenings. Precision measures the share of those outings that were worthwhile. Ties receive proportional credit. Brier score measures squared error on the binary target, lower is better. The heuristic uses a provisional logistic mapping for this comparison. Treat small or single-class tests as diagnostics only.
@@ -77,14 +97,14 @@ The candidate adds an L2-regularised logistic correction to the fixed baseline l
 ## What the score uses
 
 - Solar time and azimuth use the [NOAA approximation](https://gml.noaa.gov/grad/solcalc/solareqns.PDF) and an unobstructed horizon. Hills, buildings, observer elevation and local shadows are excluded.
-- The model samples the observer and points 25, 75 and 150 km toward sunset, including offshore grid cells. Cloud fractions are proxies for obstruction. The approach cannot directly measure cloud optical thickness or find every narrow gap. [NOAA's sunset explanation](https://www.atms.unca.edu/cgodfrey/cimms/html/metr2603/colors_sunset.htm) gives physical context.
+- The model samples the observer and points 25, 75, 150, 250 and 350 km toward sunset, including offshore grid cells. Cloud fractions are proxies for obstruction. The approach cannot directly measure cloud optical thickness or find every narrow gap. [NOAA's sunset explanation](https://www.atms.unca.edu/cgodfrey/cimms/html/metr2603/colors_sunset.htm) gives physical context.
 - Each global weather model is scored separately. Mid and high clouds can catch colour. Low clouds along the path can block sunlight. Clear skies get a separate warm-horizon score. Rain, very high humidity and aerosol loading can reduce the score. Coefficients, distances and thresholds are hand-set. The model includes no US sunset ratings.
 - The learned features include seasonal sine and cosine terms and model disagreement. There is no hard-coded national monsoon calendar. Indian regional skill must be measured using Indian observations across seasons.
 - No image model is included. Photos can support later review with permission, but no prediction or photo can give itself a training label here.
 
 ## Verification and attribution
 
-23 offline tests cover geometry, weather parsing, missing values, cache behaviour, archiving, labels, city and date splits, training and JSON export. The year sweep checks 4,380 city-days for plausible times and directions. Independent reference checks use rounded [Timeanddate city tables](https://www.timeanddate.com/sun/india/patiala?month=12&year=2026) for 10 December 2026. Maximum differences at the 12 sites were 78 seconds and 0.52 degrees. These are geometry checks only.
+34 offline tests cover geometry, weather parsing, missing values, cache behaviour, archiving, labels, city and date splits, training and JSON export. The year sweep checks 4,380 city-days for plausible times and directions. Independent reference checks use rounded [Timeanddate city tables](https://www.timeanddate.com/sun/india/patiala?month=12&year=2026) for 10 December 2026. Maximum differences at the 12 sites were 78 seconds and 0.52 degrees. These are geometry checks only.
 
 The offline demo uses local forecast cloud percentages and rain from MET Norway (CC BY 4.0) via Astronight for [New Delhi](https://astronight.app/stargazing-forecast/india/new-delhi) at 5 pm on 13 November 2026 and [Mumbai](https://astronight.app/stargazing-forecast/india/mumbai) at 6 pm on 10 November 2026, using the hours printed on the forecast tables. Relative humidity and distant clouds are hypothetical. The display is a sensitivity test, not a historical reconstruction. No demo data enters training.
 
