@@ -33,12 +33,27 @@ const dayFormat = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', w
 const requestMemo = new Map();
 const inFlight = new Map();
 const storagePrefix = 'lastlight-forecast-';
-let mode = 'live', selected = 0, locationName = 'New Delhi', point = sites[locationName];
+const locationKey = 'lastlight-location';
+let { name: locationName, point } = restoreLocation();
+let mode = 'live', selected = 0;
 let days, generation = 0, displayedForecast;
 let searchGeneration = 0;
 
 function text(id, value) {
   byId(id).textContent = value;
+}
+
+function restoreLocation() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(locationKey));
+    if (typeof saved?.name === 'string' && saved.name.trim() &&
+        Array.isArray(saved.point) && saved.point.length === 2 && saved.point.every(Number.isFinite)) {
+      return { name: saved.name.trim(), point: readCoordinate(saved.point.join(',')) };
+    }
+  } catch {
+    // Storage can be unavailable or contain an invalid location.
+  }
+  return { name: 'New Delhi', point: sites['New Delhi'] };
 }
 
 function formatTime(time) {
@@ -238,6 +253,11 @@ function chooseLocation(name, next) {
   if (next.some((value, index) => value !== point[index])) selected = 0;
   point = next;
   locationName = name;
+  try {
+    localStorage.setItem(locationKey, JSON.stringify({ name, point }));
+  } catch {
+    // Keep the selection for this visit if storage is unavailable.
+  }
   if (name !== 'Custom coordinates') locationQuery.value = name;
   clearLocationResults();
   text('locationError', '');
@@ -358,4 +378,5 @@ byId('saveForecast').addEventListener('click', () => {
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
   navigator.serviceWorker.register('./sw.js').catch(console.warn);
 }
+locationQuery.value = locationName === 'Custom coordinates' ? point.join(', ') : locationName;
 render({ fetchWeather: false });

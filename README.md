@@ -1,6 +1,6 @@
 # Lastlight
 
-Lastlight forecasts sunset colour across India. It opens on New Delhi. Search for an Indian city or PIN code, or enter decimal latitude and longitude. Choose a location and fetch a forecast, replay a past date using archived forecasts, or try three built-in samples. The illustration responds to the forecast score. The forecast details show the weather-model breakdown, the v0.1 comparison, and a JSON download.
+Lastlight forecasts sunset colour across India. It remembers your last selected location in your browser and starts with New Delhi on your first visit. Search for an Indian city or PIN code, or enter decimal latitude and longitude. Choose a location and fetch a forecast, replay a past date using archived forecasts, or try three built-in samples. The illustration responds to the forecast score. The forecast details show the weather-model breakdown, the v0.1 comparison, and a JSON download.
 
 [Open Lastlight](https://lastlight.aayushbindal.me/)
 

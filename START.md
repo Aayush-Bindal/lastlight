@@ -1,6 +1,6 @@
 # Lastlight v0.2 connected
 
-Open Lastlight-Forecast.html in your browser to try the web forecast. New Delhi is selected by default. Search for a city, PIN code or decimal coordinate pair in India, then use Fetch forecast. Use Past dates and Replay sunset to score a past evening from archived weather forecasts. The illustration changes saturation and brightness with the score. Choose About and Try sample forecasts for three offline examples. Model scores, the v0.1 comparison, and the JSON download are under Forecast details. Forecasts use the browser cache for up to three hours, shortened to 30 minutes in the final hour. A saved result is labelled when a new request fails.
+Open Lastlight-Forecast.html in your browser to try the web forecast. New Delhi is selected on your first visit. The browser remembers your last selected location. Search for a city, PIN code or decimal coordinate pair in India, then use Fetch forecast. Use Past dates and Replay sunset to score a past evening from archived weather forecasts. The illustration changes saturation and brightness with the score. Choose About and Try sample forecasts for three offline examples. Model scores, the v0.1 comparison, and the JSON download are under Forecast details. Forecasts use the browser cache for up to three hours, shortened to 30 minutes in the final hour. A saved result is labelled when a new request fails.
 
 ## Vercel
 
