@@ -87,56 +87,100 @@ console.log('Full, partial and rejected provider responses passed');
 
 const html = readFileSync('lastlight/index.html', 'utf8');
 const element = () => ({
-  textContent: '', listeners: {}, value: '', hidden: false,
-  setAttribute() {}, add(name) { if (!this.value) this.value = name.value; },
+  textContent: '', listeners: {}, value: '', hidden: false, children: [],
+  setAttribute() {}, focus() {},
+  append(child) { this.children.push(child); },
+  replaceChildren() { this.children = []; },
   addEventListener(type, handler) { this.listeners[type] = handler; },
 });
 const elements = Object.fromEntries([...html.matchAll(/\bid="([^"]+)"/g)].map(m => [m[1], element()]));
 const buttons = Array.from({ length: 3 }, element);
 const document = {
-  getElementById: id => elements[id], querySelectorAll: () => buttons,
+  getElementById: id => elements[id], querySelectorAll: () => buttons, createElement: element,
   body: { dataset: {}, style: { setProperty() {} } },
 };
 let calls = 0, rateLimited = false;
 let clock = now;
-Object.assign(globalThis, { document, Option: function(label, value) { this.value = value; }, localStorage: {
+let resolveSlowSearch;
+const cityResult = { name: 'Mysuru', admin1: 'Karnataka', admin2: 'Mysuru',
+  latitude: 12.29791, longitude: 76.63925, country_code: 'IN' };
+Object.assign(globalThis, { document, localStorage: {
   getItem(key) { return this[key] ?? null; }, setItem(key, value) { this[key] = value; },
   removeItem(key) { delete this[key]; },
-}, fetch(url) { calls++; return Promise.resolve(providerResponse(url, { limited: rateLimited })); } });
+}, fetch(url) {
+  const { hostname, searchParams } = new URL(url);
+  if (hostname === 'geocoding-api.open-meteo.com') {
+    assert.equal(searchParams.get('countryCode'), 'IN');
+    const query = searchParams.get('name');
+    if (query === 'Slow city') return new Promise(resolve => { resolveSlowSearch = resolve; });
+    assert.equal(query, '570001');
+    return Promise.resolve(Response.json({ results: [cityResult, { ...cityResult, country_code: 'NP' }] }));
+  }
+  calls++;
+  return Promise.resolve(providerResponse(url, { limited: rateLimited }));
+} });
 Date.now = () => clock;
 const flush = () => new Promise(resolve => setImmediate(resolve));
+const submit = { preventDefault() {} };
+function search(query) {
+  elements.locationQuery.value = query;
+  elements.locationQuery.listeners.input();
+  return elements.locationSearch.listeners.submit(submit);
+}
 await import('./lastlight/app.mjs');
 await flush();
 assert.equal(calls, 0);
-assert.equal(elements.locationHeading.textContent, 'Find your sunset');
-elements.city.value = 'Patiala, Punjab';
-elements.locationForm.listeners.submit({ preventDefault() {} });
+assert.equal(elements.locationHeading.textContent, 'Sunset in New Delhi');
+assert.match(elements.time.textContent, /^\d/);
+elements.locationForm.listeners.submit(submit);
+await flush();
+assert.equal(calls, 3);
+
+const staleSearch = search('Slow city');
+await search('570001');
+assert.equal(elements.locationResults.hidden, false);
+assert.equal(elements.locationResults.children.length, 1);
+const [result] = elements.locationResults.children[0].children;
+assert.equal(result.textContent, 'Mysuru, Karnataka');
+result.listeners.click();
+assert.equal(elements.locationHeading.textContent, 'Sunset in Mysuru');
+assert.equal(elements.locationResults.hidden, true);
+await search('30.340, 76.387');
+assert.equal(elements.locationHeading.textContent, 'Sunset at your coordinates');
+resolveSlowSearch(Response.json({ results: [cityResult] }));
+await staleSearch;
+assert.equal(elements.locationResults.hidden, true);
+assert.equal(calls, 3);
+
+await search('Patiala');
+assert.equal(elements.locationHeading.textContent, 'Sunset in Patiala');
+elements.locationForm.listeners.submit(submit);
 await flush();
 assert.equal(elements.score.textContent, full.index);
-assert.equal(calls, 3);
-elements.locationForm.listeners.submit({ preventDefault() {} });
+assert.equal(calls, 6);
+elements.locationForm.listeners.submit(submit);
 await flush();
-assert.equal(calls, 3);
+assert.equal(calls, 6);
 elements.sampleMode.listeners.click();
 assert.equal(elements.score.textContent, 78);
 assert.equal(elements.status.textContent, 'Sample data');
 buttons[1].listeners.click();
 assert.equal(elements.score.textContent, 28);
-assert.equal(calls, 3);
+assert.equal(calls, 6);
 elements.liveMode.listeners.click();
 await flush();
 assert.match(elements.status.textContent, /^Cached/);
 clock += 3 * 3600_000 + 1;
 rateLimited = true;
-elements.locationForm.listeners.submit({ preventDefault() {} });
+elements.locationForm.listeners.submit(submit);
 await flush();
 assert.match(elements.status.textContent, /^Last saved/);
-elements.city.value = 'Guwahati, Assam';
-elements.locationForm.listeners.submit({ preventDefault() {} });
+await search('Guwahati');
+elements.locationForm.listeners.submit(submit);
 await flush();
 assert.equal(elements.score.textContent, '—');
 assert.match(elements.details.textContent, /rate limit/);
-console.log('Forecast UI, date switch, sample, cache, stale and unavailable flows passed');
+console.log('Default location, search, coordinates, samples and forecast cache flows passed');
 
 const archivedCalls = [];
 globalThis.fetch=async url=>{
@@ -148,8 +192,7 @@ globalThis.fetch=async url=>{
  return providerResponse(parsed.href);
 };
 elements.historyLead.value='180';
-elements.locationForm.requestSubmit=()=>elements.locationForm.listeners.submit({preventDefault(){}});
-elements.city.value='Patiala, Punjab';
+await search('Patiala');
 elements.historyToggle.listeners.click();
 await flush();
 assert.match(elements.status.textContent,/Replay/);
@@ -163,7 +206,7 @@ for(const [date,lead,expected,count] of [
  const before=archivedCalls.length;
  elements.historyDay.value=date;
  elements.historyLead.value=String(lead);
- elements.locationForm.requestSubmit();
+ elements.locationForm.listeners.submit(submit);
  await flush();
  assert.match(elements.status.textContent,/Replay/);
  assert.equal(archivedCalls.length-before,count);

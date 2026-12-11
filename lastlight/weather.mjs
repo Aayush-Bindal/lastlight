@@ -2,6 +2,7 @@ import { forecast, offsets, samplePoints, sunset, modelVersion } from './model.m
 
 const forecastEndpoint = 'https://api.open-meteo.com/v1/forecast';
 const airEndpoint = 'https://air-quality-api.open-meteo.com/v1/air-quality';
+const geocodingEndpoint = 'https://geocoding-api.open-meteo.com/v1/search';
 const cloudFields = ['cloud_cover_low', 'cloud_cover_mid', 'cloud_cover_high'];
 const fields = [...cloudFields, 'relative_humidity_2m', 'precipitation'];
 export const providers = { ecmwf_ifs: 'ECMWF IFS', gfs_global: 'NOAA GFS' };
@@ -21,13 +22,17 @@ export const sites = {
   'Port Blair, Andaman': [11.623, 92.726],
 };
 
+function inPilotArea(lat, lon) {
+  return lat >= 6 && lat <= 38 && lon >= 67 && lon <= 98;
+}
+
 export function readCoordinate(text) {
   const parts = text.trim().split(',').map(x => x.trim());
   if (parts.length !== 2 || parts.some(x => !/^-?\d+(?:\.\d+)?$/.test(x))) {
     throw new Error('Enter coordinates as latitude, longitude.');
   }
   const [lat, lon] = parts.map(Number);
-  if (!(lat >= 6 && lat <= 38 && lon >= 67 && lon <= 98)) {
+  if (!inPilotArea(lat, lon)) {
     throw new Error('Enter a location in the India pilot area.');
   }
   return [Number(lat.toFixed(4)), Number(lon.toFixed(4))];
@@ -56,6 +61,20 @@ async function getJSON(base, params, fetchData) {
     throw error;
   }
   return response.json();
+}
+
+export async function searchLocations(query, fetchData = fetch) {
+  const { results = [] } = await getJSON(geocodingEndpoint, {
+    name: query, countryCode: 'IN', language: 'en', count: 8,
+  }, fetchData);
+  return results
+    .filter(({ name, latitude, longitude, country_code }) =>
+      name && country_code === 'IN' && Number.isFinite(latitude) && Number.isFinite(longitude)
+      && inPilotArea(latitude, longitude))
+    .map(({ name, latitude, longitude, admin1, admin2 }) => ({
+      name: [...new Set([name, admin2, admin1].filter(Boolean))].join(', '),
+      point: readCoordinate(latitude + ',' + longitude),
+    }));
 }
 
 function read(hourly, key, time, upper = 100, accumulated = false) {

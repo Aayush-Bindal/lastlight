@@ -1,6 +1,6 @@
 # Lastlight v0.2 connected
 
-Open Lastlight-Forecast.html in your browser to try the web forecast. Select an Indian pilot city or enter coordinates, then use Fetch forecast. Use Past dates and Replay sunset to score a past evening from archived weather forecasts. The illustration changes saturation and brightness with the score. Samples has three fixed examples. Model scores, the v0.1 comparison, and the JSON download are under Forecast details. Forecasts use the browser cache for up to three hours, shortened to 30 minutes in the final hour. Sample mode also works offline. A saved result is labelled when a new request fails.
+Open Lastlight-Forecast.html in your browser to try the web forecast. New Delhi is selected by default. Search for a city, PIN code or decimal coordinate pair in India, then use Fetch forecast. Use Past dates and Replay sunset to score a past evening from archived weather forecasts. The illustration changes saturation and brightness with the score. Samples has three fixed examples. Model scores, the v0.1 comparison, and the JSON download are under Forecast details. Forecasts use the browser cache for up to three hours, shortened to 30 minutes in the final hour. Sample mode also works offline. A saved result is labelled when a new request fails.
 
 ## Vercel
 
@@ -14,7 +14,7 @@ From the extracted folder run:
 
 Open http://127.0.0.1:8241/ in a compatible browser. The browser's install control appears if its criteria are met. The standalone HTML is for direct use. The lastlight directory includes the service worker and web manifest for localhost or static HTTPS hosting. Stop the server with Ctrl+C.
 
-Live weather uses two global models and optional CAMS aerosol data from Open-Meteo's free noncommercial API. The selected coordinates go to Open-Meteo. Forecasts stay in your browser unless you download and share them. JSON saves the fetched timestamp and weather inputs. Forecast-cycle metadata will need a separate collector for exact release-time studies.
+Live weather uses two global models and optional CAMS aerosol data from Open-Meteo's free noncommercial API. Place searches and selected coordinates go to Open-Meteo. Forecasts stay in your browser unless you download and share them. JSON saves the fetched timestamp and weather inputs. Forecast-cycle metadata will need a separate collector for exact release-time studies.
 
 ## Python model
 

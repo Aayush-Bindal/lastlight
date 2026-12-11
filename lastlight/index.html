@@ -28,7 +28,13 @@ header{padding:1.4rem 0;border-bottom:1px solid var(--line)}
 .location-form select,.location-form input,.location-form button{font:inherit;padding:.58rem .72rem;border:1px solid var(--line);border-radius:4px;background:var(--paper);color:var(--ink)}
 .location-form button{background:var(--ink);color:var(--paper)}
 .location-form button:hover{background:#324952}
-.location-form input{width:13rem}
+.location-form [type=search]{flex:1 1 13rem;min-width:0;max-width:19rem}
+.location-search{margin-bottom:.55rem}
+.location-results{list-style:none;margin:0 0 .75rem;padding:0;display:flex;flex-wrap:wrap;gap:.4rem}
+.location-results button{padding:.45rem .65rem;border:1px solid var(--line);border-radius:4px;text-align:left}
+.location-results button:hover{border-color:var(--rust);color:var(--rust)}
+#searchStatus{margin:0 0 .65rem;color:var(--muted);font-size:.9rem}
+#searchStatus:empty{margin:0}
 #locationError{color:var(--rust);font-size:.9rem}
 #status{color:#fffaf0;font-size:.9rem;margin:.65rem 0 0}
 #saveForecast{border-bottom:1px solid currentColor;padding:.2rem 0;margin-bottom:1.35rem}
@@ -99,6 +105,7 @@ nav{align-items:flex-start;flex-direction:column;padding:1rem 0 .82rem;gap:.45re
 #help h3{font-size:1rem;margin:0 0 .4rem}
 #help p{margin-bottom:1.25rem}
 #status{display:inline-block;padding:.25rem .45rem;background:#142c43bd;border-radius:3px}
+#status:empty{display:none}
 @media(max-width:660px){.location-form select{max-width:100%}#historyFields label{width:100%;justify-content:space-between}#status{font-size:.8rem}.location-form button{font-size:.9rem}}
 </style>
 </head>
@@ -109,12 +116,18 @@ nav{align-items:flex-start;flex-direction:column;padding:1rem 0 .82rem;gap:.45re
 </header>
 <main>
 <nav aria-label="Sunset dates">
-<div class="place"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 10q0 5-8 12Q4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg><span id="placeName">No location selected</span></div>
+<div class="place"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 10q0 5-8 12Q4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg><span id="placeName">New Delhi</span></div>
 <div class="dates"><button aria-pressed="true">Next sunset</button><button aria-pressed="false">Following day</button><button aria-pressed="false">Third day</button></div>
 </nav>
+<div id="locationPicker">
+<form id="locationSearch" class="location-form location-search" role="search">
+<input id="locationQuery" type="search" aria-label="City, PIN code or latitude, longitude" placeholder="City, PIN code or coordinates" value="New Delhi" maxlength="120" required>
+<button type="submit">Search</button>
+</form>
+<p id="searchStatus" role="status"></p>
+<ul id="locationResults" class="location-results" aria-label="Matching locations" hidden></ul>
+</div>
 <form id="locationForm" class="location-form">
-<select id="city" aria-label="Forecast location"></select>
-<input id="customPoint" aria-label="Latitude, longitude" placeholder="30.340, 76.387" hidden>
 <div id="historyFields" hidden>
 <label>Date <input type="date" id="historyDay" min="2024-03-15" disabled></label>
 <label>Forecast lead <select id="historyLead"><option value="180">3 hours before</option><option value="45">45 minutes before</option><option value="360">6 hours before</option></select></label>
@@ -126,11 +139,11 @@ nav{align-items:flex-start;flex-direction:column;padding:1rem 0 .82rem;gap:.45re
 <div aria-live="polite">
 <div class="poster">
 <img src="punjab.webp" alt="Illustration of birds crossing an orange sky over the Punjab plains">
-<div class="caption"><h1 id="locationHeading">Find your sunset</h1><div class="time"><span id="time">—</span><small id="meridiem"></small></div><p id="status"></p></div>
+<div class="caption"><h1 id="locationHeading">Sunset in New Delhi</h1><div class="time"><span id="time">—</span><small id="meridiem"></small></div><p id="status"></p></div>
 </div>
 <section class="report" aria-label="Sunset outlook">
 <div><span class="label">Colour score</span><div class="scoreline"><div id="score">—</div><span>/ 100</span></div><div class="meter"></div></div>
-<div class="summary"><h2 id="title">Checking the sky.</h2><p id="copy"></p></div>
+<div class="summary"><h2 id="title">Forecast ready to request.</h2><p id="copy"></p></div>
 <div class="look"><svg viewBox="0 0 100 100" fill="none" aria-hidden="true">
 <circle cx="50" cy="50" r="42" stroke="#bcc0bc" stroke-dasharray="1.2 2.465"/>
 <path d="M8 50h7m70 0h7M50 85v7" stroke="currentColor" stroke-width="1.5"/>
@@ -153,12 +166,12 @@ nav{align-items:flex-start;flex-direction:column;padding:1rem 0 .82rem;gap:.45re
 <h3>How do those estimates become one number?</h3>
 <p>We sample 15 minutes before sunset, at sunset and 10 minutes after. The average counts for 60% and the best moment for 40%. We blend that estimate (65%) with a simpler check of the horizon (35%), then average the available ECMWF and GFS scores. Missing distant data triggers the simpler calculation.</p>
 <p>Below 36 suggests muted colour, 36 to 64 suggests some potential and 65 or more looks promising. Large differences between estimates prompt a warning. A score of 70 describes colour potential on a 100-point scale. The chance of seeing a great sunset still needs calibration.</p>
-<p>Live forecasts use CAMS haze data when available. Replays use a fixed haze allowance. Forecast requests send the selected coordinates to Open-Meteo. The landscape is an illustration.</p></details>
+<p>Live forecasts use CAMS haze data when available. Replays use a fixed haze allowance. Open-Meteo receives place searches and forecast coordinates. The landscape is an illustration.</p></details>
 <details><summary>How will predictions improve?</summary>
 <p>We plan to pair forecasts with after-sunset ratings across India, including ordinary and overcast evenings. Optional, time-checked photos could help distinguish a glowing cloud layer from a clear orange horizon.</p>
 <p>We will test whether checking either side of the sun catches gaps in patchy clouds and whether recent satellite cloud observations improve the last 45 minutes. A small model could then learn which weather patterns matter most across regions and seasons.</p>
 <p>We will test changes on later dates and in places held out of training. With the same number of recommendations, do we catch more worthwhile evenings and send fewer people out for dull skies?</p></details>
-<footer><span id="dateFoot"></span><span><a href="https://open-meteo.com/">Weather by Open-Meteo</a> · ECMWF, NOAA &amp; Copernicus CAMS</span></footer>
+<footer><span id="dateFoot"></span><span><a href="https://open-meteo.com/">Weather by Open-Meteo</a> · ECMWF, NOAA &amp; Copernicus CAMS · <a href="https://www.geonames.org/">Locations by GeoNames</a></span></footer>
 </main>
 <script type="module" src="./app.mjs"></script>
 </body></html>

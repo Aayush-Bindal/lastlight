@@ -1,13 +1,14 @@
 import { modelVersion, sunset } from './model.mjs';
-import { fetchForecast, indiaDay, upcomingDays, readCoordinate, providers, sites } from './weather.mjs';
+import { fetchForecast, indiaDay, upcomingDays, readCoordinate, providers, sites, searchLocations } from './weather.mjs';
 
 const byId = id => document.getElementById(id);
 const buttons = [...document.querySelectorAll('.dates button')];
 const live = byId('liveMode');
 const sample = byId('sampleMode');
 const locationForm = byId('locationForm');
-const city = byId('city');
-const custom = byId('customPoint');
+const locationPicker = byId('locationPicker');
+const locationQuery = byId('locationQuery');
+const locationResults = byId('locationResults');
 const historyDay = byId('historyDay');
 const historyLead = byId('historyLead');
 const historyToggle = byId('historyToggle');
@@ -32,8 +33,9 @@ const dayFormat = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', w
 const requestMemo = new Map();
 const inFlight = new Map();
 const storagePrefix = 'lastlight-forecast-';
-let mode = 'live', selected = 0, point = null, locationName = '';
+let mode = 'live', selected = 0, locationName = 'New Delhi', point = sites[locationName];
 let days, generation = 0, displayedForecast;
+let searchGeneration = 0;
 
 function text(id, value) {
   byId(id).textContent = value;
@@ -76,6 +78,7 @@ function drawHeader() {
   live.setAttribute('aria-pressed', mode === 'live');
   sample.setAttribute('aria-pressed', mode === 'sample');
   locationForm.hidden = mode === 'sample';
+  locationPicker.hidden = mode === 'sample';
   const archive = mode === 'replay';
   byId('historyFields').hidden = !archive;
   byId('archiveNote').hidden = !archive;
@@ -85,15 +88,14 @@ function drawHeader() {
   text('fetchButton', archive ? 'Replay sunset' : 'Fetch forecast');
   buttons.forEach((button, index) => {
     button.setAttribute('aria-pressed', selected === index);
-    button.hidden = !days.length || (archive && index > 0);
-    button.disabled = archive || !days.length;
-    if (!days.length) return;
+    button.hidden = archive && index > 0;
+    button.disabled = archive;
     button.textContent = dateLabel(archive ? days[0] : days[index]) + (archive ? ' ' + days[0].slice(0,4) : '');
   });
   const place = mode === 'sample' ? 'Patiala, Punjab' : locationName;
-  text('placeName', place || 'No location selected');
-  text('locationHeading', !place ? 'Find your sunset' : place === 'Custom coordinates' ? 'Sunset at your coordinates' : 'Sunset in ' + place.split(',')[0]);
-  text('dateFoot', days.length ? dateLabel(days[selected]) + ' · ' + days[selected].slice(0, 4) : '');
+  text('placeName', place);
+  text('locationHeading', place === 'Custom coordinates' ? 'Sunset at your coordinates' : 'Sunset in ' + place.split(',')[0]);
+  text('dateFoot', dateLabel(days[selected]) + ' · ' + days[selected].slice(0, 4));
 }
 
 function drawSample() {
@@ -161,22 +163,9 @@ function remember(key, result) {
   }
 }
 
-async function render() {
+async function render({ fetchWeather = true } = {}) {
   const current = ++generation;
   const now = Date.now();
-  if (mode !== 'sample' && !point) {
-    days = [];
-    drawHeader();
-    displayedForecast = undefined;
-    byId('saveForecast').hidden = true;
-    document.body.dataset.day = 0;
-    drawScore(null, 'Choose a location.', 'Select a city or enter coordinates to get a sunset forecast.');
-    for (const id of ['time', 'bearing', 'early', 'middle', 'late']) text(id, '-');
-    for (const id of ['meridiem', 'direction', 'details', 'status']) text(id, '');
-    byId('pointer').setAttribute('visibility', 'hidden');
-    text('windowText', 'Solar times shown in IST');
-    return;
-  }
   days = mode === 'sample' ? ['2026-12-11', '2026-12-12', '2026-12-13'] : upcomingDays(now, point);
   const replay = mode === 'replay';
   const lead = replay ? Number(historyLead.value) : null;
@@ -204,10 +193,16 @@ async function render() {
   }
   displayedForecast = undefined;
   byId('saveForecast').hidden = true;
-  drawScore(null, 'Checking the sky.', 'Fetching cloud layers and haze for the selected evening.');
-  text('status', replay ? 'Loading replay' : 'Loading forecast');
   text('windowText', 'Solar times shown in IST');
   text('details', '');
+  if (!fetchWeather) {
+    drawScore(null, replay ? 'Ready to replay.' : 'Ready to forecast.',
+      replay ? 'Use Replay sunset to see the archived colour score.' : 'Use Fetch forecast to see the colour score.');
+    text('status', '');
+    return;
+  }
+  drawScore(null, 'Checking the sky.', 'Fetching cloud layers and haze for the selected evening.');
+  text('status', replay ? 'Loading replay' : 'Loading forecast');
   if (!inFlight.has(key)) {
     const pending = fetchForecast(day, point, { lead }).then(result => {
       remember(key, result);
@@ -233,14 +228,80 @@ async function render() {
   }
 }
 
-city.add(new Option('Select a city', '', true, true));
-for (const name of Object.keys(sites)) city.add(new Option(name, name));
-city.add(new Option('Custom coordinates', 'custom'));
-city.addEventListener('change', () => {
-  const isCustom = city.value === 'custom';
-  custom.hidden = !isCustom;
-  custom.required = isCustom;
-  if (isCustom) custom.focus();
+function clearLocationResults() {
+  locationResults.replaceChildren();
+  locationResults.hidden = true;
+  text('searchStatus', '');
+}
+
+function chooseLocation(name, next) {
+  if (next.some((value, index) => value !== point[index])) selected = 0;
+  point = next;
+  locationName = name;
+  if (name !== 'Custom coordinates') locationQuery.value = name;
+  clearLocationResults();
+  text('locationError', '');
+  render({ fetchWeather: false });
+  byId('fetchButton').focus();
+}
+
+locationQuery.addEventListener('input', () => {
+  searchGeneration++;
+  clearLocationResults();
+});
+byId('locationSearch').addEventListener('submit', async event => {
+  event.preventDefault();
+  const current = ++searchGeneration;
+  const query = locationQuery.value.trim();
+  clearLocationResults();
+  if (query.length < 2) {
+    text('searchStatus', 'Enter at least two characters to search.');
+    return;
+  }
+  if (/^-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?$/.test(query)) {
+    try {
+      chooseLocation('Custom coordinates', readCoordinate(query));
+    } catch (error) {
+      text('searchStatus', error.message);
+    }
+    return;
+  }
+  const normalized = query.toLowerCase();
+  const local = Object.entries(sites).filter(([name]) => name.toLowerCase().includes(normalized));
+  const exact = local.find(([name]) =>
+    name.toLowerCase() === normalized || name.split(',')[0].toLowerCase() === normalized);
+  if (exact) {
+    chooseLocation(...exact);
+    return;
+  }
+
+  text('searchStatus', 'Searching for locations…');
+  let matches = [];
+  let unavailable = false;
+  try {
+    matches = await searchLocations(query);
+  } catch {
+    unavailable = true;
+  }
+  if (current !== searchGeneration) return;
+  if (!matches.length) matches = local.map(([name, point]) => ({ name, point }));
+  if (!matches.length) {
+    text('searchStatus', unavailable
+      ? 'Location search is unavailable. Try a pilot city or enter coordinates.'
+      : 'No matching locations in India. Try another name, a PIN code, or coordinates.');
+    return;
+  }
+  for (const { name, point } of matches) {
+    const item = document.createElement('li');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = name;
+    button.addEventListener('click', () => chooseLocation(name, point));
+    item.append(button);
+    locationResults.append(item);
+  }
+  locationResults.hidden = false;
+  text('searchStatus', 'Choose a matching location.');
 });
 historyToggle.addEventListener('click', () => {
   if (mode === 'replay') {
@@ -249,37 +310,19 @@ historyToggle.addEventListener('click', () => {
     render();
     return;
   }
-  try {
-    const location = city.value === 'custom' ? readCoordinate(custom.value) : sites[city.value];
-    if (!location) throw new Error('Choose a location first.');
-    historyDay.max = latestPastDay(Date.now(), location);
-    historyDay.value = indiaDay(Date.now() - 86400000);
-    historyDay.disabled = false;
-    mode = 'replay';
-    locationForm.requestSubmit();
-  } catch (error) {
-    text('locationError', error.message);
-  }
-});
-city.addEventListener('change', () => {
-  if (mode === 'replay') historyDay.max = indiaDay(Date.now());
+  historyDay.value = indiaDay(Date.now() - 86400000);
+  mode = 'replay';
+  text('locationError', '');
+  render();
 });
 locationForm.addEventListener('submit', event => {
   event.preventDefault();
-  try {
-    const next = city.value === 'custom' ? readCoordinate(custom.value) : sites[city.value];
-    if (!next) throw new Error('Choose a location first.');
-    if (mode === 'replay' && (!historyDay.value || historyDay.value > latestPastDay(Date.now(), next))) {
-      throw new Error('Choose a sunset that has already passed at this location.');
-    }
-    if (next !== point) selected = 0;
-    point = next;
-    locationName = city.value === 'custom' ? 'Custom coordinates' : city.value;
-    text('locationError', '');
-    render();
-  } catch (error) {
-    text('locationError', error.message);
+  if (mode === 'replay' && (!historyDay.value || historyDay.value > latestPastDay(Date.now(), point))) {
+    text('locationError', 'Choose a sunset that has already passed at this location.');
+    return;
   }
+  text('locationError', '');
+  render();
 });
 buttons.forEach((button, index) => button.addEventListener('click', () => {
   selected = index;
@@ -288,7 +331,7 @@ buttons.forEach((button, index) => button.addEventListener('click', () => {
 live.addEventListener('click', () => {
   if (mode !== 'live') selected = 0;
   mode = 'live';
-  render();
+  render({ fetchWeather: false });
 });
 sample.addEventListener('click', () => {
   if (mode !== 'sample') selected = 0;
@@ -313,4 +356,4 @@ byId('saveForecast').addEventListener('click', () => {
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
   navigator.serviceWorker.register('./sw.js').catch(console.warn);
 }
-render();
+render({ fetchWeather: false });

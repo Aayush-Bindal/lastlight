@@ -1,6 +1,6 @@
 # Lastlight
 
-Lastlight forecasts sunset colour across India. Select a pilot city or enter decimal coordinates to see the next three evenings, replay a past date using archived forecasts, or try three built-in samples. The illustration responds to the forecast score. The forecast details show the weather-model breakdown, the v0.1 comparison, and a JSON download.
+Lastlight forecasts sunset colour across India. It opens on New Delhi. Search for an Indian city or PIN code, or enter decimal latitude and longitude. Choose a location and fetch a forecast, replay a past date using archived forecasts, or try three built-in samples. The illustration responds to the forecast score. The forecast details show the weather-model breakdown, the v0.1 comparison, and a JSON download.
 
 [Open Lastlight](https://lastlight.aayushbindal.me/)
 
@@ -54,4 +54,4 @@ The first three commits reconstruct the release sequence from the supplied folde
 
 ## Weather data and observations
 
-Live forecasts use ECMWF IFS and NOAA GFS through Open-Meteo, with optional CAMS aerosol data. Replay uses historical forecast runs. The app sends the selected coordinates to Open-Meteo and keeps its forecast cache in the browser. Use `local-data/` for copies of the ratings template, SQLite files, and forecast exports. [Weather API](https://open-meteo.com/en/docs) · [Single Runs API](https://open-meteo.com/en/docs/single-runs-api) · [Provider terms](https://open-meteo.com/en/terms)
+Live forecasts use ECMWF IFS and NOAA GFS through Open-Meteo, with optional CAMS aerosol data. Replay uses historical forecast runs. Lastlight sends place searches and forecast coordinates to Open-Meteo and keeps its forecast cache in the browser. Use `local-data/` for copies of the ratings template, SQLite files, and forecast exports. [Weather API](https://open-meteo.com/en/docs) · [Geocoding API](https://open-meteo.com/en/docs/geocoding-api) · [Single Runs API](https://open-meteo.com/en/docs/single-runs-api) · [Provider terms](https://open-meteo.com/en/terms)
