@@ -1,6 +1,6 @@
 {
-  "name": "Lastlight · Sunset forecast",
-  "short_name": "Lastlight",
+  "name": "Saanjh · Sunset forecast",
+  "short_name": "Saanjh",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

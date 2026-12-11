@@ -1,4 +1,4 @@
-# Working on Lastlight
+# Working on Saanjh
 
 - Edit the PWA in `lastlight/`. Run `node build_standalone.mjs` after web changes and commit the refreshed `Lastlight-Forecast.html` with the source.
 - Keep weather scoring and solar geometry aligned across `lastlight/model.mjs`, `sunset_model/twilight.py`, and `sunset_model/sky.py`. Update the weather adapters and existing checks when inputs or replay rules change.

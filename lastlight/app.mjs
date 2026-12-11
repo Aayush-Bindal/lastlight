@@ -32,6 +32,7 @@ const clock = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', hour:
 const dayFormat = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short' });
 const requestMemo = new Map();
 const inFlight = new Map();
+// Preserve browser preferences and cached forecasts across the rebrand.
 const storagePrefix = 'lastlight-forecast-';
 const locationKey = 'lastlight-location';
 let { name: locationName, point } = restoreLocation();
@@ -405,7 +406,7 @@ byId('saveForecast').addEventListener('click', () => {
   const url = URL.createObjectURL(new Blob([JSON.stringify(displayedForecast, null, 2)], { type: 'application/json' }));
   const link = document.createElement('a');
   link.href = url;
-  link.download = 'lastlight-' + displayedForecast.day + '.json';
+  link.download = 'saanjh-' + displayedForecast.day + '.json';
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 });

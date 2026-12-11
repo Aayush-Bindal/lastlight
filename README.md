@@ -1,10 +1,10 @@
-# Lastlight
+# Saanjh
 
-Lastlight forecasts sunset colour across India. It remembers your last selected location in your browser and starts with New Delhi on your first visit. Search for an Indian city or PIN code, or enter decimal latitude and longitude. Choose a location and fetch a forecast, replay a past date using archived forecasts, or try three built-in samples. The illustration responds to the forecast score. The forecast details show the weather-model breakdown, the v0.1 comparison, and a JSON download.
+Saanjh (साँझ) forecasts sunset colour across India. It remembers your last selected location in your browser and starts with New Delhi on your first visit. Search for an Indian city or PIN code, or enter decimal latitude and longitude. Choose a location and fetch a forecast, replay a past date using archived forecasts, or try three built-in samples. The illustration responds to the forecast score. The forecast details show the weather-model breakdown, the v0.1 comparison, and a JSON download.
 
 Location suggestions appear after three characters. The date buttons cover yesterday, today, and the next two days in IST. Choosing a sunset that has already passed opens its archived forecast. Use **Past dates** for older evenings.
 
-[Open Lastlight](https://lastlight.aayushbindal.me/)
+[Open Saanjh](https://lastlight.aayushbindal.me/)
 
 The v0.2 score is a provisional 0–100 colour index. It combines cloud cover along the sunward path with weather around three twilight phases. It has yet to be calibrated against Indian field observations. [Python model notes](sunset_model/README.md) · [Field-study roadmap](Lastlight-Model-Roadmap.md)
 
@@ -56,4 +56,4 @@ The first three commits reconstruct the release sequence from the supplied folde
 
 ## Weather data and observations
 
-Live forecasts use ECMWF IFS and NOAA GFS through Open-Meteo, with optional CAMS aerosol data. Replay uses historical forecast runs. Lastlight sends place searches and forecast coordinates to Open-Meteo and keeps its forecast cache in the browser. Use `local-data/` for copies of the ratings template, SQLite files, and forecast exports. [Weather API](https://open-meteo.com/en/docs) · [Geocoding API](https://open-meteo.com/en/docs/geocoding-api) · [Single Runs API](https://open-meteo.com/en/docs/single-runs-api) · [Provider terms](https://open-meteo.com/en/terms)
+Live forecasts use ECMWF IFS and NOAA GFS through Open-Meteo, with optional CAMS aerosol data. Replay uses historical forecast runs. Saanjh sends place searches and forecast coordinates to Open-Meteo and keeps its forecast cache in the browser. Use `local-data/` for copies of the ratings template, SQLite files, and forecast exports. [Weather API](https://open-meteo.com/en/docs) · [Geocoding API](https://open-meteo.com/en/docs/geocoding-api) · [Single Runs API](https://open-meteo.com/en/docs/single-runs-api) · [Provider terms](https://open-meteo.com/en/terms)
