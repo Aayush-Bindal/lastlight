@@ -86,6 +86,7 @@ await assert.rejects(fetchForecast('2026-12-11', point, {
 console.log('Full, partial and rejected provider responses passed');
 
 const html = readFileSync('lastlight/index.html', 'utf8');
+assert.doesNotMatch(html.split('</header>')[0], /id="sampleMode"/);
 const element = () => ({
   textContent: '', listeners: {}, value: '', hidden: false, children: [],
   setAttribute() {}, focus() {},
@@ -161,7 +162,10 @@ assert.equal(calls, 6);
 elements.locationForm.listeners.submit(submit);
 await flush();
 assert.equal(calls, 6);
+elements.help.open = true;
 elements.sampleMode.listeners.click();
+assert.equal(elements.help.open, false);
+assert.equal(elements.locationPicker.hidden, true);
 assert.equal(elements.score.textContent, 78);
 assert.equal(elements.status.textContent, 'Sample data');
 buttons[1].listeners.click();
@@ -169,6 +173,7 @@ assert.equal(elements.score.textContent, 28);
 assert.equal(calls, 6);
 elements.liveMode.listeners.click();
 await flush();
+assert.equal(elements.locationPicker.hidden, false);
 assert.match(elements.status.textContent, /^Cached/);
 clock += 3 * 3600_000 + 1;
 rateLimited = true;

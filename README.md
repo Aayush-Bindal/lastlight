@@ -14,7 +14,7 @@ Open [Lastlight-Forecast.html](Lastlight-Forecast.html) directly in a browser fo
 python -m http.server 8241 --bind 127.0.0.1 --directory lastlight
 ```
 
-Open [localhost:8241](http://127.0.0.1:8241/) and use the browser's install control if available. Samples work offline after the PWA has been cached. Live forecasts and replay need internet access.
+Open [localhost:8241](http://127.0.0.1:8241/) and use the browser's install control if available. Choose **About** and **Try sample forecasts** to see the offline examples after the PWA has been cached. Live forecasts and replay need internet access.
 
 The Python model supports forecasts, replay, local ratings, and evaluation. Run its CLI from `sunset_model/` so the default database stays next to the model.
 

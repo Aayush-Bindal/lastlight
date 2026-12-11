@@ -336,7 +336,9 @@ live.addEventListener('click', () => {
 sample.addEventListener('click', () => {
   if (mode !== 'sample') selected = 0;
   mode = 'sample';
+  byId('help').open = false;
   render();
+  byId('locationHeading').focus();
 });
 byId('about').addEventListener('click', () => {
   const info = byId('help');

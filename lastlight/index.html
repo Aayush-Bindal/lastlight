@@ -37,7 +37,7 @@ header{padding:1.4rem 0;border-bottom:1px solid var(--line)}
 #searchStatus:empty{margin:0}
 #locationError{color:var(--rust);font-size:.9rem}
 #status{color:#fffaf0;font-size:.9rem;margin:.65rem 0 0}
-#saveForecast{border-bottom:1px solid currentColor;padding:.2rem 0;margin-bottom:1.35rem}
+#saveForecast,#sampleMode{border-bottom:1px solid currentColor;padding:.2rem 0;margin-bottom:1.35rem}
 #details{overflow-wrap:anywhere}
 nav{padding:1rem 0;gap:.6rem}
 .place{font-size:1.07rem;gap:.45rem;letter-spacing:-.025em}
@@ -112,7 +112,7 @@ nav{align-items:flex-start;flex-direction:column;padding:1rem 0 .82rem;gap:.45re
 <body>
 <header>
 <div class="brand"><svg viewBox="0 0 42 32" aria-hidden="true"><path d="M2 21a19 19 0 0 1 38 0ZM0 24h42v3H0zm6 6h30v2H6z" fill="currentColor"/></svg>Lastlight</div>
-<div class="guide"><button id="liveMode" aria-pressed="true">Forecast</button><button id="sampleMode" aria-pressed="false">Samples</button><button id="about">About</button></div>
+<div class="guide"><button id="liveMode" aria-pressed="true">Forecast</button><button id="about">About</button></div>
 </header>
 <main>
 <nav aria-label="Sunset dates">
@@ -139,7 +139,7 @@ nav{align-items:flex-start;flex-direction:column;padding:1rem 0 .82rem;gap:.45re
 <div aria-live="polite">
 <div class="poster">
 <img src="punjab.webp" alt="Illustration of birds crossing an orange sky over the Punjab plains">
-<div class="caption"><h1 id="locationHeading">Sunset in New Delhi</h1><div class="time"><span id="time">—</span><small id="meridiem"></small></div><p id="status"></p></div>
+<div class="caption"><h1 id="locationHeading" tabindex="-1">Sunset in New Delhi</h1><div class="time"><span id="time">—</span><small id="meridiem"></small></div><p id="status"></p></div>
 </div>
 <section class="report" aria-label="Sunset outlook">
 <div><span class="label">Colour score</span><div class="scoreline"><div id="score">—</div><span>/ 100</span></div><div class="meter"></div></div>
@@ -166,7 +166,8 @@ nav{align-items:flex-start;flex-direction:column;padding:1rem 0 .82rem;gap:.45re
 <h3>How do those estimates become one number?</h3>
 <p>We sample 15 minutes before sunset, at sunset and 10 minutes after. The average counts for 60% and the best moment for 40%. We blend that estimate (65%) with a simpler check of the horizon (35%), then average the available ECMWF and GFS scores. Missing distant data triggers the simpler calculation.</p>
 <p>Below 36 suggests muted colour, 36 to 64 suggests some potential and 65 or more looks promising. Large differences between estimates prompt a warning. A score of 70 describes colour potential on a 100-point scale. The chance of seeing a great sunset still needs calibration.</p>
-<p>Live forecasts use CAMS haze data when available. Replays use a fixed haze allowance. Open-Meteo receives place searches and forecast coordinates. The landscape is an illustration.</p></details>
+<p>Live forecasts use CAMS haze data when available. Replays use a fixed haze allowance. Open-Meteo receives place searches and forecast coordinates. The landscape is an illustration.</p>
+<button id="sampleMode" type="button" aria-pressed="false">Try sample forecasts</button></details>
 <details><summary>How will predictions improve?</summary>
 <p>We plan to pair forecasts with after-sunset ratings across India, including ordinary and overcast evenings. Optional, time-checked photos could help distinguish a glowing cloud layer from a clear orange horizon.</p>
 <p>We will test whether checking either side of the sun catches gaps in patchy clouds and whether recent satellite cloud observations improve the last 45 minutes. A small model could then learn which weather patterns matter most across regions and seasons.</p>
