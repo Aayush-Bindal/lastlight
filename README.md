@@ -2,6 +2,8 @@
 
 Lastlight forecasts sunset colour across India. It remembers your last selected location in your browser and starts with New Delhi on your first visit. Search for an Indian city or PIN code, or enter decimal latitude and longitude. Choose a location and fetch a forecast, replay a past date using archived forecasts, or try three built-in samples. The illustration responds to the forecast score. The forecast details show the weather-model breakdown, the v0.1 comparison, and a JSON download.
 
+Location suggestions appear after three characters. The date buttons cover yesterday, today, and the next two days in IST. Choosing a sunset that has already passed opens its archived forecast. Use **Past dates** for older evenings.
+
 [Open Lastlight](https://lastlight.aayushbindal.me/)
 
 The v0.2 score is a provisional 0–100 colour index. It combines cloud cover along the sunward path with weather around three twilight phases. It has yet to be calibrated against Indian field observations. [Python model notes](sunset_model/README.md) · [Field-study roadmap](Lastlight-Model-Roadmap.md)

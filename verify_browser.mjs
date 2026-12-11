@@ -95,7 +95,7 @@ const element = () => ({
   addEventListener(type, handler) { this.listeners[type] = handler; },
 });
 const elements = Object.fromEntries([...html.matchAll(/\bid="([^"]+)"/g)].map(m => [m[1], element()]));
-const buttons = Array.from({ length: 3 }, element);
+const buttons = Array.from({ length: 4 }, element);
 const document = {
   getElementById: id => elements[id], querySelectorAll: () => buttons, createElement: element,
   body: { dataset: {}, style: { setProperty() {} } },
@@ -103,6 +103,7 @@ const document = {
 let calls = 0, rateLimited = false;
 let clock = now;
 let resolveSlowSearch;
+const locationQueries = [];
 const cityResult = { name: 'Mysuru', admin1: 'Karnataka', admin2: 'Mysuru',
   latitude: 12.29791, longitude: 76.63925, country_code: 'IN' };
 Object.assign(globalThis, { document, localStorage: {
@@ -113,8 +114,9 @@ Object.assign(globalThis, { document, localStorage: {
   if (hostname === 'geocoding-api.open-meteo.com') {
     assert.equal(searchParams.get('countryCode'), 'IN');
     const query = searchParams.get('name');
+    locationQueries.push(query);
     if (query === 'Slow city') return new Promise(resolve => { resolveSlowSearch = resolve; });
-    assert.equal(query, '570001');
+    assert.ok(['Mys', '570001'].includes(query));
     return Promise.resolve(Response.json({ results: [cityResult, { ...cityResult, country_code: 'NP' }] }));
   }
   calls++;
@@ -133,9 +135,22 @@ await flush();
 assert.equal(calls, 0);
 assert.equal(elements.locationHeading.textContent, 'Sunset in New Delhi');
 assert.match(elements.time.textContent, /^\d/);
+assert.deepEqual(buttons.map(button => button.textContent),
+  ['Thu 10 Dec', 'Fri 11 Dec', 'Sat 12 Dec', 'Sun 13 Dec']);
 elements.locationForm.listeners.submit(submit);
 await flush();
 assert.equal(calls, 3);
+
+elements.locationQuery.value = 'My';
+elements.locationQuery.listeners.input();
+await new Promise(resolve => setTimeout(resolve, 300));
+assert.deepEqual(locationQueries, []);
+elements.locationQuery.value = 'Mys';
+elements.locationQuery.listeners.input();
+await new Promise(resolve => setTimeout(resolve, 300));
+assert.deepEqual(locationQueries, ['Mys']);
+assert.equal(elements.locationResults.children[0].children[0].textContent, 'Mysuru, Karnataka');
+assert.equal(elements.locationHeading.textContent, 'Sunset in New Delhi');
 
 const staleSearch = search('Slow city');
 await search('570001');

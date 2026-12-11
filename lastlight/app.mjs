@@ -1,5 +1,5 @@
 import { modelVersion, sunset } from './model.mjs';
-import { fetchForecast, indiaDay, upcomingDays, readCoordinate, providers, sites, searchLocations } from './weather.mjs';
+import { fetchForecast, indiaDay, readCoordinate, providers, sites, searchLocations } from './weather.mjs';
 
 const byId = id => document.getElementById(id);
 const buttons = [...document.querySelectorAll('.dates button')];
@@ -35,9 +35,9 @@ const inFlight = new Map();
 const storagePrefix = 'lastlight-forecast-';
 const locationKey = 'lastlight-location';
 let { name: locationName, point } = restoreLocation();
-let mode = 'live', selected = 0;
-let days, generation = 0, displayedForecast;
-let searchGeneration = 0;
+let mode = 'live', selected = null;
+let days, shortcuts, generation = 0, displayedForecast;
+let searchGeneration = 0, searchTimer;
 
 function text(id, value) {
   byId(id).textContent = value;
@@ -102,10 +102,10 @@ function drawHeader() {
   historyToggle.textContent = archive ? 'Upcoming dates' : 'Past dates';
   text('fetchButton', archive ? 'Replay sunset' : 'Fetch forecast');
   buttons.forEach((button, index) => {
-    button.setAttribute('aria-pressed', selected === index);
-    button.hidden = archive && index > 0;
-    button.disabled = archive;
-    button.textContent = dateLabel(archive ? days[0] : days[index]) + (archive ? ' ' + days[0].slice(0,4) : '');
+    const date = (mode === 'sample' ? days : shortcuts)[index];
+    button.hidden = !date;
+    button.setAttribute('aria-pressed', date === days[selected]);
+    if (date) button.textContent = dateLabel(date);
   });
   const place = mode === 'sample' ? 'Patiala, Punjab' : locationName;
   text('placeName', place);
@@ -181,7 +181,9 @@ function remember(key, result) {
 async function render({ fetchWeather = true } = {}) {
   const current = ++generation;
   const now = Date.now();
-  days = mode === 'sample' ? ['2026-12-11', '2026-12-12', '2026-12-13'] : upcomingDays(now, point);
+  shortcuts = [-1, 0, 1, 2].map(offset => indiaDay(now + offset * 86_400_000));
+  days = mode === 'sample' ? ['2026-12-11', '2026-12-12', '2026-12-13'] : shortcuts;
+  selected ??= latestPastDay(now, point) === shortcuts[1] ? 2 : 1;
   const replay = mode === 'replay';
   const lead = replay ? Number(historyLead.value) : null;
   if (replay) {
@@ -249,8 +251,14 @@ function clearLocationResults() {
   text('searchStatus', '');
 }
 
+function cancelLocationSearch() {
+  clearTimeout(searchTimer);
+  searchGeneration++;
+  clearLocationResults();
+}
+
 function chooseLocation(name, next) {
-  if (next.some((value, index) => value !== point[index])) selected = 0;
+  if (next.some((value, index) => value !== point[index])) selected = null;
   point = next;
   locationName = name;
   try {
@@ -259,21 +267,35 @@ function chooseLocation(name, next) {
     // Keep the selection for this visit if storage is unavailable.
   }
   if (name !== 'Custom coordinates') locationQuery.value = name;
-  clearLocationResults();
+  cancelLocationSearch();
   text('locationError', '');
   render({ fetchWeather: false });
   byId('fetchButton').focus();
 }
 
-locationQuery.addEventListener('input', () => {
-  searchGeneration++;
-  clearLocationResults();
+locationQuery.addEventListener('input', event => {
+  cancelLocationSearch();
+  const query = locationQuery.value.trim();
+  if (event?.isComposing || query.length < 3 || /^-?\d[\d.\s]*,/.test(query)) return;
+  searchTimer = setTimeout(() => suggestLocations(query), 250);
+});
+locationQuery.addEventListener('keydown', event => {
+  if (event.key === 'ArrowDown' && !locationResults.hidden) {
+    event.preventDefault();
+    locationResults.querySelector('button')?.focus();
+  }
+});
+locationPicker.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && !locationResults.hidden) {
+    event.preventDefault();
+    cancelLocationSearch();
+    locationQuery.focus();
+  }
 });
 byId('locationSearch').addEventListener('submit', async event => {
   event.preventDefault();
-  const current = ++searchGeneration;
+  cancelLocationSearch();
   const query = locationQuery.value.trim();
-  clearLocationResults();
   if (query.length < 2) {
     text('searchStatus', 'Enter at least two characters to search.');
     return;
@@ -287,14 +309,18 @@ byId('locationSearch').addEventListener('submit', async event => {
     return;
   }
   const normalized = query.toLowerCase();
-  const local = Object.entries(sites).filter(([name]) => name.toLowerCase().includes(normalized));
-  const exact = local.find(([name]) =>
+  const exact = Object.entries(sites).find(([name]) =>
     name.toLowerCase() === normalized || name.split(',')[0].toLowerCase() === normalized);
   if (exact) {
     chooseLocation(...exact);
     return;
   }
+  await suggestLocations(query);
+});
 
+async function suggestLocations(query) {
+  const current = ++searchGeneration;
+  const local = Object.entries(sites).filter(([name]) => name.toLowerCase().includes(query.toLowerCase()));
   text('searchStatus', 'Searching for locations…');
   let matches = [];
   let unavailable = false;
@@ -322,11 +348,11 @@ byId('locationSearch').addEventListener('submit', async event => {
   }
   locationResults.hidden = false;
   text('searchStatus', 'Choose a matching location.');
-});
+}
 historyToggle.addEventListener('click', () => {
   if (mode === 'replay') {
     mode = 'live';
-    selected = 0;
+    selected = null;
     render();
     return;
   }
@@ -345,11 +371,20 @@ locationForm.addEventListener('submit', event => {
   render();
 });
 buttons.forEach((button, index) => button.addEventListener('click', () => {
-  selected = index;
+  if (mode === 'sample') {
+    selected = index;
+  } else if (shortcuts[index] <= latestPastDay(Date.now(), point)) {
+    historyDay.value = shortcuts[index];
+    mode = 'replay';
+  } else {
+    selected = index;
+    mode = 'live';
+  }
+  text('locationError', '');
   render();
 }));
 live.addEventListener('click', () => {
-  if (mode !== 'live') selected = 0;
+  if (mode !== 'live') selected = null;
   mode = 'live';
   render({ fetchWeather: false });
 });
