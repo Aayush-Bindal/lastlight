@@ -4,7 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#fcfbf7">
-<title>Lastlight</title>
+<title>Sunset Forecast for India | Lastlight</title>
+<meta name="description" content="Find sunset times and colour forecasts across India. Search by city or PIN code, check the evening outlook, and replay past forecasts with Lastlight.">
+<link rel="canonical" href="https://lastlight.aayushbindal.me/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Lastlight">
+<meta property="og:title" content="Sunset Forecast for India | Lastlight">
+<meta property="og:description" content="Find sunset times and colour forecasts across India. Search by city or PIN code, check the evening outlook, and replay past forecasts with Lastlight.">
+<meta property="og:url" content="https://lastlight.aayushbindal.me/">
+<meta property="og:image" content="https://lastlight.aayushbindal.me/punjab.webp">
+<meta property="og:image:alt" content="Illustration of birds crossing an orange sky over the Punjab plains">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="manifest" href="app.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
@@ -23,6 +33,7 @@ header{padding:1.4rem 0;border-bottom:1px solid var(--line)}
 .guide{gap:1rem;color:var(--muted);font-size:.92rem}
 .guide button{border-bottom:1px solid transparent;color:var(--muted);padding:.35rem 0}
 .guide [aria-pressed=true]{border-color:var(--orange);color:var(--ink)}
+.app-summary{max-width:65ch;margin:1rem 0 0;color:var(--muted);font-size:.95rem;line-height:1.5}
 [hidden]{display:none!important}
 .location-form{display:flex;gap:.55rem;align-items:center;flex-wrap:wrap;margin:0 0 1rem}
 .location-form select,.location-form input,.location-form button{font:inherit;padding:.58rem .72rem;border:1px solid var(--line);border-radius:4px;background:var(--paper);color:var(--ink)}
@@ -115,6 +126,7 @@ nav{align-items:flex-start;flex-direction:column;padding:1rem 0 .82rem;gap:.45re
 <div class="guide"><button id="liveMode" aria-pressed="true">Forecast</button><button id="about">About</button></div>
 </header>
 <main>
+<p class="app-summary">Check sunset times and see how clouds and haze may affect evening colour across India. Search by city or PIN code, or pick a past date to replay the forecast.</p>
 <nav aria-label="Sunset dates">
 <div class="place"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 10q0 5-8 12Q4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg><span id="placeName">New Delhi</span></div>
 <div class="dates"><button hidden></button><button hidden></button><button hidden></button><button hidden></button></div>

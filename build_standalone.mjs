@@ -17,8 +17,8 @@ const modules = ['model.mjs', 'weather.mjs', 'app.mjs'].map(name =>
 
 const html = readText(new URL('index.html', pwa))
   .replace('<link rel="manifest" href="app.webmanifest">\n', '')
-  .replaceAll('icon-192.png', asset('icon-192.png', 'image/png'))
-  .replaceAll('punjab.webp', asset('punjab.webp', 'image/webp'))
+  .replaceAll('href="icon-192.png"', `href="${asset('icon-192.png', 'image/png')}"`)
+  .replaceAll('src="punjab.webp"', `src="${asset('punjab.webp', 'image/webp')}"`)
   .replace('<script type="module" src="./app.mjs"></script>', () =>
     `<script type="module">\n${modules.join('\n\n')}\n</script>`,
   );
