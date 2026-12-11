@@ -1,0 +1,169 @@
+// Browser implementation of sunset_model/sky.py and twilight.py.
+export const modelVersion = 'india-0.2';
+export const distances = [0, 25, 75, 150, 250, 350];
+export const offsets = [-15, 0, 10];
+const { sin, cos, tan, asin, acos, atan2, sqrt, min, max, PI } = Math;
+const radians = value => value * PI / 180;
+const degrees = value => value * 180 / PI;
+const clamp = value => min(1, max(0, value));
+const mean = values => values.reduce((sum, value) => sum + value, 0) / values.length;
+const score = value => Math.round(value * 1000) / 10;
+const earth = 6371;
+
+export function sunset(day, lat, lon) {
+  const midnight = Date.parse(day + 'T00:00:00Z');
+  const year = new Date(midnight).getUTCFullYear();
+  const phase = 2 * PI * (midnight - Date.UTC(year, 0, 1)) /
+    (Date.UTC(year + 1, 0, 1) - Date.UTC(year, 0, 1));
+  const equation = 229.18 * (.000075 + .001868 * cos(phase) - .032077 * sin(phase)
+    - .014615 * cos(2 * phase) - .040849 * sin(2 * phase));
+  const declination = .006918 - .399912 * cos(phase) + .070257 * sin(phase)
+    - .006758 * cos(2 * phase) + .000907 * sin(2 * phase)
+    - .002697 * cos(3 * phase) + .00148 * sin(3 * phase);
+  const p = radians(lat);
+  const angle = acos((cos(radians(90.833)) - sin(p) * sin(declination)) /
+    (cos(p) * cos(declination)));
+  const bearing = 180 + degrees(atan2(sin(angle), cos(angle) * sin(p) - tan(declination) * cos(p)));
+  const minutes = 720 - 4 * lon - equation + 4 * degrees(angle);
+  return { time: midnight + Math.round(minutes * 60) * 1000, bearing: Math.round(bearing * 100) / 100 };
+}
+
+export function samplePoints(lat, lon, bearing) {
+  const p = radians(lat);
+  const b = radians(bearing);
+  return distances.map(km => {
+    if (km === 0) return [lat, lon];
+    const d = km / earth;
+    const q = asin(sin(p) * cos(d) + cos(p) * sin(d) * cos(b));
+    const shift = atan2(sin(b) * sin(d) * cos(p), cos(d) - sin(p) * sin(q));
+    return [Number(degrees(q).toFixed(4)), Number((lon + degrees(shift)).toFixed(4))];
+  });
+}
+
+function localFactors(local, aod) {
+  const rain = clamp(local.rain / 2);
+  const haze = aod == null ? .25 : clamp((aod - .25) / 1.25);
+  const moist = clamp((local.rh - 85) / 15);
+  return { rain, haze, visible: (1 - .77 * local.low) * (1 - .36 * rain)
+    * (1 - .12 * moist) * (1 - .44 * haze) };
+}
+
+function legacyForecast(cells, aod) {
+  const local = cells[0];
+  const { visible } = localFactors(local, aod);
+  const canvas = 1 - (1 - local.high) * (1 - .8 * local.mid);
+  const blocking = cells.slice(1, 4).map(p => max(.94 * p.low, .72 * p.mid, .20 * p.high));
+  const gap = 1 - .55 * max(...blocking) - .45 * mean(blocking);
+  const glow = visible * gap * (.20 + .80 * sqrt(canvas));
+  const clear = visible * gap * (.60 - .18 * canvas);
+  return { base: max(glow, clear), gap, glow, clear };
+}
+
+function elevation(lat, bearing, minutes) {
+  const p = radians(lat), b = radians(bearing), a = radians(-.833);
+  const east = cos(a) * sin(b), north = cos(a) * cos(b), up = sin(a);
+  const theta = radians(minutes * .25);
+  return degrees(asin(up * cos(theta) + cos(p) * east * sin(theta)
+    + sin(p) * (north * cos(p) + up * sin(p)) * (1 - cos(theta))));
+}
+
+function obstruction(cell, height) {
+  const low = 1 - clamp((height - 2.3) / 1.4);
+  const high = clamp((height - 7) / 2);
+  return .90 * cell.low * low + .70 * cell.mid * (1 - low - high)
+    + .31 * cell.high * high * (1 - clamp((height - 12) / 3));
+}
+
+function lightPath(cells, height, angle, start = 0) {
+  const a = radians(angle) + distances[start] / earth;
+  const elevationRadius = (earth + height) * cos(a);
+  if (a < 0 && elevationRadius <= earth) return 0;
+  const blocks = cells.slice(start + 1).map((cell, index) => {
+    const distance = distances[index + start + 1] - distances[start];
+    return obstruction(cell, elevationRadius / cos(a + distance / earth) - earth);
+  });
+  return 1 - .60 * max(...blocks) - .40 * mean(blocks);
+}
+
+function frame(cells, angle, aod) {
+  const local = cells[0];
+  const { visible } = localFactors(local, aod);
+  const gap = lightPath(cells, .05, max(0, angle));
+  const clear = .60 * gap * visible * (1 - .45 * max(local.mid, local.high));
+  const middle = [], upper = [];
+  for (let i = 0; i <= 1; i++) {
+    const cell = cells[i];
+    const visibility = i === 0 ? visible : visible * .86 * (1 - .60 * cell.low);
+    const midLight = mean([4, 6].map(h => lightPath(cells, h, angle, i)));
+    const highLight = mean([9, 11].map(h => lightPath(cells, h, angle, i)));
+    middle.push(.93 * sqrt(cell.mid) * midLight * visibility);
+    upper.push(sqrt(cell.high) * highLight * visibility * (1 - .54 * cell.mid));
+  }
+  const glow = max(...middle, ...upper);
+  return { base: max(glow, clear), highGlow: max(...upper), midGlow: max(...middle), clear, gap, glow };
+}
+
+function verdict(index, values) {
+  const spread = max(...values) - min(...values);
+  if (spread >= .25 && max(...values) >= .60) return 'mixed forecasts - worth checking';
+  if (index >= 65) return 'promising';
+  return index >= 36 ? 'possible' : 'muted';
+}
+
+export function forecast(data, bearing) {
+  const { models, windows = {}, aod, points } = data;
+  const names = Object.keys(models);
+  if (!names.length || names.some(name => models[name].length < 4)) {
+    throw new Error('No complete set of weather inputs');
+  }
+  const legacy = names.map(name => legacyForecast(models[name], aod));
+  const legacyMean = mean(legacy.map(x => x.base));
+  const full = names.every(name => models[name].length === distances.length);
+  const times = full ? offsets.filter(t => t === 0 || names.every(name => windows[name]?.[t])) : [];
+  const angles = times.map(t => elevation(points[0][0], bearing, t));
+  const results = names.map(name => times.map((t, i) => frame(
+    t === 0 ? models[name] : windows[name][t], angles[i], aod,
+  )));
+  const raw = results.map(rows => rows.length
+    ? .6 * mean(rows.map(x => x.base)) + .4 * max(...rows.map(x => x.base)) : null);
+  const values = raw.map((value, i) => value === null ? legacy[i].base
+    : .65 * value + .35 * score(legacy[i].base) / 100);
+  const phases = times.map((minutes, i) => ({
+    minutes, elevation: Math.round(angles[i] * 100) / 100,
+    index: score(.65 * mean(results.map(rows => rows[i].base)) + .35 * legacyMean),
+  }));
+  const index = score(mean(values));
+  const local = names.map(name => models[name][0]);
+  const frames = full ? results.flat() : legacy;
+  const average = key => mean(frames.map(x => x[key]));
+  const reasons = [];
+  const sensitive = full && Math.abs(mean(raw) - legacyMean) >= .35;
+  const spread = max(...values) - min(...values);
+  let outlook = verdict(index, values);
+  if (sensitive) {
+    reasons.push('The outlook depends strongly on cloud height.');
+    if (outlook !== 'mixed forecasts - worth checking') outlook = 'uncertain - check the sky';
+  }
+  if (spread >= .25) reasons.push('Weather models differ by at least 25 points.');
+  if (values.length === 1) reasons.push('Only one weather model is available.');
+  if (!full) reasons.push('The extended cloud path is unavailable. Using the sunset-only baseline.');
+  else if (phases.length !== 3) reasons.push('Some times around sunset are missing.');
+  if (phases.length && max(...phases.map(x => x.index)) - min(...phases.map(x => x.index)) >= 20) {
+    reasons.push('Colour potential changes sharply around sunset.');
+  }
+  if (average('gap') < .55) reasons.push('A cloud bank could hide the solar disk.');
+  if (mean(local.map(x => x.low)) > .60) reasons.push('Extensive low cloud is forecast overhead.');
+  if (full && average('glow') > .42 && average('glow') > average('clear')) {
+    const layer = average('highGlow') > average('midGlow') ? 'High' : 'Middle';
+    reasons.push(layer + ' clouds could still catch light.');
+  }
+  if (average('clear') > average('glow')) reasons.push('A warm horizon is more likely than colourful clouds.');
+  if (mean(local.map(x => localFactors(x, aod).haze)) > .55) reasons.push('Haze may reduce colour.');
+  if (mean(local.map(x => localFactors(x, aod).rain)) > .35) reasons.push('Rain is forecast around sunset.');
+  if (aod == null) reasons.push('Aerosol data unavailable.');
+  return {
+    index, legacy_index: score(legacyMean), verdict: outlook, phases, reasons,
+    model_indices: Object.fromEntries(names.map((name, i) => [name, score(values[i])])),
+    mode: full ? 'multi-height' : 'single-time baseline',
+  };
+}

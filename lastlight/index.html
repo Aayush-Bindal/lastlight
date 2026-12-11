@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#fcfbf7">
-<title>Lastlight · Patiala</title>
+<title>Lastlight</title>
 <link rel="manifest" href="app.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
@@ -21,7 +21,18 @@ header{padding:1.4rem 0;border-bottom:1px solid var(--line)}
 .brand{gap:.55rem;font-weight:700;letter-spacing:-.065em;font-size:1.65rem}
 .brand svg{width:2.3rem;color:var(--orange)}
 .guide{gap:1rem;color:var(--muted);font-size:.92rem}
-.guide button{border-bottom:1px solid currentColor;color:var(--ink);padding:.12rem 0}
+.guide button{border-bottom:1px solid transparent;color:var(--muted);padding:.35rem 0}
+.guide [aria-pressed=true]{border-color:var(--orange);color:var(--ink)}
+[hidden]{display:none!important}
+.location-form{display:flex;gap:.55rem;align-items:center;flex-wrap:wrap;margin:0 0 1rem}
+.location-form select,.location-form input,.location-form button{font:inherit;padding:.58rem .72rem;border:1px solid var(--line);border-radius:4px;background:var(--paper);color:var(--ink)}
+.location-form button{background:var(--ink);color:var(--paper)}
+.location-form button:hover{background:#324952}
+.location-form input{width:13rem}
+#locationError{color:var(--rust);font-size:.9rem}
+#status{color:#fffaf0;font-size:.9rem;margin:.65rem 0 0}
+#saveForecast{border-bottom:1px solid currentColor;padding:.2rem 0;margin-bottom:1.35rem}
+#details{overflow-wrap:anywhere}
 nav{padding:1rem 0;gap:.6rem}
 .place{font-size:1.07rem;gap:.45rem;letter-spacing:-.025em}
 .place svg{width:1.15rem}
@@ -34,6 +45,7 @@ nav{padding:1rem 0;gap:.6rem}
 .poster:after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(125deg,rgba(0,24,47,.33),transparent 50%)}
 body[data-day="1"] img{filter:saturate(.47) brightness(.87)}
 body[data-day="2"] img{filter:hue-rotate(-13deg) saturate(.85)}
+body[data-day="forecast"] .poster img{filter:saturate(var(--sky-saturation)) brightness(var(--sky-brightness))}
 .caption{padding:clamp(1.4rem,3.2vw,3rem)}
 h1,h2,p,figure{margin:0}
 h1{font-weight:400;font-size:clamp(1rem,1.45vw,1.25rem);letter-spacing:-.02em}
@@ -43,7 +55,7 @@ h1{font-weight:400;font-size:clamp(1rem,1.45vw,1.25rem);letter-spacing:-.02em}
 .label,footer{color:var(--muted);font-size:.9rem}
 .scoreline{gap:.45rem;margin-top:.2rem;font-size:clamp(3.7rem,5.1vw,5.1rem);letter-spacing:-.075em;line-height:1}
 .scoreline span{font-size:1.12rem;letter-spacing:-.025em;color:var(--muted);align-self:flex-end;padding-bottom:.35em}
-.meter{width:92%;max-width:185px;height:.65rem;margin-top:.85rem;background:linear-gradient(to right,var(--orange) var(--value,78%),#d8d9d6 0);mask:repeating-linear-gradient(90deg,#000 0 3px,transparent 3px 6px);-webkit-mask:repeating-linear-gradient(90deg,#000 0 3px,transparent 3px 6px)}
+.meter{width:92%;max-width:185px;height:.65rem;margin-top:.85rem;background:linear-gradient(to right,var(--orange) var(--value,0%),#d8d9d6 0);mask:repeating-linear-gradient(90deg,#000 0 3px,transparent 3px 6px);-webkit-mask:repeating-linear-gradient(90deg,#000 0 3px,transparent 3px 6px)}
 h2{font-size:clamp(1.85rem,3.1vw,2.85rem);font-weight:500;letter-spacing:-.055em;line-height:1.12}
 p{font-size:clamp(1rem,1.38vw,1.15rem);line-height:1.47;color:#465159;max-width:49ch;letter-spacing:-.014em;margin-top:.55rem;text-wrap:pretty}
 .look{gap:1.2rem;justify-content:flex-end}
@@ -78,59 +90,75 @@ nav{align-items:flex-start;flex-direction:column;padding:1rem 0 .82rem;gap:.45re
 .when{align-items:start;flex-direction:column;gap:.4rem}.evening{padding:1.25rem 0}.ticks,footer{font-size:.8rem}.ribbon{margin-top:1rem;height:1.25rem}summary{font-size:1.1rem}footer{gap:.5rem;flex-wrap:wrap}
 }
 @media(max-width:375px){.guide{gap:.5rem;font-size:.76rem}.look svg{width:3rem}.scoreline{font-size:2.6rem}.place{font-size:1rem}.brand{font-size:1.25rem}.brand svg{width:1.65rem}.dates button{font-size:.85rem}}
+.location-form .history-toggle{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.location-form .history-toggle:hover{border-color:var(--rust);color:var(--rust)}
+#historyFields{display:flex;align-items:center;gap:.55rem;flex-wrap:wrap}
+#historyFields input{width:auto}
+#historyFields label{display:flex;align-items:center;gap:.45rem}
+#archiveNote{font-size:.94rem;max-width:75ch;margin:0 0 1rem}
+#help h3{font-size:1rem;margin:0 0 .4rem}
+#help p{margin-bottom:1.25rem}
+#status{display:inline-block;padding:.25rem .45rem;background:#142c43bd;border-radius:3px}
+@media(max-width:660px){.location-form select{max-width:100%}#historyFields label{width:100%;justify-content:space-between}#status{font-size:.8rem}.location-form button{font-size:.9rem}}
 </style>
 </head>
 <body>
 <header>
 <div class="brand"><svg viewBox="0 0 42 32" aria-hidden="true"><path d="M2 21a19 19 0 0 1 38 0ZM0 24h42v3H0zm6 6h30v2H6z" fill="currentColor"/></svg>Lastlight</div>
-<div class="guide">Sample data<button id="about">About the score</button></div>
+<div class="guide"><button id="liveMode" aria-pressed="true">Forecast</button><button id="sampleMode" aria-pressed="false">Samples</button><button id="about">About</button></div>
 </header>
 <main>
-<nav aria-label="Example evenings">
-<div class="place"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 10q0 5-8 12Q4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>Patiala, Punjab</div>
-<div class="dates"><button aria-pressed="true">Fri, 11 Dec</button><button aria-pressed="false">Sat, 12 Dec</button><button aria-pressed="false">Sun, 13 Dec</button></div>
+<nav aria-label="Sunset dates">
+<div class="place"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 10q0 5-8 12Q4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg><span id="placeName">No location selected</span></div>
+<div class="dates"><button aria-pressed="true">Next sunset</button><button aria-pressed="false">Following day</button><button aria-pressed="false">Third day</button></div>
 </nav>
+<form id="locationForm" class="location-form">
+<select id="city" aria-label="Forecast location"></select>
+<input id="customPoint" aria-label="Latitude, longitude" placeholder="30.340, 76.387" hidden>
+<div id="historyFields" hidden>
+<label>Date <input type="date" id="historyDay" min="2024-03-15" disabled></label>
+<label>Forecast lead <select id="historyLead"><option value="180">3 hours before</option><option value="45">45 minutes before</option><option value="360">6 hours before</option></select></label>
+</div>
+<button id="fetchButton">Fetch forecast</button>
+<button type="button" class="history-toggle" id="historyToggle" aria-expanded="false" aria-controls="historyFields">Past dates</button><span id="locationError" role="status"></span>
+</form>
+<p hidden id="archiveNote">Replay uses archived weather forecasts available around the selected time, with a seven-hour allowance for publication. It estimates what Lastlight would have predicted. Actual sky colour may have differed. Two lead times can use the same forecast run and give the same score. Runs before 2 April 2026 use ECMWF alone and may be historical simulations.</p>
 <div aria-live="polite">
 <div class="poster">
 <img src="punjab.webp" alt="Illustration of birds crossing an orange sky over the Punjab plains">
-<div class="caption"><h1>Sunset in Patiala</h1><div class="time"><span id="time">5:25</span><small>PM</small></div></div>
+<div class="caption"><h1 id="locationHeading">Find your sunset</h1><div class="time"><span id="time">—</span><small id="meridiem"></small></div><p id="status"></p></div>
 </div>
 <section class="report" aria-label="Sunset outlook">
-<div><span class="label">Colour score</span><div class="scoreline"><div id="score">78</div><span>/ 100</span></div><div class="meter"></div></div>
-<div class="summary"><h2 id="title">Worth stepping out.</h2><p id="copy">High clouds could turn peach and pink above a clear western horizon. Stay a few minutes after the sun dips.</p></div>
+<div><span class="label">Colour score</span><div class="scoreline"><div id="score">—</div><span>/ 100</span></div><div class="meter"></div></div>
+<div class="summary"><h2 id="title">Checking the sky.</h2><p id="copy"></p></div>
 <div class="look"><svg viewBox="0 0 100 100" fill="none" aria-hidden="true">
 <circle cx="50" cy="50" r="42" stroke="#bcc0bc" stroke-dasharray="1.2 2.465"/>
 <path d="M8 50h7m70 0h7M50 85v7" stroke="currentColor" stroke-width="1.5"/>
 <path d="M41 5h18v13H41z" fill="#fcfbf7"/><text x="50" y="16" font-size="13" text-anchor="middle" fill="currentColor">N</text>
-<g transform="rotate(244 50 50)"><path d="M50 14 57 50H43Z" fill="#ef5224"/><path d="M50 86 57 50H43Z" fill="#223441"/><circle cx="50" cy="50" r="3" fill="white"/></g></svg>
-<div><span class="label">Direction</span><b>244° WSW</b><span class="label">West-southwest</span></div></div>
+<g id="pointer" transform="rotate(244 50 50)"><path d="M50 14 57 50H43Z" fill="#ef5224"/><path d="M50 86 57 50H43Z" fill="#223441"/><circle cx="50" cy="50" r="3" fill="white"/></g></svg>
+<div><span class="label">Direction</span><b id="bearing">—</b><span id="direction" class="label"></span></div></div>
 </section>
 <section class="evening">
-<div class="when"><h2>Evening light</h2><strong id="windowText">Best from 5:10 to 5:35 PM</strong></div>
+<div class="when"><h2>Evening light</h2><strong id="windowText">Solar times shown in IST</strong></div>
 <div class="ribbon"></div>
-<div class="ticks"><div><b id="early">4:55 PM</b>Golden light</div><div><b id="middle">5:25 PM</b>Sunset</div><div><b id="late">5:55 PM</b>Twilight</div></div>
+<div class="ticks"><div><b id="early">—</b>30 min before</div><div><b id="middle">—</b>Sunset</div><div><b id="late">—</b>30 min after</div></div>
 </section>
 </div>
-<details id="help"><summary>How to read the score</summary><p>A higher score means more potential for colour. A 78 is a rating out of 100, not a 78% chance. Low cloud can hide the sun while higher clouds still catch light. These examples use invented forecasts and an illustrated sky.</p></details>
-<footer><span>Patiala · December 2026</span><span>All times in IST</span></footer>
+<details><summary>Forecast details</summary><p id="details"></p><button id="saveForecast" type="button" hidden>Download forecast data</button></details>
+<details id="help"><summary>How is the score calculated?</summary>
+<h3>Where will the light travel?</h3>
+<p>Lastlight calculates sunset time and direction for your location. It checks cloud cover overhead and 25, 75, 150, 250 and 350 km towards the setting sun. A low cloud bank can hide the sun while higher clouds still turn pink.</p>
+<h3>Which clouds could glow?</h3>
+<p>For each weather model, we trace light towards clouds at assumed heights of 4, 6, 9 and 11 km, accounting for Earth's curvature. We compare the potential for a warm horizon and illuminated clouds. Rain, humidity and haze can reduce both.</p>
+<h3>How do those estimates become one number?</h3>
+<p>We sample 15 minutes before sunset, at sunset and 10 minutes after. The average counts for 60% and the best moment for 40%. We blend that estimate (65%) with a simpler check of the horizon (35%), then average the available ECMWF and GFS scores. Missing distant data triggers the simpler calculation.</p>
+<p>Below 36 suggests muted colour, 36 to 64 suggests some potential and 65 or more looks promising. Large differences between estimates prompt a warning. A score of 70 describes colour potential on a 100-point scale. The chance of seeing a great sunset still needs calibration.</p>
+<p>Live forecasts use CAMS haze data when available. Replays use a fixed haze allowance. Forecast requests send the selected coordinates to Open-Meteo. The landscape is an illustration.</p></details>
+<details><summary>How will predictions improve?</summary>
+<p>We plan to pair forecasts with after-sunset ratings across India, including ordinary and overcast evenings. Optional, time-checked photos could help distinguish a glowing cloud layer from a clear orange horizon.</p>
+<p>We will test whether checking either side of the sun catches gaps in patchy clouds and whether recent satellite cloud observations improve the last 45 minutes. A small model could then learn which weather patterns matter most across regions and seasons.</p>
+<p>We will test changes on later dates and in places held out of training. With the same number of recommendations, do we catch more worthwhile evenings and send fewer people out for dull skies?</p></details>
+<footer><span id="dateFoot"></span><span><a href="https://open-meteo.com/">Weather by Open-Meteo</a> · ECMWF, NOAA &amp; Copernicus CAMS</span></footer>
 </main>
-<script>
-const byId = id => document.getElementById(id);
-const examples = [
-[78,25,byId('title').textContent,byId('copy').textContent,'5:10 to 5:35'],
-[28,25,'A quieter evening.','A low bank of cloud could hide the sun. Look for a thin strip of amber just before it sets.','5:10 to 5:25'],
-[54,26,'Keep an eye on the clouds.','The horizon looks hazy, but breaks in the cloud could let a little colour through after sunset.','5:26 to 5:36']
-];
-const buttons = [...document.querySelectorAll('.dates button')];
-buttons.forEach((b,i)=>b.onclick=()=>{
- buttons.forEach(x=>x.setAttribute('aria-pressed',String(b===x)));
- const [score,m,title,copy,range]=examples[i];
- document.body.dataset.day=i;
- document.body.style.setProperty('--value',score+'%');
- const values={score,title,copy,time:'5:'+m,early:'4:'+(m+30)+' PM',middle:'5:'+m+' PM',late:'5:'+(m+30)+' PM',windowText:'Best from '+range+' PM'};
- Object.entries(values).forEach(([k,v])=>byId(k).textContent=v);
-});
-byId('about').onclick=()=>{const info=byId('help');info.open=true;info.querySelector('summary').focus();info.scrollIntoView({block:'nearest'})};
-if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('./sw.js').catch(console.warn);
-</script>
+<script type="module" src="./app.mjs"></script>
 </body></html>
