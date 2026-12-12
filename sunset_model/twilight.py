@@ -127,7 +127,7 @@ def forecast(data, target, bearing, lead):
         reasons.append("substantial aerosol load")
     if f["rain"]>.35:
         reasons.append("rain around sunset")
-    if aod is None:
+    if aod is None and not data.get("run_utc"):
         reasons.append("haze unmeasured, using a fixed allowance")
     old.update(index=score,verdict=verdict,reasons=reasons,phases=phases,
                model_indices={k:round(v*100,1) for k,v in indices.items()},

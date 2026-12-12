@@ -56,8 +56,10 @@ def record(db, site, day=None, replay_lead=None, *, get=retrieve,
         age = asof.timestamp()-prev["asof"]
         # Allow one fresh snapshot as sunset gets close.
         last_hour = target-now <= timedelta(hours=1) and prev["target"]-prev["asof"] > 3600
-        if (kind=="replay" and age==0) or (kind=="live" and age<10800 and not last_hour):
-            return json.loads(prev["payload"]), True
+        cached = json.loads(prev["payload"])
+        ttl = 900 if cached["data"].get("aod") is None else 10800
+        if (kind=="replay" and age==0) or (kind=="live" and age<ttl and not last_hour):
+            return cached, True
     points = sample_points(lat, lon, bearing)
     data = get(points, target, asof if kind == "replay" else None)
     saved = clock()
@@ -140,7 +142,7 @@ def backfill(db, lead, limit, get=retrieve):
     return added, failures
 
 
-def dataset(db, lead=180, kind="live"):
+def dataset(db, lead=180, kind="live", *, compare_haze=False):
     # For a T-3h decision choose the most recent snapshot already available at T-3h.
     # Ignore stale (>3h earlier) snapshots, exact ties among people and unobserved days.
     votes = db.execute("""SELECT site,day,sum(CASE WHEN stars>=4 THEN 1 ELSE -1 END) vote
@@ -155,6 +157,11 @@ def dataset(db, lead=180, kind="live"):
             (v["site"], v["day"], VERSION, kind, 60*lead, 60*(lead+(0 if kind=='replay' else min(lead,180))))).fetchone()
         if snap:
             item = json.loads(snap["payload"])
-            rows.append(dict(site=v["site"], day=v["day"], f=item["features"], mode=item["mode"],
-                             y=int(v["vote"]>0)))
+            row = dict(site=v["site"], day=v["day"], f=item["features"], mode=item["mode"],
+                       y=int(v["vote"]>0))
+            if compare_haze and kind == "live" and item["data"].get("aod") is not None:
+                fixed = forecast(dict(item["data"], aod=None), datetime.fromisoformat(item["sunset"]),
+                                 item["bearing"], item["lead_minutes"])
+                row["fixed_haze"] = fixed["features"]
+            rows.append(row)
     return rows

@@ -11,6 +11,7 @@ from sky import SITES, sunset, sample_points
 from weather import CREDIT
 from records import connect, dataset, rate, record, site_key, import_ratings, backfill
 from learn import compare, fit, corrected
+from feedback import import_feedback
 
 
 def demo():
@@ -36,6 +37,8 @@ def display(site, item, cached, model):
     print(f"{site} | {item['kind']} | sunset {item['sunset']} | {item['bearing']} degrees")
     print(f"Forecast as of {item['asof']} " + ("(cached)" if cached else ""))
     print(f"Colour index {item['index']}/100 | {item['verdict']} | {item['model_indices']}")
+    if item["data"].get("aod") is not None:
+        print(f"CAMS aerosol optical depth at sunset (550 nm) | {item['data']['aod']:.3f}")
     if "phases" in item:
         print(f"{item['mode']} | v0.1 on the same inputs {item['legacy_index']}/100")
         if item["phases"]:
@@ -69,6 +72,9 @@ def main():
     audit.add_argument("--lead",type=int,default=180)
     sub.add_parser("status", help="count saved events and ratings")
     sub.add_parser("import-ratings",help="validate a local CSV and import ratings").add_argument("file",type=Path)
+    feedback = sub.add_parser("import-feedback", help="import a consenting observer's Saanjh download")
+    feedback.add_argument("file", type=Path)
+    feedback.add_argument("--observer", required=True, help="stable anonymous code for this observer")
     batch = sub.add_parser("backfill",help="look up archived forecasts for rated evenings")
     batch.add_argument("--lead",type=int,default=180)
     batch.add_argument("--limit",type=int,default=10)
@@ -117,6 +123,10 @@ def main():
                 raise ValueError(f"{failures} pilot sites failed, successful records were retained")
         elif cmd == "import-ratings":
             print(import_ratings(db,args.file), "new ratings imported")
+        elif cmd == "import-feedback":
+            bundle = json.loads(args.file.read_text(encoding="utf-8-sig"))
+            added, saved = import_feedback(db, bundle, args.observer)
+            print(added, "new ratings |", saved, "new live forecasts")
         elif cmd == "backfill":
             print(CREDIT)
             count, failures = backfill(db,args.lead,args.limit)
@@ -135,7 +145,7 @@ def main():
             from learn import audit_scores
             if not 1 <= args.lead <= 1440:
                 raise ValueError("Lead must be 1-1440 minutes")
-            report = audit_scores(dataset(db,args.lead,args.kind))
+            report = audit_scores(dataset(db,args.lead,args.kind,compare_haze=True))
             print(json.dumps(report,indent=2))
             print("Descriptive comparison only. Test a frozen version on later dates before deciding.")
         elif cmd == "train":

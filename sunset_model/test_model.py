@@ -145,16 +145,23 @@ class Workflow(unittest.TestCase):
         self.db = connect(":memory:")
         self.addCleanup(self.db.close)
 
-    def snap(self, hours):
-        return record(self.db,"patiala",DAY,get=fake_data,
+    def snap(self, hours, get=fake_data):
+        return record(self.db,"patiala",DAY,get=get,
                       clock=lambda: TARGET-timedelta(hours=hours))
 
     def test_cache_and_clock(self):
-        self.assertFalse(self.snap(3)[1])
+        def complete(*args):
+            return dict(fake_data(*args), aod=.3)
+        self.assertFalse(self.snap(3, complete)[1])
         self.assertTrue(self.snap(2)[1])
         self.assertFalse(self.snap(.8)[1])
         with self.assertRaises(ValueError):
             self.snap(-1)
+
+    def test_retry_missing_aerosols(self):
+        self.assertFalse(self.snap(3)[1])
+        self.assertTrue(self.snap(2.8)[1])
+        self.assertFalse(self.snap(2.75)[1])
 
     def test_rating_integrity(self):
         with self.assertRaises(ValueError):

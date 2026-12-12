@@ -86,7 +86,9 @@ def overhead_only(f):
 def compare(rows, holdout=None):
     train, test, cutoff = split(rows, holdout)
     model = fit(train)
+    training_rate = mean(r["y"] for r in train)
     return dict(train=len(train), test=len(test), test_from=cutoff, unseen_site=holdout,
+                training_frequency=evaluate(test, lambda f: training_rate),
                 overhead_only=evaluate(test, overhead_only),
                 v01=evaluate(test, lambda f: sigmoid(4*(f["legacy"]-.5))),
                 without_path=evaluate(test, lambda f: sigmoid(4*(f["no_path"]-.5))),
@@ -109,6 +111,13 @@ def audit_scores(rows):
             counts[name] = stats
         return counts
 
-    return dict(excluded_partial=len(rows)-len(full), overall=summary(full),
+    # Isolate the haze term on identical events with complete live CAMS data.
+    paired = [r for r in full if "fixed_haze" in r]
+    haze = dict(paired_events=len(paired))
+    if paired:
+        predict = lambda f: sigmoid(prior(f))
+        haze["cams"] = evaluate(paired, predict)
+        haze["fixed"] = evaluate([dict(r, f=r["fixed_haze"]) for r in paired], predict)
+    return dict(excluded_partial=len(rows)-len(full), overall=summary(full), aerosol=haze,
                 sites={s:summary([r for r in full if r["site"]==s])
                        for s in sorted({r["site"] for r in full})})
