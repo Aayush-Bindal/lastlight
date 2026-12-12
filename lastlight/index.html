@@ -159,6 +159,12 @@ nav{align-items:flex-start;flex-direction:column;padding:1rem 0 .82rem;gap:.45re
 #feedback button:disabled{opacity:.6;cursor:wait}
 #feedback .photo-note,#feedback #exportNotice{color:var(--muted);font-size:.86rem;margin-top:.55rem;max-width:70ch}
 #feedbackStatus{color:var(--rust)}
+#shareOption,#shareSaved{border-top:1px solid var(--line);padding-top:1rem}
+#shareOption label{display:flex;align-items:flex-start;gap:.6rem;font-weight:600;line-height:1.4;cursor:pointer}
+#shareConsent{width:1.1rem;height:1.1rem;accent-color:var(--rust);margin:.13rem 0 0;flex:none}
+#feedback #shareNote{font-size:.88rem;color:var(--muted);margin-top:.4rem}
+#shareSaved{margin:1rem 0 0}
+#feedback #shareRating{color:var(--rust);font-weight:600}
 #feedbackTools{min-width:0}
 #feedbackForm:not([hidden])~.rating-actions:has(button:not([hidden])){margin-top:1rem}
 @media(max-width:820px){#feedback{grid-template-columns:minmax(0,1fr);gap:1.3rem}}
@@ -250,11 +256,19 @@ nav{align-items:flex-start;flex-direction:column;padding:1rem 0 .82rem;gap:.45re
 </div>
 <p id="photoNote" class="photo-note">Saved on this device. We keep two colour measurements from your photo. The image stays private.</p>
 </div>
+<div id="shareOption" hidden>
+<label><input id="shareConsent" type="checkbox" autocomplete="off" aria-describedby="shareNote">Share this rating and saved forecast with Saanjh</label>
+<p id="shareNote">Help test and improve forecasts for everyone. Sharing sends this evening’s rating, sky type, exact coordinates, date, times and saved live weather forecasts to Saanjh’s private storage. Your photo and colour measurements stay on this device.</p>
+</div>
 <div class="rating-actions">
 <button type="submit" id="saveRating">Save rating</button>
 <button type="button" id="skipRating">I missed it or couldn’t see</button>
 </div>
 </form>
+<div id="shareSaved" hidden>
+<p id="shareSavedNote" class="photo-note"></p>
+<button id="shareRating" class="link" type="button" aria-describedby="shareSavedNote">Share rating and forecast</button>
+</div>
 <p id="feedbackStatus" role="status"></p>
 <div class="rating-actions">
 <button type="button" class="link" id="editRating" hidden>Edit observation</button>
@@ -278,7 +292,8 @@ nav{align-items:flex-start;flex-direction:column;padding:1rem 0 .82rem;gap:.45re
 <button id="sampleMode" type="button" aria-pressed="false">Try sample forecasts</button></details>
 <details><summary>How will predictions improve?</summary>
 <p>Rate the sky you saw, including ordinary and overcast evenings. Saanjh pairs your rating with forecasts saved before sunset. Missed evenings and blocked views are skipped. Your photo can help describe the colour, but your rating decides whether it was worth going out.</p>
-<p>After enough rated evenings, Saanjh checks whether a personal estimate at this location would have beaten the original estimate on later dates. If so, you’ll see it alongside the colour score. Your observations stay in this browser until you choose to share a download.</p>
+<p>Ratings stay in your browser by default. If you fetched a live forecast before sunset, you can share that evening’s rating and forecast to help us compare model versions and test improvements on later sunsets. Each edit needs a fresh opt-in to update the shared rating.</p>
+<p>After enough rated evenings, Saanjh checks whether a personal estimate at this location would have beaten the original estimate on later dates. If so, you’ll see it alongside the colour score.</p>
 <p>We compare the central view with the wider view on the same rated evenings. We also plan to test whether recent satellite cloud observations improve the last 45 minutes. A small model could then learn which weather patterns matter most across regions and seasons.</p>
 <p>We will test changes on later dates and in places held out of training. With the same number of recommendations, do we catch more worthwhile evenings and send fewer people out for dull skies?</p></details>
 <footer><span id="dateFoot"></span><span><a href="https://open-meteo.com/">Weather by Open-Meteo</a> · ECMWF, NOAA, DWD &amp; Copernicus CAMS · <a href="https://www.geonames.org/">Locations by GeoNames</a></span></footer>

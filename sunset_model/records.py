@@ -145,6 +145,9 @@ def backfill(db, lead, limit, get=retrieve):
 def dataset(db, lead=180, kind="live", *, compare_haze=False):
     # For a T-3h decision choose the most recent snapshot already available at T-3h.
     # Ignore stale (>3h earlier) snapshots, exact ties among people and unobserved days.
+    # The community overview also includes forecasts outside the fixed lead windows.
+    earliest, latest = (0, 3*86400) if lead is None else (
+        60*lead, 60*(lead + (0 if kind == "replay" else min(lead, 180))))
     votes = db.execute("""SELECT site,day,sum(CASE WHEN stars>=4 THEN 1 ELSE -1 END) vote
                           FROM ratings GROUP BY site,day""")
     rows = []
@@ -154,7 +157,7 @@ def dataset(db, lead=180, kind="live", *, compare_haze=False):
         snap = db.execute("""SELECT payload FROM forecasts WHERE site=? AND day=?
             AND version=? AND kind=? AND target-asof BETWEEN ? AND ?
             ORDER BY asof DESC LIMIT 1""",
-            (v["site"], v["day"], VERSION, kind, 60*lead, 60*(lead+(0 if kind=='replay' else min(lead,180))))).fetchone()
+            (v["site"], v["day"], VERSION, kind, earliest, latest)).fetchone()
         if snap:
             item = json.loads(snap["payload"])
             row = dict(site=v["site"], day=v["day"], f=item["features"], mode=item["mode"],

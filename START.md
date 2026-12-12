@@ -4,7 +4,7 @@ Open Lastlight-Forecast.html in your browser to try the web forecast. New Delhi 
 
 ## Vercel
 
-For a standalone deployment, copy Lastlight-Forecast.html to index.html in the directory you deploy. For the installable PWA, deploy the lastlight directory directly. Run npx vercel@latest --prod from the directory you want to publish.
+Deploy from the repository root for the PWA, rating functions and scheduled evaluation. Vercel serves static files from `lastlight/`. See [shared observations](README.md#evaluate-shared-observations) for the private store and cron settings. The standalone file works locally with manual exports.
 
 ## PWA
 
@@ -14,7 +14,7 @@ From the extracted folder run:
 
 Open http://127.0.0.1:8241/ in a compatible browser. The browser's install control appears if its criteria are met. The standalone HTML is for direct use. The lastlight directory includes the service worker and web manifest for localhost or static HTTPS hosting. Stop the server with Ctrl+C.
 
-Live weather uses three global models (ECMWF, GFS and ICON) and optional CAMS aerosol data from Open-Meteo's free noncommercial API. Place searches and selected coordinates go to Open-Meteo. Forecasts stay in your browser unless you download and share them. JSON saves the fetched timestamp and weather inputs. Forecast-cycle metadata will need a separate collector for exact release-time studies.
+Live weather uses three global models (ECMWF, GFS and ICON) and optional CAMS aerosol data from Open-Meteo's free noncommercial API. Place searches and selected coordinates go to Open-Meteo. You can opt in to share a rating and its matching live forecasts with Saanjh. JSON saves the fetched timestamp and weather inputs. Forecast-cycle metadata will need a separate collector for exact release-time studies.
 
 ## Python model
 

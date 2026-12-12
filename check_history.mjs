@@ -352,6 +352,7 @@ assert.equal(elements.locationQuery.value, 'New Delhi');
 console.log('Location search, favourites, reload, samples and forecast cache flows passed');
 
 const archivedCalls = [];
+globalThis.location = { protocol: 'https:' };
 globalThis.fetch=async url=>{
  const parsed=new URL(url);
  assert.equal(parsed.hostname,'single-runs-api.open-meteo.com');
@@ -367,6 +368,7 @@ await flush();
 assert.match(elements.status.textContent,/Replay/);
 assert.equal(elements.historyDay.value,'2026-12-10');
 assert.match(elements.feedbackTitle.textContent, /10 Dec/);
+assert.equal(elements.shareOption.hidden, true);
 assert.equal(elements.feedbackForm.hidden, false);
 assert.equal(elements.rateReminder.hidden, false);
 elements.historyDay.validity = { valid: true };
@@ -407,11 +409,24 @@ assert.equal(elements.rateReminder.hidden, false);
 assert.match(elements.feedbackHint.textContent, /saved forecast/);
 const observationKey = 'saanjh-evening/30.34,76.387/2026-12-11';
 const readRating = () => JSON.parse(localStorage.getItem(observationKey));
+assert.equal(elements.shareOption.hidden, false);
+assert.equal(elements.shareConsent.checked, false);
+const sharedRequests = [];
+globalThis.fetch = async (url, options) => {
+  assert.equal(url, '/api/ratings');
+  assert.equal(options.method, 'POST');
+  sharedRequests.push(JSON.parse(options.body));
+  return sharedRequests.length === 1 ? new Response('', { status: 503 }) : Response.json({ result: 'shared' });
+};
+elements.shareConsent.checked = true;
 await elements.skipRating.listeners.click();
+assert.equal(sharedRequests.length, 0);
+assert.equal(elements.shareSaved.hidden, true);
 assert.equal(elements.rateReminder.hidden, true);
 assert.equal(readRating().stars, null);
 assert.equal(elements.exportRatings.hidden, true);
 elements.editRating.listeners.click();
+assert.equal(elements.shareConsent.checked, false);
 ratings.value = '4';
 elements.skyType.value = 'clouds';
 let closed = false;
@@ -431,12 +446,34 @@ assert.deepEqual(readRating().photo, { warmFraction: 1, meanSaturation: 1 });
 assert.doesNotMatch(localStorage.getItem(observationKey), /private.jpg/);
 assert.equal(elements.exportRatings.hidden, false);
 assert.equal(elements.feedbackForm.hidden, true);
+assert.equal(sharedRequests.length, 0);
+assert.equal(elements.shareSaved.hidden, false);
+await elements.shareRating.listeners.click();
+assert.equal(readRating().stars, 4);
+assert.match(elements.feedbackStatus.textContent, /could not be confirmed/);
+assert.equal(elements.shareRating.disabled, false);
+await elements.shareRating.listeners.click();
+assert.equal(sharedRequests.length, 2);
+assert.deepEqual(sharedRequests[0], sharedRequests[1]);
+assert.equal(sharedRequests[0].entry.photo, null);
+assert.doesNotMatch(JSON.stringify(sharedRequests[0]), /private.jpg|warmFraction|meanSaturation/);
+assert.equal(elements.shareSaved.hidden, true);
+assert.match(elements.feedbackStatus.textContent, /shared with Saanjh/);
 let download;
 URL.createObjectURL = blob => { download = blob; return 'blob:test'; };
 document.createElement = () => ({ click() {} });
 elements.exportRatings.listeners.click();
 const downloaded = await download.text();
 assert.deepEqual(JSON.parse(downloaded).entries, [readRating()]);
+elements.editRating.listeners.click();
+assert.equal(elements.shareConsent.checked, false);
+elements.shareConsent.checked = true;
+clock += 1000;
+await elements.feedbackForm.listeners.submit(submit);
+await flush();
+assert.equal(sharedRequests.length, 3);
+assert.equal(sharedRequests[2].id, sharedRequests[0].id);
+assert.equal(sharedRequests[2].entry.observedAt, clock);
 elements.historyDay.value = '2026-12-09';
 elements.historyDay.listeners.change();
 assert.equal(elements.feedbackForm.hidden, false);
@@ -445,6 +482,8 @@ await elements.feedbackForm.listeners.submit(submit);
 assert.match(elements.feedbackTitle.textContent, /9 Dec/);
 assert.equal(JSON.parse(localStorage.getItem(observationKey.replace('12-11', '12-09'))).stars, 2);
 assert.equal(readRating().stars, 4);
+assert.equal(sharedRequests.length, 3);
+assert.equal(elements.shareSaved.hidden, true);
 clock = sunset('2026-12-12', ...point).time + 1;
 elements.historyDay.value = '2026-12-12';
 elements.historyDay.listeners.change();
@@ -457,6 +496,54 @@ assert.doesNotMatch(elements.status.textContent,/Replay/);
 assert.equal(elements.feedback.hidden, true);
 assert.equal(elements.rateReminder.hidden, true);
 console.log('Replay passed');
+
+const endpoint = spawnSync('python', ['-B', '-c', `
+import copy, io, json, sys
+from unittest.mock import patch
+from api import ratings, evaluate
+from community import report
+payload = json.load(sys.stdin)
+def submit(data):
+    body = json.dumps(data).encode()
+    env = {"REQUEST_METHOD":"POST", "CONTENT_TYPE":"application/json",
+           "CONTENT_LENGTH":str(len(body)), "wsgi.input":io.BytesIO(body)}
+    result = []
+    ratings.app(env, lambda code, headers: result.append(code))
+    return result[0]
+with patch.object(ratings, "store") as write:
+    for edit in ({"consent":False}, {"entry":dict(payload["entry"],forecasts=[])},
+                 {"entry":dict(payload["entry"],photo={"warmFraction":1})}):
+        assert submit(dict(payload, **edit)).startswith("400")
+    bad = copy.deepcopy(payload)
+    bad["entry"]["forecasts"][0]["kind"] = "replay"
+    assert submit(bad).startswith("400")
+    write.assert_not_called()
+    assert submit(payload).startswith("200")
+    path, body = write.call_args.args
+    assert payload["id"] not in path and "76.387" not in path
+    assert submit(payload).startswith("200") and write.call_args.args == (path, body)
+    entry = json.loads(body)
+    summary = report([("observer",entry)])
+    assert summary["ratings"] == 1
+    assert summary["comparisons"]["180"]["paired"]["overall"]["events"] == 1
+    assert "training_pending" in summary["comparisons"]["latest"]
+    assert "76.387" not in json.dumps(summary)
+    write.side_effect = OSError()
+    assert submit(payload).startswith("503")
+with patch.dict("os.environ", {"CRON_SECRET":"synthetic"}), patch.object(evaluate,"store") as store, \
+     patch.object(evaluate, "shared_entries", return_value=[("observer",entry)]):
+    env = {"REQUEST_METHOD":"GET"}
+    statuses = []
+    evaluate.app(env, lambda code, headers: statuses.append(code))
+    store.assert_not_called()
+    env["HTTP_AUTHORIZATION"] = "Bearer synthetic"
+    evaluate.app(env, lambda code, headers: statuses.append(code))
+    assert statuses == ["401 Unauthorized", "200 OK"]
+    assert store.call_args.args[0].startswith("reports/")
+    assert json.loads(store.call_args.args[1])["ratings"] == 1
+`], { encoding: 'utf8', input: JSON.stringify(sharedRequests[0]) });
+assert.equal(endpoint.status, 0, endpoint.stderr);
+console.log('Opt-in, private payload, retry, shared forecast validation and paired evaluation passed');
 
 const imported = spawnSync('python', ['-B', '-c', `
 import json, sys, copy

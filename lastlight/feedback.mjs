@@ -139,7 +139,51 @@ export function setupFeedback(get, download) {
   const photo = get('skyPhoto'), status = get('feedbackStatus');
   const reminder = get('rateReminder');
   const ratings = form.elements.namedItem('stars');
+  const consent = get('shareConsent');
+  const shareButton = get('shareRating');
+  get('shareSavedNote').textContent = get('shareNote').textContent;
   let active, timer;
+
+  function sharingOptions(current) {
+    const entry = current?.entry;
+    const eligible = entry && current.forecasts.length && globalThis.location?.protocol === 'https:';
+    const saved = form.hidden && entry?.stars;
+    get('shareOption').hidden = !eligible || form.hidden;
+    get('shareSaved').hidden = !eligible || !saved || current.shared;
+    shareButton.disabled = Boolean(current?.sending);
+    if (saved && current.shared) status.textContent = 'Rating and forecast shared with Saanjh.';
+  }
+
+  async function share(current) {
+    if (!current?.entry?.stars || !current.forecasts.length || current.sending || current.shared) return;
+    const { point, day, observedAt, stars, skyType } = current.entry;
+    current.sending = true;
+    shareButton.disabled = true;
+    status.textContent = 'Saved on this device. Sharing…';
+    try {
+      // Keep the private retry identifier out of observation downloads.
+      const id = localStorage.getItem(current.shareKey) || crypto.randomUUID().replaceAll('-', '');
+      localStorage.setItem(current.shareKey, id);
+      const forecasts = current.forecasts.map(snapshot => ({ ...snapshot, warnings: [] }));
+      const entry = { point, day, observedAt, stars, skyType, forecasts, photo: null };
+      const response = await fetch('/api/ratings', {
+        method: 'POST', credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(20000),
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ consent: true, id, entry }),
+      });
+      if (!response.ok || (await response.json()).result !== 'shared') throw new Error('Upload failed');
+      current.shared = true;
+      localStorage.setItem(current.shareKey + '/sent', String(observedAt));
+    } catch {
+      if (active === current && form.hidden) {
+        status.textContent = 'Saved on this device. Sharing could not be confirmed. Try again when online.';
+      }
+    } finally {
+      current.sending = false;
+      if (active === current) sharingOptions(current);
+    }
+  }
+  shareButton.addEventListener('click', () => share(active));
 
   function updatePhoto() {
     const file = photo.files?.[0];
@@ -169,15 +213,17 @@ export function setupFeedback(get, download) {
     }
     const key = eveningKey(point, day);
     if (active?.key === key && active.name === name) return;
-    active = { key, point, day, name };
+    active = { key, point, day, name, shareKey: 'saanjh-share/' + point.join(',') + '/' + day };
     reminder.hidden = true;
     const label = name === 'Custom coordinates' ? point.join(', ') : name;
     const date = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short' });
     get('feedbackTitle').textContent = 'How was sunset in ' + label + ' on ' + date.format(target) + '?';
     panel.hidden = false;
     form.reset();
+    consent.checked = false;
     updatePhoto();
     form.hidden = true;
+    sharingOptions(null);
     get('editRating').hidden = true;
     get('exportRatings').hidden = get('exportNotice').hidden = true;
     get('feedbackHint').textContent = '';
@@ -193,12 +239,17 @@ export function setupFeedback(get, download) {
         }
       }
       active.entry = entry;
+      active.forecasts = entry.forecasts.filter(item => item.kind === 'live' &&
+        item.version === modelVersion && item.day === day && item.time === target &&
+        item.fetchedAt < target && item.point.join(',') === point.join(','));
+      active.shared = localStorage.getItem(active.shareKey + '/sent') === String(entry.observedAt);
       if (entry.stars) ratings.value = String(entry.stars);
       get('skyType').value = entry.skyType || 'unsure';
       const saved = Boolean(entry.observedAt);
       reminder.hidden = saved;
       reminder.textContent = 'Rate the ' + date.format(target) + ' sunset ↓';
       form.hidden = saved;
+      sharingOptions(active);
       get('editRating').hidden = !saved;
       get('exportRatings').hidden = get('exportNotice').hidden = !observations(point).length;
       get('feedbackHint').textContent = saved
@@ -212,6 +263,7 @@ export function setupFeedback(get, download) {
 
   async function save(skip) {
     const current = active;
+    const optedIn = !skip && !get('shareOption').hidden && consent.checked;
     const stars = Number(ratings.value);
     if (!current?.entry || (!skip && (!Number.isInteger(stars) || stars < 1 || stars > 5))) return;
     const entry = { ...current.entry, observedAt: Date.now(), stars: skip ? null : stars,
@@ -233,6 +285,7 @@ export function setupFeedback(get, download) {
       localStorage.setItem(current.key, JSON.stringify(entry));
       active = null;
       show(current.point, current.name, current.day);
+      if (optedIn) void share(active);
     } catch {
       status.textContent = 'Could not save. Check available browser storage and try again.';
     } finally {
@@ -247,6 +300,9 @@ export function setupFeedback(get, download) {
   get('skipRating').addEventListener('click', () => save(true));
   get('editRating').addEventListener('click', () => {
     form.hidden = false;
+    consent.checked = false;
+    status.textContent = '';
+    sharingOptions(active);
     get('editRating').hidden = true;
     get('feedbackHint').textContent = 'Saving replaces this observation, including its photo summary.';
     (form.querySelector(':checked[type=radio]') || ratings[0]).focus();

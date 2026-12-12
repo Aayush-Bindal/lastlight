@@ -41,7 +41,21 @@ The **experimental personal outlook** uses only earlier ratings for this locatio
 
 ### Evaluate shared observations
 
-There is no central collector. With permission, use **Download observations for this location** and keep each JSON in the ignored `local-data/` folder. Use a consistent anonymous observer code per contributor. From the repository root, substitute the downloaded filename and observer code below.
+On the HTTPS deployment, each rating defaults to local storage. If a matching live forecast from the current version exists, check **Share this rating and saved forecast with Saanjh** before saving or use **Share rating and forecast** after saving. Sharing sends just that evening’s rating, sky type, exact coordinates, timestamps and up to four matching live forecasts. The photo, colour summary, favourites and other evenings stay local. A failed upload leaves a retry button. Sharing an edit requires fresh consent. The latest shared revision counts once per browser and evening. Clearing browser storage also clears the private retry identifier.
+
+The write-only Python function at `/api/ratings` validates the observation and recomputes the forecast before writing it to a private Vercel Blob store. Connect a private store to production with `BLOB_READ_WRITE_TOKEN` and set a random `CRON_SECRET` for Vercel Cron. The daily job at 19:00 UTC writes a location-free report under `reports/<version>/<IST-date>.json` in the private store. Older shared revisions stay in private storage. The reports and contributions are accessible to store administrators. Browser-provided weather and ratings are self-reported, and repeated submissions from different browsers are possible.
+
+To compute the report on demand from the linked repository, use the Vercel CLI and uv with Python 3.12.
+
+```sh
+vercel env run -e production -- uv run --no-project --python 3.12 --with-requirements requirements.txt python -B sunset_model/community.py
+```
+
+Each location and date gets one majority vote. Ties are excluded. The report uses the latest eligible forecast and separate 45, 180 and 360 minute lead windows. It compares v0.3 and v0.4 on the same complete forecasts. A candidate learns from earlier dates and is evaluated on the most recent 20% of dates. Positive Brier reductions indicate lower squared probability error on that sample, using provisional mappings from colour scores to probabilities. Check sample counts, class balance, precision and recall before drawing conclusions. A retrospective split can include ratings submitted after the sunset being scored. Verify any improvement prospectively before releasing new weights. Public scores change only through a reviewed model release.
+
+### Manual observation imports
+
+With permission, use **Download observations for this location** and keep each JSON in the ignored `local-data/` folder. Use a consistent anonymous observer code per contributor. From the repository root, substitute the downloaded filename and observer code below.
 
 ```sh
 python -B sunset_model/sunset.py --db local-data/evenings.sqlite3 import-feedback local-data/observations.json --observer OBSERVER_CODE

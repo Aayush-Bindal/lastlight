@@ -1,3 +1,6 @@
 {
-  "outputDirectory": "lastlight"
+  "outputDirectory": "lastlight",
+  "crons": [
+    { "path": "/api/evaluate", "schedule": "0 19 * * *" }
+  ]
 }

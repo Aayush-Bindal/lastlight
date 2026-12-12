@@ -158,6 +158,12 @@ nav{align-items:flex-start;flex-direction:column;padding:1rem 0 .82rem;gap:.45re
 #feedback button:disabled{opacity:.6;cursor:wait}
 #feedback .photo-note,#feedback #exportNotice{color:var(--muted);font-size:.86rem;margin-top:.55rem;max-width:70ch}
 #feedbackStatus{color:var(--rust)}
+#shareOption,#shareSaved{border-top:1px solid var(--line);padding-top:1rem}
+#shareOption label{display:flex;align-items:flex-start;gap:.6rem;font-weight:600;line-height:1.4;cursor:pointer}
+#shareConsent{width:1.1rem;height:1.1rem;accent-color:var(--rust);margin:.13rem 0 0;flex:none}
+#feedback #shareNote{font-size:.88rem;color:var(--muted);margin-top:.4rem}
+#shareSaved{margin:1rem 0 0}
+#feedback #shareRating{color:var(--rust);font-weight:600}
 #feedbackTools{min-width:0}
 #feedbackForm:not([hidden])~.rating-actions:has(button:not([hidden])){margin-top:1rem}
 @media(max-width:820px){#feedback{grid-template-columns:minmax(0,1fr);gap:1.3rem}}
@@ -249,11 +255,19 @@ nav{align-items:flex-start;flex-direction:column;padding:1rem 0 .82rem;gap:.45re
 </div>
 <p id="photoNote" class="photo-note">Saved on this device. We keep two colour measurements from your photo. The image stays private.</p>
 </div>
+<div id="shareOption" hidden>
+<label><input id="shareConsent" type="checkbox" autocomplete="off" aria-describedby="shareNote">Share this rating and saved forecast with Saanjh</label>
+<p id="shareNote">Help test and improve forecasts for everyone. Sharing sends this evening’s rating, sky type, exact coordinates, date, times and saved live weather forecasts to Saanjh’s private storage. Your photo and colour measurements stay on this device.</p>
+</div>
 <div class="rating-actions">
 <button type="submit" id="saveRating">Save rating</button>
 <button type="button" id="skipRating">I missed it or couldn’t see</button>
 </div>
 </form>
+<div id="shareSaved" hidden>
+<p id="shareSavedNote" class="photo-note"></p>
+<button id="shareRating" class="link" type="button" aria-describedby="shareSavedNote">Share rating and forecast</button>
+</div>
 <p id="feedbackStatus" role="status"></p>
 <div class="rating-actions">
 <button type="button" class="link" id="editRating" hidden>Edit observation</button>
@@ -277,7 +291,8 @@ nav{align-items:flex-start;flex-direction:column;padding:1rem 0 .82rem;gap:.45re
 <button id="sampleMode" type="button" aria-pressed="false">Try sample forecasts</button></details>
 <details><summary>How will predictions improve?</summary>
 <p>Rate the sky you saw, including ordinary and overcast evenings. Saanjh pairs your rating with forecasts saved before sunset. Missed evenings and blocked views are skipped. Your photo can help describe the colour, but your rating decides whether it was worth going out.</p>
-<p>After enough rated evenings, Saanjh checks whether a personal estimate at this location would have beaten the original estimate on later dates. If so, you’ll see it alongside the colour score. Your observations stay in this browser until you choose to share a download.</p>
+<p>Ratings stay in your browser by default. If you fetched a live forecast before sunset, you can share that evening’s rating and forecast to help us compare model versions and test improvements on later sunsets. Each edit needs a fresh opt-in to update the shared rating.</p>
+<p>After enough rated evenings, Saanjh checks whether a personal estimate at this location would have beaten the original estimate on later dates. If so, you’ll see it alongside the colour score.</p>
 <p>We compare the central view with the wider view on the same rated evenings. We also plan to test whether recent satellite cloud observations improve the last 45 minutes. A small model could then learn which weather patterns matter most across regions and seasons.</p>
 <p>We will test changes on later dates and in places held out of training. With the same number of recommendations, do we catch more worthwhile evenings and send fewer people out for dull skies?</p></details>
 <footer><span id="dateFoot"></span><span><a href="https://open-meteo.com/">Weather by Open-Meteo</a> · ECMWF, NOAA, DWD &amp; Copernicus CAMS · <a href="https://www.geonames.org/">Locations by GeoNames</a></span></footer>
@@ -863,7 +878,51 @@ function setupFeedback(get, download) {
   const photo = get('skyPhoto'), status = get('feedbackStatus');
   const reminder = get('rateReminder');
   const ratings = form.elements.namedItem('stars');
+  const consent = get('shareConsent');
+  const shareButton = get('shareRating');
+  get('shareSavedNote').textContent = get('shareNote').textContent;
   let active, timer;
+
+  function sharingOptions(current) {
+    const entry = current?.entry;
+    const eligible = entry && current.forecasts.length && globalThis.location?.protocol === 'https:';
+    const saved = form.hidden && entry?.stars;
+    get('shareOption').hidden = !eligible || form.hidden;
+    get('shareSaved').hidden = !eligible || !saved || current.shared;
+    shareButton.disabled = Boolean(current?.sending);
+    if (saved && current.shared) status.textContent = 'Rating and forecast shared with Saanjh.';
+  }
+
+  async function share(current) {
+    if (!current?.entry?.stars || !current.forecasts.length || current.sending || current.shared) return;
+    const { point, day, observedAt, stars, skyType } = current.entry;
+    current.sending = true;
+    shareButton.disabled = true;
+    status.textContent = 'Saved on this device. Sharing…';
+    try {
+      // Keep the private retry identifier out of observation downloads.
+      const id = localStorage.getItem(current.shareKey) || crypto.randomUUID().replaceAll('-', '');
+      localStorage.setItem(current.shareKey, id);
+      const forecasts = current.forecasts.map(snapshot => ({ ...snapshot, warnings: [] }));
+      const entry = { point, day, observedAt, stars, skyType, forecasts, photo: null };
+      const response = await fetch('/api/ratings', {
+        method: 'POST', credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(20000),
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ consent: true, id, entry }),
+      });
+      if (!response.ok || (await response.json()).result !== 'shared') throw new Error('Upload failed');
+      current.shared = true;
+      localStorage.setItem(current.shareKey + '/sent', String(observedAt));
+    } catch {
+      if (active === current && form.hidden) {
+        status.textContent = 'Saved on this device. Sharing could not be confirmed. Try again when online.';
+      }
+    } finally {
+      current.sending = false;
+      if (active === current) sharingOptions(current);
+    }
+  }
+  shareButton.addEventListener('click', () => share(active));
 
   function updatePhoto() {
     const file = photo.files?.[0];
@@ -893,15 +952,17 @@ function setupFeedback(get, download) {
     }
     const key = eveningKey(point, day);
     if (active?.key === key && active.name === name) return;
-    active = { key, point, day, name };
+    active = { key, point, day, name, shareKey: 'saanjh-share/' + point.join(',') + '/' + day };
     reminder.hidden = true;
     const label = name === 'Custom coordinates' ? point.join(', ') : name;
     const date = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short' });
     get('feedbackTitle').textContent = 'How was sunset in ' + label + ' on ' + date.format(target) + '?';
     panel.hidden = false;
     form.reset();
+    consent.checked = false;
     updatePhoto();
     form.hidden = true;
+    sharingOptions(null);
     get('editRating').hidden = true;
     get('exportRatings').hidden = get('exportNotice').hidden = true;
     get('feedbackHint').textContent = '';
@@ -917,12 +978,17 @@ function setupFeedback(get, download) {
         }
       }
       active.entry = entry;
+      active.forecasts = entry.forecasts.filter(item => item.kind === 'live' &&
+        item.version === modelVersion && item.day === day && item.time === target &&
+        item.fetchedAt < target && item.point.join(',') === point.join(','));
+      active.shared = localStorage.getItem(active.shareKey + '/sent') === String(entry.observedAt);
       if (entry.stars) ratings.value = String(entry.stars);
       get('skyType').value = entry.skyType || 'unsure';
       const saved = Boolean(entry.observedAt);
       reminder.hidden = saved;
       reminder.textContent = 'Rate the ' + date.format(target) + ' sunset ↓';
       form.hidden = saved;
+      sharingOptions(active);
       get('editRating').hidden = !saved;
       get('exportRatings').hidden = get('exportNotice').hidden = !observations(point).length;
       get('feedbackHint').textContent = saved
@@ -936,6 +1002,7 @@ function setupFeedback(get, download) {
 
   async function save(skip) {
     const current = active;
+    const optedIn = !skip && !get('shareOption').hidden && consent.checked;
     const stars = Number(ratings.value);
     if (!current?.entry || (!skip && (!Number.isInteger(stars) || stars < 1 || stars > 5))) return;
     const entry = { ...current.entry, observedAt: Date.now(), stars: skip ? null : stars,
@@ -957,6 +1024,7 @@ function setupFeedback(get, download) {
       localStorage.setItem(current.key, JSON.stringify(entry));
       active = null;
       show(current.point, current.name, current.day);
+      if (optedIn) void share(active);
     } catch {
       status.textContent = 'Could not save. Check available browser storage and try again.';
     } finally {
@@ -971,6 +1039,9 @@ function setupFeedback(get, download) {
   get('skipRating').addEventListener('click', () => save(true));
   get('editRating').addEventListener('click', () => {
     form.hidden = false;
+    consent.checked = false;
+    status.textContent = '';
+    sharingOptions(active);
     get('editRating').hidden = true;
     get('feedbackHint').textContent = 'Saving replaces this observation, including its photo summary.';
     (form.querySelector(':checked[type=radio]') || ratings[0]).focus();
