@@ -119,15 +119,44 @@ nav{align-items:flex-start;flex-direction:column;padding:1rem 0 .82rem;gap:.45re
 #status:empty{display:none}
 #haze,#personal{font-size:.94rem;max-width:70ch}
 #haze:empty,#personal:empty{display:none}
-#feedback{border-top:1px solid var(--line);padding:1.35rem 0}
-#feedback h2{font-size:1.35rem;letter-spacing:-.03em}
-#feedback p{max-width:70ch;font-size:.95rem}
-#feedback .location-form{margin:1rem 0 .65rem;align-items:end;gap:.8rem}
-#feedback label{display:grid;gap:.4rem;font-size:.92rem;max-width:100%}
-#feedback input{max-width:17rem;width:100%;padding:.45rem}
-#feedback select{font-size:1rem}
-#feedback .link{border-bottom:1px solid currentColor;margin:.6rem 1rem 0 0}
+#feedback{padding:clamp(1.6rem,3vw,2.5rem) 0;border-bottom:1px solid var(--line);scroll-margin:1rem;
+ display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.8fr);gap:clamp(1.5rem,5vw,5rem)}
+#feedback h2{font-size:clamp(1.5rem,2.2vw,2rem);line-height:1.17;letter-spacing:-.04em;text-wrap:balance;overflow-wrap:anywhere}
+#feedback p{margin:.75rem 0 0;max-width:58ch;font-size:.93rem;line-height:1.5}
+#feedback p:empty{display:none}
+#feedbackForm{display:grid;gap:1.25rem}
+#feedback fieldset{min-width:0;border:0;margin:0;padding:0}
+#feedback legend,.field-title{display:block;font-weight:600;font-size:.92rem;padding:0;margin:0 0 .6rem}
+.rating-scale{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.55rem}
+.rating-scale label,.attach-photo{position:relative;cursor:pointer}
+.rating-scale input,.attach-photo input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer}
+.rating-scale span,.attach-photo,#skyType{border:1px solid #bfc4c3;border-radius:6px;background:transparent;color:var(--ink)}
+.rating-scale span{display:grid;text-align:center;padding:.85rem 0;gap:.35rem;font-size:.86rem}
+.rating-scale b{font-size:1.35rem;font-weight:500}
+.rating-scale label:hover span,.attach-photo:hover{border-color:var(--rust)}
+.rating-scale :checked+span{background:#fff0e5;color:#99300f;border-color:var(--rust);box-shadow:inset 0 0 0 1px var(--rust)}
+.rating-scale :focus-visible+span,.attach-photo:focus-within{outline:3px solid #147e9a;outline-offset:3px}
+.observation-fields{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+.observation-fields>*{min-width:0}
+#skyType,.attach-photo{width:100%;height:2.85rem;padding:0 .8rem;font:inherit}
+.attach-photo{display:flex;gap:.5rem;align-items:center;overflow:hidden}
+.attach-photo span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.attach-photo svg{flex:none}
+.rating-actions{display:flex;align-items:center;gap:.5rem 1.25rem;flex-wrap:wrap}
+#saveRating{background:var(--ink);color:var(--paper);border-radius:5px;padding:.8rem 1.4rem}
+#saveRating:hover{background:#324952}
+#skipRating,#feedback .link{color:var(--muted);text-decoration:underline;text-underline-offset:.22em;padding:.65rem 0;font-size:.92rem}
+#feedback button:disabled{opacity:.6;cursor:wait}
+#feedback .photo-note,#feedback #exportNotice{color:var(--muted);font-size:.86rem;margin-top:.55rem;max-width:70ch}
 #feedbackStatus{color:var(--rust)}
+#feedbackTools{min-width:0}
+#feedbackForm:not([hidden])~.rating-actions:has(button:not([hidden])){margin-top:1rem}
+@media(max-width:820px){#feedback{grid-template-columns:minmax(0,1fr);gap:1.3rem}}
+@media(max-width:540px){
+.observation-fields{grid-template-columns:minmax(0,1fr);gap:1rem}
+.rating-scale{gap:.35rem}.rating-scale span{font-size:.77rem;padding:.7rem 0}
+.rating-actions{gap:.25rem 1rem}#saveRating{padding:.8rem 1rem}
+}
 #rateReminder{color:var(--rust);font-size:.95rem;text-underline-offset:.2em}
 @media(max-width:660px){.location-form select{max-width:100%}#historyFields label{width:100%;justify-content:space-between}#status{font-size:.8rem}.location-form button{font-size:.9rem}}
 </style>
@@ -183,32 +212,49 @@ nav{align-items:flex-start;flex-direction:column;padding:1rem 0 .82rem;gap:.45re
 </section>
 </div>
 <section id="feedback" hidden aria-labelledby="feedbackTitle" tabindex="-1">
-<h2 id="feedbackTitle"></h2>
+<div><h2 id="feedbackTitle"></h2>
 <p id="feedbackHint"></p>
-<form id="feedbackForm" class="location-form">
-<label>How was the sunset?
-<select required id="stars">
-<option value="">Choose a rating</option><option value="1">1 · Dull or overcast</option><option value="2">2 · Little colour</option>
-<option value="3">3 · Pleasant but routine</option><option value="4">4 · Worth stepping out</option><option value="5">5 · Exceptional</option>
-</select></label>
-<label>What stood out?
+</div>
+<div id="feedbackTools">
+<form id="feedbackForm">
+<fieldset><legend>Rate the colour</legend>
+<div class="rating-scale">
+<label><input type="radio" name="stars" value="1" required><span><b>1</b>Dull</span></label>
+<label><input type="radio" name="stars" value="2"><span><b>2</b>Faint</span></label>
+<label><input type="radio" name="stars" value="3"><span><b>3</b>Fair</span></label>
+<label><input type="radio" name="stars" value="4"><span><b>4</b>Good</span></label>
+<label><input type="radio" name="stars" value="5"><span><b>5</b>Great</span></label>
+</div></fieldset>
+<div>
+<div class="observation-fields">
+<label><span class="field-title">What stood out?</span>
 <select id="skyType"><option value="unsure">Unsure</option><option value="clouds">Glowing clouds</option><option value="horizon">Warm horizon</option><option value="muted">Little colour</option></select></label>
-<label>Sky photo (optional)<input id="skyPhoto" type="file" accept="image/jpeg,image/png,image/webp"></label>
+<div><label for="skyPhoto" class="field-title">Sky photo (optional)</label>
+<div class="attach-photo"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 6h4l2-3h6l2 3h4v14H3z"/><circle cx="12" cy="13" r="4"/></svg><span id="photoName">Choose photo</span>
+<input id="skyPhoto" aria-describedby="photoNote" type="file" accept="image/jpeg,image/png,image/webp"></div>
+<button type="button" id="clearPhoto" class="link" hidden>Remove photo</button></div>
+</div>
+<p id="photoNote" class="photo-note">Saved on this device. We keep two colour measurements from your photo. The image stays private.</p>
+</div>
+<div class="rating-actions">
 <button type="submit" id="saveRating">Save rating</button>
-<button type="button" class="history-toggle" id="skipRating">Missed it or view blocked</button>
+<button type="button" id="skipRating">I missed it or couldn’t see</button>
+</div>
 </form>
-<p>Saved on this device. For a useful colour sample, choose an unfiltered photo facing the sunset with mostly sky in frame. Only two colour measurements are saved.</p>
 <p id="feedbackStatus" role="status"></p>
+<div class="rating-actions">
 <button type="button" class="link" id="editRating" hidden>Edit observation</button>
 <button type="button" class="link" id="exportRatings" hidden>Download observations for this location</button>
+</div>
 <p id="exportNotice" hidden>Includes this location’s coordinates, ratings, photo summaries and saved weather. Share the JSON only if you want to contribute it.</p>
+</div>
 </section>
 <details><summary>Forecast details</summary><p id="details"></p><button id="saveForecast" type="button" hidden>Download forecast data</button></details>
 <details id="help"><summary>How is the score calculated?</summary>
 <h3>Where will the light travel?</h3>
 <p>Saanjh calculates sunset time and direction for your location. It checks cloud cover overhead and 25, 75, 150, 250 and 350 km towards the setting sun. A low cloud bank can hide the sun while higher clouds still turn pink.</p>
 <h3>Which clouds could glow?</h3>
-<p>For each weather model, we trace light towards clouds at assumed heights of 4, 6, 9 and 11 km, accounting for Earth's curvature. We compare the potential for a warm horizon and illuminated clouds. Rain, humidity and haze can reduce both.</p>
+<p>We trace sunlight through the forecast cloud layers, accounting for Earth’s curvature. GFS gives cloud cover and altitude at up to nine pressure levels. We use them to estimate which clouds can glow and where light may be blocked. For layers without a usable profile, we test 4 and 6 km for middle clouds and 9 and 11 km for high clouds. Rain, humidity and haze can reduce colour.</p>
 <h3>How do those estimates become one number?</h3>
 <p>We sample 15 minutes before sunset, at sunset and 10 minutes after. The average counts for 60% and the best moment for 40%. We blend that estimate (65%) with a simpler check of the horizon (35%), then average the available ECMWF and GFS scores. Missing distant data triggers the simpler calculation.</p>
 <p>Below 36 suggests muted colour, 36 to 64 suggests some potential and 65 or more looks promising. Large differences between estimates prompt a warning. A score of 70 describes colour potential on a 100-point scale. The chance of seeing a great sunset still needs calibration.</p>

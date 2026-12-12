@@ -1,4 +1,4 @@
-# Sunset India 0.2
+# Sunset India 0.3
 
 A local research model for the question “Is this sunset worth going out for?” It runs on Python 3.10+ using the standard library. Tested with Python 3.12 on Windows. No GPU, payment, trial, account, camera or OpenAI API required.
 
@@ -35,7 +35,7 @@ The existing training command learns score corrections from pre-sunset weather a
 
 ## Upgrading and checking 9 December
 
-Copy the new Python files into a fresh folder. To keep earlier observations, copy your existing evenings.sqlite3 there after closing the old app. Keep your CSV separately. Older snapshots stay in the database under their original version. The new weather geometry needs extra inputs, so replay an old evening again to compare versions. Old JSON weights are incompatible. Refit using v0.2 observations.
+Copy the new Python files into a fresh folder. To keep earlier observations, copy your existing evenings.sqlite3 there after closing the old app. Keep your CSV separately. Older snapshots stay in the database under their original version. The new weather geometry needs extra inputs, so replay an old evening again to compare versions. Old JSON weights are incompatible. Refit using v0.3 observations.
 
     python sunset.py replay patiala 2026-12-09 --lead 180
     python sunset.py demo
@@ -46,7 +46,9 @@ Replay prints both indices computed on the same archived cycle. The first comman
 
 ## What changed
 
-The old score applied one cloud obstruction to the Sun and all illuminated clouds. The new calculation separates warm horizon colour from middle and high cloud illumination. It traces straight rays on a spherical Earth from nominal 4, 6, 9 and 11 km heights above the observer and 25 km sunward. The height at each further sample determines which cloud layer matters. A ray passing through the Earth gets no direct light. No terrain, cloud thickness, detailed refraction or spectral scattering is modelled. Rays above 350 km horizontal distance are not sampled. All phases use the sunset bearing and a local approximation to the Sun's rotation.
+Version 0.3 requests [GFS cloud fractions and geopotential heights](https://open-meteo.com/en/docs/gfs-api) at 925, 850, 700, 600, 500, 400, 300, 250 and 200 hPa. Heights are relative to local ground. The score weights illumination by cloud fraction at levels 3 to 8 km and above 8 km over the observer and 25 km sunward. Where two levels bracket the light ray, obstruction blends the interpolated estimate and broad cloud layers equally. For missing profiles, ECMWF and offline samples, the v0.2 method uses broad layers and nominal heights of 4, 6, 9 and 11 km. The audit compares all three versions on the same evenings.
+
+The model traces straight rays on a spherical Earth out to 350 km. A ray passing through Earth gets no direct light. It adjusts for differences in ground elevation between profiled points. It cannot resolve ridgelines or measure satellite cloud tops or optical thickness. All phases use the sunset bearing and a local approximation to the Sun's rotation.
 
 The three phases are 15 minutes before, at sunset and 10 minutes after. Weather between hourly values is interpolated. These are hypotheses using a common forecast, not independent observations or minute-accurate timing. The new component weights the phase mean 60% and the best phase 40%. The displayed index blends 65% new component with 35% of v0.1. A large difference between them triggers a warning. Phase indices also retain a fixed 35% v0.1 anchor. If distant samples are missing the older method is used, and missing phases are left out. All weights are provisional. A weaker low-cloud penalty can introduce false positives as well as prevent misses.
 
@@ -116,7 +118,7 @@ The last 20% of unique dates, rounded up, are reserved for evaluation. An option
 | overhead_only | How far can local cloud layers alone get us? |
 | without_path | How did v0.1 score local weather and haze alone? |
 | v01 | How did v0.1 score the first three sunward samples? |
-| prior | How does v0.2 compare with v0.1? |
+| prior | How does v0.3 compare with v0.1? |
 | candidate | Does the learned correction improve the full baseline? |
 
 Recall measures the share of worthwhile sunsets caught when recommending the highest-ranked third of evenings. Precision measures the share of those outings that were worthwhile. Ties receive proportional credit. Brier score measures squared error on the binary target, lower is better. The heuristic uses a provisional logistic mapping for this comparison. Treat small or single-class tests as diagnostics only.

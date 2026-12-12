@@ -5,7 +5,7 @@ from statistics import mean
 
 IST = timezone(timedelta(hours=5, minutes=30))
 UTC = timezone.utc
-VERSION = "india-0.2"
+VERSION = "india-0.3"
 DISTANCES = (0, 25, 75, 150, 250, 350)
 EARTH_RADIUS_KM = 6371.0
 # Reference sites span different seasons, coasts, mountains and plains.

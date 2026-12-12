@@ -14,13 +14,15 @@ PAST = "https://single-runs-api.open-meteo.com/v1/forecast"
 AIR = "https://air-quality-api.open-meteo.com/v1/air-quality"
 FIELDS = ["cloud_cover_low", "cloud_cover_mid", "cloud_cover_high",
           "relative_humidity_2m", "precipitation"]
+PRESSURES = (925, 850, 700, 600, 500, 400, 300, 250, 200)
+PROFILE_FIELDS = [f"{field}_{p}hPa" for p in PRESSURES for field in ("cloud_cover", "geopotential_height")]
 CREDIT = ("Modified data from Open-Meteo.com (CC BY 4.0), ECMWF IFS / NOAA GFS. "
           "Aerosols when available from Copernicus CAMS via Open-Meteo.")
 ERRORS = (OSError, HTTPException, ValueError, KeyError, TypeError, IndexError, AttributeError)
 
 
 def download(url, params):
-    request = Request(url + "?" + urlencode(params), headers={"User-Agent": "SunsetIndiaResearch/0.2"})
+    request = Request(url + "?" + urlencode(params), headers={"User-Agent": "SunsetIndiaResearch/0.3"})
     try:
         with urlopen(request, timeout=40) as response:
             return json.load(response)
@@ -70,6 +72,16 @@ def parse(response, points, stamp, model):
                            high=get(FIELDS[2])/100, rh=get(FIELDS[3]),
                            rain=get(FIELDS[4], upper=1000, accumulation=True),
                            grid=[x, y]))
+        if model == "gfs_global" and part.get("elevation") is not None:
+            try:
+                ground = part["elevation"]
+                levels = [[(get(f"geopotential_height_{p}hPa", upper=20000)-ground)/1000,
+                           get(f"cloud_cover_{p}hPa")/100] for p in PRESSURES]
+                profile = [level for level in levels if level[0] > 0]
+                if len(profile) >= 2 and all(a[0] < b[0] for a, b in zip(profile, profile[1:])):
+                    result[-1].update(profile=profile, ground=ground/1000)
+            except ERRORS:
+                pass  # Keep the layer-only forecast when pressure data are incomplete.
     return result
 
 
@@ -77,6 +89,25 @@ def archive_run(asof):
     # Conservative lag assumption only. A hindcast is never a live prediction.
     limit = asof.astimezone(UTC) - timedelta(hours=7)
     return limit.replace(hour=limit.hour//6*6, minute=0, second=0, microsecond=0)
+
+
+def weather_grid(params, points, fetch):
+    run = params.get("run")
+    try:
+        return fetch(PAST if run else LIVE, params)
+    except HTTPError as first:
+        if not run or first.code != 400:
+            raise
+        payload = []
+        for lat, lon in points:
+            single = dict(params, latitude=lat, longitude=lon)
+            try:
+                part = fetch(PAST, single)
+            except HTTPError as second:
+                second.msg = f"batch {first}, single point {second.msg}"
+                raise
+            payload.append(part[0] if isinstance(part,list) else part)
+        return payload
 
 
 def retrieve(points, sunset, asof=None, fetch=download):
@@ -103,19 +134,14 @@ def retrieve(points, sunset, asof=None, fetch=download):
     for name in names:
         try:
             params = dict(query, models=name)
+            if name == "gfs_global":
+                params["hourly"] = ",".join(FIELDS + PROFILE_FIELDS)
             try:
-                payload = fetch(PAST if run else LIVE, params)
-            except HTTPError as first:
-                if not run or first.code != 400:
+                payload = weather_grid(params, points, fetch)
+            except HTTPError as error:
+                if name != "gfs_global" or error.code != 400:
                     raise
-                payload = []
-                for lat, lon in points:
-                    single = dict(params, latitude=lat, longitude=lon)
-                    try:
-                        part = fetch(PAST, single)
-                    except HTTPError as second:
-                        raise ValueError(f"batch {first}, single point {second}") from second
-                    payload.append(part[0] if isinstance(part,list) else part)
+                payload = weather_grid(dict(query, models=name), points, fetch)
             try:
                 models[name] = parse(payload, points, stamp, name)
             except ERRORS:

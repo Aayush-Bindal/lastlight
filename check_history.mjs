@@ -24,10 +24,14 @@ for point in SITES.values():
       n=4 if j==0 else 6
       models={k:[sample() for _ in range(n)] for k in ["ecmwf_ifs","gfs_global"][:1 if j==1 else 2]}
       windows={k:{str(o):[sample() for _ in range(6)] for o in [-15,10][:1 if j==2 else 2]} for k in models}
+      if j >= 5:
+        for cells in [models["gfs_global"], *windows["gfs_global"].values()]:
+          for cell in cells[:j]:
+            cell.update(ground=random.random(), profile=[[h,random.random()] for h in (.7,1.4,3.1,5.5,7,9,11)])
       data=dict(models=models,windows=windows,aod=None if j==3 else random.uniform(0,2),points=points)
       result=forecast(data,t,b,180)
       rows.append(dict(day=day.isoformat(),time=round(t.timestamp()*1000),bearing=b,data=data,
-        result={k:result[k] for k in ("index","verdict","legacy_index","model_indices","phases","mode")}))
+        result={k:result[k] for k in ("index","verdict","legacy_index","model_indices","phases","mode","v02_index","profile_points")}))
 print(json.dumps(rows))
 `], { cwd: 'sunset_model', encoding: 'utf8', maxBuffer: 1024 * 1024 * 12 });
 assert.equal(fixtures.status, 0, fixtures.stderr);
@@ -46,7 +50,7 @@ assert.throws(() => readCoordinate('39, 77'));
 
 const now = Date.parse('2026-12-11T13:20:00+05:30');
 const fixedClock = () => now;
-function providerResponse(url, { broken, limited } = {}) {
+function providerResponse(url, { broken, limited, heights = true } = {}) {
   const { hostname, searchParams: p } = new URL(url);
   const day = p.get('start_date');
   const times = Array.from({ length: 24 }, (_, i) => Date.parse(day + 'T00:00:00Z') / 1000 + i * 3600);
@@ -59,9 +63,18 @@ function providerResponse(url, { broken, limited } = {}) {
   if (limited) return new Response('', { status: 429 });
   const latitude = p.get('latitude').split(',').map(Number);
   const longitude = p.get('longitude').split(',').map(Number);
+  const profile = {};
+  if (heights && p.get('hourly').includes('geopotential_height_500hPa')) {
+    assert.equal(p.get('models'), 'gfs_global');
+    for (const [level, metres] of [[925,800],[850,1500],[700,3050],[600,4300],[500,5600],[400,7300],[300,9400],[250,10500],[200,12000]]) {
+      profile['geopotential_height_' + level + 'hPa'] = times.map(() => metres);
+      profile['cloud_cover_' + level + 'hPa'] = times.map(() => level === 300 ? 80 : 0);
+    }
+  }
   return Response.json(latitude.map((lat, i) => ({
-    latitude: lat, longitude: longitude[i],
+    latitude: lat, longitude: longitude[i], elevation: 200,
     hourly: {
+      ...profile,
       time: times, cloud_cover_low: times.map(() => 3), cloud_cover_mid: times.map(() => 12),
       cloud_cover_high: times.map(() => i === 0 ? 80 : 10),
       relative_humidity_2m: times.map(() => 60), precipitation: times.map(() => 0),
@@ -71,6 +84,14 @@ function providerResponse(url, { broken, limited } = {}) {
 
 const full = await fetchForecast('2026-12-11', point, { fetchData: providerResponse, clock: fixedClock });
 assert.equal(full.phases.length, 3);
+assert.equal(full.profile_points, 6);
+assert.deepEqual(full.data.models.gfs_global[0].profile[6], [9.2, .8]);
+const fixedHeights = await fetchForecast('2026-12-11', point, {
+  fetchData: url => providerResponse(url, { heights: false }), clock: fixedClock,
+});
+assert.equal(fixedHeights.profile_points, 0);
+assert.equal(full.v02_index, fixedHeights.index);
+assert.notEqual(full.index, full.v02_index);
 assert.equal(Object.keys(full.model_indices).length, 2);
 assert.ok(full.index >= 65);
 assert.ok(Math.abs(full.data.aod - .3) < 1e-10);
@@ -97,6 +118,13 @@ const element = () => ({
   addEventListener(type, handler) { this.listeners[type] = handler; },
 });
 const elements = Object.fromEntries([...html.matchAll(/\bid="([^"]+)"/g)].map(m => [m[1], element()]));
+const ratings = { 0: element(), value: '' };
+elements.feedbackForm.elements = { namedItem: name => name === 'stars' ? ratings : null };
+elements.feedbackForm.querySelector = () => null;
+elements.feedbackForm.reset = () => {
+  ratings.value = '';
+  elements.skyPhoto.files = [];
+};
 const buttons = Array.from({ length: 4 }, element);
 const document = {
   getElementById: id => elements[id], querySelectorAll: () => buttons, createElement: element,
@@ -194,6 +222,7 @@ elements.locationForm.listeners.submit(submit);
 await flush();
 assert.equal(elements.score.textContent, full.index);
 assert.match(elements.haze.textContent, /CAMS.*0\.300/);
+assert.match(elements.details.textContent, /GFS cloud profiles at sunset for 6 of 6/);
 assert.equal(calls, 6);
 elements.locationForm.listeners.submit(submit);
 await flush();
@@ -279,7 +308,7 @@ assert.match(elements.haze.textContent,/Replay uses a fixed haze/);
 assert.doesNotMatch(elements.copy.textContent,/unavailable|CAMS/);
 assert.match(elements.feedbackTitle.textContent, /30\.34, 76\.387.*11 Dec/);
 assert.equal(elements.rateReminder.hidden, false);
-assert.match(elements.feedbackHint.textContent, /pre-sunset forecast is saved/);
+assert.match(elements.feedbackHint.textContent, /saved forecast/);
 const observationKey = 'saanjh-evening/30.34,76.387/2026-12-11';
 const readRating = () => JSON.parse(localStorage.getItem(observationKey));
 await elements.skipRating.listeners.click();
@@ -287,7 +316,7 @@ assert.equal(elements.rateReminder.hidden, true);
 assert.equal(readRating().stars, null);
 assert.equal(elements.exportRatings.hidden, true);
 elements.editRating.listeners.click();
-elements.stars.value = '4';
+ratings.value = '4';
 elements.skyType.value = 'clouds';
 let closed = false;
 globalThis.createImageBitmap = async () => ({ close() { closed = true; } });
@@ -324,7 +353,7 @@ from feedback import import_feedback
 from photo_references import observation_reviews
 from records import connect, dataset
 from learn import audit_scores
-bundle = json.load(sys.stdin)
+bundle, previous = json.load(sys.stdin)
 db = connect(":memory:")
 now = datetime.fromisoformat("2026-12-12T10:00:00+05:30")
 def load(b):
@@ -340,17 +369,27 @@ for field, value in (("kind", "replay"), ("fetchedAt", bundle["entries"][0]["obs
         pass
     assert db.execute("SELECT count(*) FROM ratings").fetchone()[0] == 0
 assert load(bundle) == (1, 1) and load(bundle) == (0, 0)
+old = copy.deepcopy(bundle)
+snap = old["entries"][0]["forecasts"][0]
+snap["version"] = "india-0.2"
+snap["index"] = previous["index"]
+snap["data"] = previous["data"]
+for phases in snap["data"]["windows"].values():
+    phases.pop("0")
+assert load(old) == (0, 1)
 rows = dataset(db, 180, compare_haze=True)
 assert len(rows)==1 and rows[0]["y"]==1 and "photo" not in rows[0]["f"]
 assert not dataset(db, 45) and not dataset(db, 180, "replay")
-aerosol = audit_scores(rows)["aerosol"]
+audit = audit_scores(rows)
+assert {"v01", "v02", "v03"} <= audit["overall"].keys()
+aerosol = audit["aerosol"]
 assert aerosol["paired_events"]==1 and aerosol["cams"]["brier"] != aerosol["fixed"]["brier"]
 assert tuple(db.execute("SELECT sky,warm_fraction,saturation FROM observation_details").fetchone())==("clouds",1,1)
 pool = [dict(image_id=i, photo=(i/5, i/5)) for i in range(6)]
 review, = observation_reviews(db, rows, pool)
 assert review["worthwhile"] == 1 and review["score"] == bundle["entries"][0]["forecasts"][0]["index"]
 assert [r["image_id"] for r in review["matches"]] == [5, 4, 3]
-`], { cwd: 'sunset_model', encoding: 'utf8', input: downloaded });
+`], { cwd: 'sunset_model', encoding: 'utf8', input: JSON.stringify([JSON.parse(downloaded), fixedHeights]) });
 assert.equal(imported.status, 0, imported.stderr);
 console.log('Rating, photo reference matching, export, Python import and paired aerosol audit passed');
 

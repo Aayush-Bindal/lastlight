@@ -100,11 +100,11 @@ def audit_scores(rows):
     """Compare paired scores on exactly the same evenings without fitting anything."""
     full = [r for r in rows if r["mode"]=="multi-height" and not r["f"]["missing_window"]]
     if not full:
-        raise ValueError("Need a full v0.2 forecast and a rating at the selected lead and source")
+        raise ValueError("Need a full v0.3 forecast and a rating at the selected lead and source")
 
     def summary(group):
         counts = dict(events=len(group), worthwhile=sum(r["y"] for r in group))
-        for name, key in [("v01","legacy"),("v02","base")]:
+        for name, key in [("v01","legacy"),("v02","v02"),("v03","base")]:
             stats = evaluate(group,lambda f: sigmoid(4*(f[key]-.5)))
             stats["low_scored_good"] = sum(r["y"] and round(r["f"][key]*100,1)<36 for r in group)
             stats["high_scored_ordinary"] = sum(not r["y"] and round(r["f"][key]*100,1)>=65 for r in group)

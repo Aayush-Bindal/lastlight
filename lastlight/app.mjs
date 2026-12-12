@@ -153,7 +153,11 @@ function drawForecast(result, cached = false, stale = false) {
     .map(([name, score]) => providers[name] + ' ' + score + '/100');
   const phaseScores = result.phases.map(p => formatTime(result.time + p.minutes * 60_000) + ' ' + p.index + '/100');
   const provenance = result.run ? ['Forecast cycle ' + result.run.replace('T',' ') + ' UTC', 'Fixed haze allowance'] : [];
-  text('details', [modelVersion, ...provenance, ...modelScores, ...phaseScores,
+  const profiles = result.profile_points
+    ? 'GFS cloud profiles at sunset for ' + result.profile_points + ' of 6 points'
+    : 'No GFS profiles used at sunset · Standard cloud layers only';
+  text('details', [modelVersion, ...provenance, profiles, ...modelScores, ...phaseScores,
+    'v0.2 with fixed heights ' + result.v02_index + '/100',
     'v0.1 on the same inputs ' + result.legacy_index + '/100', ...result.warnings].join(' · '));
   byId('saveForecast').hidden = false;
 }

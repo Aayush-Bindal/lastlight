@@ -11,7 +11,7 @@ from tempfile import TemporaryDirectory
 
 import sunset as cli
 from sky import SITES, sunset, combine, sample_points, coordinates
-from weather import retrieve, at, PAST, AIR, archive_run
+from weather import retrieve, at, PAST, AIR, PRESSURES, archive_run
 from records import connect, record, rate, dataset, site_key, import_ratings, backfill
 from learn import corrected, split, compare, fit, evaluate
 
@@ -111,6 +111,24 @@ class Data(unittest.TestCase):
         self.assertEqual(len(item["models"]),2)
         self.assertTrue(.4 < item["aod"] < .5)
         self.assertEqual(item["models"]["gfs_global"][0]["rain"],0)
+
+    def test_profile_above_ground_and_partial_response(self):
+        def with_levels(url, params):
+            payload = mock_api(url, params)
+            if params.get("models") == "gfs_global":
+                for part in payload:
+                    part["elevation"] = 1000
+                    for i, p in enumerate(PRESSURES):
+                        self.assertIn(f"cloud_cover_{p}hPa", params["hourly"])
+                        part["hourly"][f"cloud_cover_{p}hPa"] = [40] * 3
+                        part["hourly"][f"geopotential_height_{p}hPa"] = [500 + 1500*i] * 3
+                payload[1]["hourly"]["cloud_cover_500hPa"] = [None] * 3
+            return payload
+        cells = retrieve(POINTS, TARGET, fetch=with_levels)["models"]["gfs_global"]
+        self.assertEqual(cells[0]["ground"], 1)
+        self.assertEqual(cells[0]["profile"][0], [1, .4])
+        self.assertNotIn("profile", cells[1])
+        self.assertIn("high", cells[1])
 
     def test_degraded(self):
         def partial(url, params):

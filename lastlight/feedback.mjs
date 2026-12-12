@@ -138,7 +138,21 @@ export function setupFeedback(get, download) {
   const panel = get('feedback'), form = get('feedbackForm');
   const photo = get('skyPhoto'), status = get('feedbackStatus');
   const reminder = get('rateReminder');
+  const ratings = form.elements.namedItem('stars');
   let active, timer;
+
+  function updatePhoto() {
+    const file = photo.files?.[0];
+    get('photoName').textContent = file?.name || 'Choose photo';
+    get('clearPhoto').hidden = !file;
+    status.textContent = '';
+  }
+  photo.addEventListener('change', updatePhoto);
+  get('clearPhoto').addEventListener('click', () => {
+    photo.value = '';
+    updatePhoto();
+    photo.focus();
+  });
 
   function show(point, name, sampleMode) {
     clearTimeout(timer);
@@ -167,8 +181,8 @@ export function setupFeedback(get, download) {
     const date = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short' });
     get('feedbackTitle').textContent = 'How was sunset in ' + label + ' on ' + date.format(target) + '?';
     panel.hidden = false;
-    status.textContent = '';
-    photo.value = '';
+    form.reset();
+    updatePhoto();
     form.hidden = true;
     get('editRating').hidden = true;
     get('exportRatings').hidden = get('exportNotice').hidden = true;
@@ -177,14 +191,15 @@ export function setupFeedback(get, download) {
       const entry = readEvening(point, day);
       // Recover a live forecast cached by an earlier app version.
       if (!entry.forecasts.length) {
-        const cacheKey = 'lastlight-forecast-' + [modelVersion, day, ...point].join('/');
-        const cached = JSON.parse(localStorage.getItem(cacheKey));
-        if (cached?.kind === 'live' && cached.time === target && cached.fetchedAt < target) {
+        const cached = [modelVersion, 'india-0.2'].map(version =>
+          JSON.parse(localStorage.getItem('lastlight-forecast-' + [version, day, ...point].join('/'))))
+          .find(item => item?.kind === 'live' && item.time === target && item.fetchedAt < target);
+        if (cached) {
           entry.forecasts.push(snapshotOf(cached));
         }
       }
       active.entry = entry;
-      get('stars').value = entry.stars || '';
+      if (entry.stars) ratings.value = String(entry.stars);
       get('skyType').value = entry.skyType || 'unsure';
       const saved = Boolean(entry.observedAt);
       reminder.hidden = saved || (day !== today && !entry.forecasts.length);
@@ -194,8 +209,8 @@ export function setupFeedback(get, download) {
       get('exportRatings').hidden = get('exportNotice').hidden = !observations(point).length;
       get('feedbackHint').textContent = saved
         ? (entry.stars ? 'Saved on this device · ' + entry.stars + '/5' : 'Skipped this evening.')
-        : 'Rate what you saw, even on cloudy days. ' + (entry.forecasts.length
-          ? 'Your pre-sunset forecast is saved.' : 'This evening has no saved live forecast.');
+        : 'Choose 4 or 5 if it was worth stepping outside. ' + (entry.forecasts.length
+          ? 'We’ll pair your rating with the saved forecast.' : 'Cloudy evenings count too.');
     } catch {
       status.textContent = 'Enable browser storage to save observations.';
     }
@@ -203,7 +218,7 @@ export function setupFeedback(get, download) {
 
   async function save(skip) {
     const current = active;
-    const stars = Number(get('stars').value);
+    const stars = Number(ratings.value);
     if (!current?.entry || (!skip && (!Number.isInteger(stars) || stars < 1 || stars > 5))) return;
     const entry = { ...current.entry, observedAt: Date.now(), stars: skip ? null : stars,
       skyType: skip ? null : get('skyType').value, photo: null };
@@ -240,7 +255,7 @@ export function setupFeedback(get, download) {
     form.hidden = false;
     get('editRating').hidden = true;
     get('feedbackHint').textContent = 'Saving replaces this observation, including its photo summary.';
-    get('stars').focus();
+    (form.querySelector(':checked[type=radio]') || ratings[0]).focus();
   });
   get('exportRatings').addEventListener('click', () => {
     try {

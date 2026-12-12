@@ -1,6 +1,6 @@
 # Saanjh quick start
 
-Open Lastlight-Forecast.html in your browser to try the web forecast. New Delhi is selected on your first visit. The browser remembers your last selected location. Search for a city, PIN code or decimal coordinate pair in India, then use Fetch forecast. Use Past dates and Replay sunset to score a past evening from archived weather forecasts. The illustration changes saturation and brightness with the score. Choose About and Try sample forecasts for three offline examples. Model scores, the v0.1 comparison, and the JSON download are under Forecast details. Forecasts use the browser cache for up to three hours, shortened to 30 minutes in the final hour. A saved result is labelled when a new request fails.
+Open Lastlight-Forecast.html in your browser to try the web forecast. New Delhi is selected on your first visit. The browser remembers your last selected location. Search for a city, PIN code or decimal coordinate pair in India, then use Fetch forecast. Use Past dates and Replay sunset to score a past evening from archived weather forecasts. The illustration changes saturation and brightness with the score. Choose About and Try sample forecasts for three offline examples. Model scores, GFS profile coverage, comparisons with v0.2 and v0.1, and the JSON download are under Forecast details. Forecasts use the browser cache for up to three hours, shortened to 30 minutes in the final hour. A saved result is labelled when a new request fails.
 
 ## Vercel
 
@@ -24,7 +24,7 @@ From sunset_model run:
     python sunset.py demo
     python -m unittest
 
-The web app uses the same v0.2 weather score. From 15 minutes after sunset you can rate the evening, optionally add a photo colour summary or skip it. Choose **Download observations for this location** to contribute ratings and matching live forecasts. The [import and evaluation guide](README.md#evaluate-shared-observations) explains how to use them with Python. The separate forecast download is for inspection.
+The web app uses the same v0.3 weather score. From 15 minutes after sunset you can rate the evening, optionally add a photo colour summary or skip it. Choose **Download observations for this location** to contribute ratings and matching live forecasts. The [import and evaluation guide](README.md#evaluate-shared-observations) explains how to use them with Python. The separate forecast download is for inspection.
 
     node check_history.mjs
 

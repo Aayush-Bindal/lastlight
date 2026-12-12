@@ -1,12 +1,12 @@
 # Saanjh
 
-Saanjh (साँझ) forecasts sunset colour across India. It remembers your last selected location in your browser and starts with New Delhi on your first visit. Search for an Indian city or PIN code, or enter decimal latitude and longitude. Choose a location and fetch a forecast, replay a past date using archived forecasts, or try three built-in samples. The illustration responds to the forecast score. The forecast details show the weather-model breakdown, the v0.1 comparison, and a JSON download.
+Saanjh (साँझ) forecasts sunset colour across India. It remembers your last selected location in your browser and starts with New Delhi on your first visit. Search for an Indian city or PIN code, or enter decimal latitude and longitude. Choose a location and fetch a forecast, replay a past date using archived forecasts, or try three built-in samples. The illustration responds to the forecast score. The forecast details show the weather-model breakdown, GFS profile coverage, comparisons with v0.2 and v0.1, and a JSON download.
 
 Location suggestions appear after three characters. The date buttons cover yesterday, today, and the next two days in IST. Choosing a sunset that has already passed opens its archived forecast. Use **Past dates** for older evenings.
 
 [Open Saanjh](https://lastlight.aayushbindal.me/)
 
-The v0.2 score is a provisional 0–100 colour index. It combines cloud cover along the sunward path with weather around three twilight phases. It has yet to be calibrated against Indian field observations. [Python model notes](sunset_model/README.md) · [Field-study roadmap](Lastlight-Model-Roadmap.md)
+The v0.3 score is a provisional 0–100 colour index. It uses GFS cloud cover at nine pressure levels to estimate which clouds catch or block sunlight across three twilight phases. Where profiles are unavailable it uses broad cloud layers and fixed heights. It has yet to be calibrated against Indian field observations. [Python model notes](sunset_model/README.md) · [Field-study roadmap](Lastlight-Model-Roadmap.md)
 
 ## Run locally
 
@@ -50,7 +50,7 @@ python -B sunset_model/sunset.py --db local-data/evenings.sqlite3 train --kind l
 
 Repeat imports are safe. Conflicting votes for the same observer and evening stop the import for review. The importer checks weather ranges, geometry, forecast times and score consistency. It cannot authenticate a user's clock or verify the view. Ratings without a saved live forecast are available for separate archive studies. Photo summaries and sky descriptions stay out of the weather features.
 
-Start with forecasts fetched three to six hours before sunset. Repeat separately for 45 and 360 minutes. The audit compares identical complete evenings with CAMS and with fixed haze. Train fits a candidate on earlier dates and tests on the latest 20% of dates. Use `--holdout kochi` to test transfer once there are enough ratings there. Compare against the training frequency and v0.2 using lower Brier error and higher precision and recall at the same number of outings. Freeze a candidate and confirm gains on new evenings across regions and seasons before changing the public model. See the [model guide](sunset_model/README.md) for using candidate weights.
+Start with forecasts fetched three to six hours before sunset. Repeat separately for 45 and 360 minutes. The audit compares identical complete evenings with CAMS and with fixed haze. Train fits a candidate on earlier dates and tests on the latest 20% of dates. Use `--holdout kochi` to test transfer once there are enough ratings there. Compare against the training frequency and v0.3 using lower Brier error and higher precision and recall at the same number of outings. Freeze a candidate and confirm gains on new evenings across regions and seasons before changing the public model. See the [model guide](sunset_model/README.md) for using candidate weights.
 
 ## Verify changes
 

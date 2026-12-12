@@ -25,8 +25,15 @@ def obstruction(p, z):
     # Blend along approximate 3 and 8 km layer boundaries. Optical thickness unknown.
     low = 1-clip((z-2.3)/1.4)
     high = clip((z-7)/2)
-    return (.90*p["low"]*low + .70*p["mid"]*(1-low-high)
-            + .31*p["high"]*high*(1-clip((z-12)/3)))
+    upper = .31*high*(1-clip((z-12)/3))
+    mid = .70*(1-low-high)
+    broad = .90*p["low"]*low + mid*p["mid"] + upper*p["high"]
+    profile = p.get("profile", [])
+    for (bottom, below), (top, above) in zip(profile, profile[1:]):
+        if bottom <= z <= top:
+            cover = below + (above-below)*(z-bottom)/(top-bottom)
+            return .5*(broad + cover*(.90*low + mid + upper))
+    return broad
 
 
 def light_path(points, height, angle, start=0):
@@ -37,6 +44,8 @@ def light_path(points, height, angle, start=0):
     blocks = []
     for i in range(start+1,len(points)):
         z = altitude(height,a,DISTANCES[i]-DISTANCES[start])
+        if "profile" in points[i] and "profile" in points[start]:
+            z += points[start]["ground"] - points[i]["ground"]
         blocks.append(obstruction(points[i],z))
     # Cloud fractions in adjacent cells are correlated, not independent events.
     return 1-.60*max(blocks)-.40*mean(blocks)
@@ -54,8 +63,14 @@ def frame(points, angle, aod):
     for i in (0,1):
         p = points[i]
         visibility = visible if i == 0 else visible*.86*(1-.60*p["low"])
-        mid_light = mean(light_path(points,h,angle,i) for h in (4.,6.))
-        high_light = mean(light_path(points,h,angle,i) for h in (9.,11.))
+        def layer_light(lower, upper, fallback):
+            levels = [(h, c) for h, c in p.get("profile", []) if lower <= h < upper and c]
+            if not levels:
+                return mean(light_path(points, h, angle, i) for h in fallback)
+            return sum(c*light_path(points, h, angle, i) for h, c in levels)/sum(c for _, c in levels)
+
+        mid_light = layer_light(3, 8, (4., 6.))
+        high_light = layer_light(8, float("inf"), (9., 11.))
         middle.append(.93*sqrt(p["mid"])*mid_light*visibility)
         upper.append(sqrt(p["high"])*high_light*visibility*(1-.54*p["mid"]))
     glow = max(*middle,*upper)
@@ -64,6 +79,17 @@ def frame(points, angle, aod):
 
 
 def forecast(data, target, bearing, lead):
+    result = score_forecast(data, target, bearing, lead, True)
+    gfs = data["models"].get("gfs_global", [])
+    full = result["mode"] == "multi-height"
+    result["profile_points"] = sum("profile" in cell for cell in gfs) if full else 0
+    previous = score_forecast(data, target, bearing, lead, False) if full and gfs else result
+    result["v02_index"] = previous["index"]
+    result["features"]["v02"] = previous["features"]["base"]
+    return result
+
+
+def score_forecast(data, target, bearing, lead, use_profile):
     models, aod = data["models"], data["aod"]
     old = combine({k:v[:4] for k,v in models.items()},aod,target.date(),lead)
     old_index = old["index"]
@@ -79,7 +105,12 @@ def forecast(data, target, bearing, lead):
     angles = {t:elevation(lat,bearing,t) for t in offsets}
     results, indices, raw = {}, {}, {}
     for k, points in models.items():
-        results[k] = [frame(points if t==0 else windows[k][str(t)],angles[t],aod) for t in offsets]
+        results[k] = []
+        for t in offsets:
+            cells = points if t == 0 else windows[k][str(t)]
+            if not use_profile:
+                cells = [{key: v for key, v in cell.items() if key != "profile"} for cell in cells]
+            results[k].append(frame(cells, angles[t], aod))
         vals = [r["score"] for r in results[k]]
         # Reward a brief window, but temper a single isolated maximum.
         raw[k] = .6*mean(vals)+.4*max(vals)
@@ -101,7 +132,7 @@ def forecast(data, target, bearing, lead):
     reasons = []
     if abs(mean(raw.values())-f["legacy"]) >= .35:
         verdict = "uncertain - check the sky"
-        reasons.append("strong sensitivity to assumed cloud heights")
+        reasons.append("strong sensitivity to cloud heights")
     if f["spread"]>=.25:
         reasons.append("models disagree by at least 25 points")
         if max(vals)>=.60:

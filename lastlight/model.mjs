@@ -1,5 +1,5 @@
 // Browser implementation of sunset_model/sky.py and twilight.py.
-export const modelVersion = 'india-0.2';
+export const modelVersion = 'india-0.3';
 const distances = [0, 25, 75, 150, 250, 350];
 export const offsets = [-15, 0, 10];
 const { sin, cos, tan, asin, acos, atan2, sqrt, min, max, PI } = Math;
@@ -70,8 +70,20 @@ function elevation(lat, bearing, minutes) {
 function obstruction(cell, height) {
   const low = 1 - clamp((height - 2.3) / 1.4);
   const high = clamp((height - 7) / 2);
-  return .90 * cell.low * low + .70 * cell.mid * (1 - low - high)
-    + .31 * cell.high * high * (1 - clamp((height - 12) / 3));
+  const upper = .31 * high * (1 - clamp((height - 12) / 3));
+  const mid = .70 * (1 - low - high);
+  const broad = .90 * cell.low * low + mid * cell.mid + upper * cell.high;
+  // Blend bracketing pressure levels with broad coverage to retain unresolved thin layers.
+  const profile = cell.profile;
+  if (!profile || height < profile[0][0]) return broad;
+  for (let j = 1; j < profile.length; j++) {
+    const [top, above] = profile[j];
+    if (height > top) continue;
+    const [bottom, below] = profile[j-1];
+    const cover = below + (above - below) * (height - bottom) / (top - bottom);
+    return .5 * (broad + cover * (.90 * low + mid + upper));
+  }
+  return broad;
 }
 
 function lightPath(cells, height, angle, start = 0) {
@@ -80,7 +92,8 @@ function lightPath(cells, height, angle, start = 0) {
   if (a < 0 && elevationRadius <= earth) return 0;
   const blocks = cells.slice(start + 1).map((cell, index) => {
     const distance = distances[index + start + 1] - distances[start];
-    return obstruction(cell, elevationRadius / cos(a + distance / earth) - earth);
+    const terrain = cell.profile && cells[start].profile ? cells[start].ground - cell.ground : 0;
+    return obstruction(cell, elevationRadius / cos(a + distance / earth) - earth + terrain);
   });
   return 1 - .60 * max(...blocks) - .40 * mean(blocks);
 }
@@ -94,8 +107,17 @@ function frame(cells, angle, aod) {
   for (let i = 0; i <= 1; i++) {
     const cell = cells[i];
     const visibility = i === 0 ? visible : visible * .86 * (1 - .60 * cell.low);
-    const midLight = mean([4, 6].map(h => lightPath(cells, h, angle, i)));
-    const highLight = mean([9, 11].map(h => lightPath(cells, h, angle, i)));
+    function layerLight(lower, upper, fallback) {
+      let total = 0, lit = 0;
+      for (const [height, cover] of cell.profile ?? []) {
+        if (height < lower || height >= upper || !cover) continue;
+        lit += cover * lightPath(cells, height, angle, i);
+        total += cover;
+      }
+      return total ? lit / total : mean(fallback.map(h => lightPath(cells, h, angle, i)));
+    }
+    const midLight = layerLight(3, 8, [4, 6]);
+    const highLight = layerLight(8, Infinity, [9, 11]);
     middle.push(.93 * sqrt(cell.mid) * midLight * visibility);
     upper.push(sqrt(cell.high) * highLight * visibility * (1 - .54 * cell.mid));
   }
@@ -111,6 +133,15 @@ function verdict(index, values) {
 }
 
 export function forecast(data, bearing) {
+  const result = scoreForecast(data, bearing, true);
+  const count = result.mode === 'multi-height' ?
+    data.models.gfs_global?.filter(cell => cell.profile).length ?? 0 : 0;
+  const previous = result.mode === 'multi-height' && data.models.gfs_global
+    ? scoreForecast(data, bearing, false).index : result.index;
+  return { ...result, profile_points: count, v02_index: previous };
+}
+
+function scoreForecast(data, bearing, useProfile) {
   const { models, windows = {}, aod, points } = data;
   const names = Object.keys(models);
   if (!names.length || names.some(name => models[name].length < 4)) {
@@ -121,9 +152,10 @@ export function forecast(data, bearing) {
   const full = names.every(name => models[name].length === distances.length);
   const times = full ? offsets.filter(t => t === 0 || names.every(name => windows[name]?.[t])) : [];
   const angles = times.map(t => elevation(points[0][0], bearing, t));
-  const results = names.map(name => times.map((t, i) => frame(
-    t === 0 ? models[name] : windows[name][t], angles[i], aod,
-  )));
+  const results = names.map(name => times.map((t, i) => {
+    const cells = t === 0 ? models[name] : windows[name][t];
+    return frame(useProfile ? cells : cells.map(({ profile, ...cell }) => cell), angles[i], aod);
+  }));
   const raw = results.map(rows => rows.length
     ? .6 * mean(rows.map(x => x.base)) + .4 * max(...rows.map(x => x.base)) : null);
   const values = raw.map((value, i) => value === null ? legacy[i].base

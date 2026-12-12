@@ -40,6 +40,9 @@ def display(site, item, cached, model):
     if item["data"].get("aod") is not None:
         print(f"CAMS aerosol optical depth at sunset (550 nm) | {item['data']['aod']:.3f}")
     if "phases" in item:
+        if "profile_points" in item:
+            print(f"GFS cloud profiles at sunset | {item['profile_points']}/6 points | "
+                  f"v0.2 with fixed heights {item['v02_index']}/100")
         print(f"{item['mode']} | v0.1 on the same inputs {item['legacy_index']}/100")
         if item["phases"]:
             print("Around sunset | " + " | ".join(f"{p['minutes']:+} min {p['index']}" for p in item["phases"]))

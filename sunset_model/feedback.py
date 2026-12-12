@@ -18,7 +18,7 @@ def bounded(value, low, high):
     return value
 
 
-def checked_cells(cells, points, sizes):
+def checked_cells(cells, points, sizes, allow_profile):
     require(isinstance(cells, list) and len(cells) in sizes, "Invalid cloud path length")
     result = []
     for cell, point in zip(cells, points):
@@ -29,6 +29,18 @@ def checked_cells(cells, points, sizes):
         result.append(dict(grid=grid, rain=bounded(cell["rain"], 0, 1000),
                            rh=bounded(cell["rh"], 0, 100),
                            **{k: bounded(cell[k], 0, 1) for k in ("low", "mid", "high")}))
+        if "profile" in cell:
+            levels = cell["profile"]
+            require(allow_profile and isinstance(levels, list) and 2 <= len(levels) <= 9,
+                    "Invalid pressure profile")
+            previous = 0
+            for level in levels:
+                require(isinstance(level, list) and len(level) == 2, "Invalid cloud level")
+                height = bounded(level[0], 0, 21)
+                require(height > previous, "Cloud levels must be ordered by altitude")
+                previous = height
+                bounded(level[1], 0, 1)
+            result[-1].update(profile=levels, ground=bounded(cell["ground"], -1, 9))
     return result
 
 
@@ -41,10 +53,11 @@ def checked_weather(snapshot, points):
             raw["models"] and set(raw["models"]) == set(raw["windows"]), "Incomplete weather")
     for name, cells in raw["models"].items():
         require(name in ("ecmwf_ifs", "gfs_global"), "Unknown provider")
-        models[name] = checked_cells(cells, points, (4, 6))
+        allow_profile = snapshot["version"] == VERSION and name == "gfs_global"
+        models[name] = checked_cells(cells, points, (4, 6), allow_profile)
         phases = raw["windows"][name]
         require(isinstance(phases, dict) and set(phases) <= {"-15", "10"}, "Invalid phase")
-        windows[name] = {k: checked_cells(v, points, (6,)) for k, v in phases.items()}
+        windows[name] = {k: checked_cells(v, points, (6,), allow_profile) for k, v in phases.items()}
     aod = raw["aod"]
     if aod is not None:
         bounded(aod, 0, 10)
@@ -55,7 +68,8 @@ def checked_weather(snapshot, points):
 
 def save_forecast(db, snapshot, site, day, point, target, bearing):
     stamp = int(target.timestamp())
-    require(snapshot["version"] == VERSION and snapshot["kind"] == "live" and
+    version = snapshot["version"]
+    require(version in ("india-0.2", VERSION) and snapshot["kind"] == "live" and
             snapshot.get("run") is None and snapshot["day"] == day and
             snapshot["point"] == point and snapshot["time"] == stamp * 1000,
             "Expected a matching live forecast")
@@ -68,12 +82,12 @@ def save_forecast(db, snapshot, site, day, point, target, bearing):
     score = forecast(data, target, bearing, lead)
     require(abs(score["index"] - bounded(snapshot["index"], 0, 100)) <= .101,
             "Saved score does not match the weather inputs")
-    item = dict(version=VERSION, kind="live", site=site, day=day, source="browser",
+    item = dict(version=version, kind="live", site=site, day=day, source="browser",
                 sunset=target.isoformat(), bearing=bearing, lead_minutes=round(lead, 2),
                 asof=when, saved=when, data=data, **score)
     return db.execute("""INSERT INTO forecasts(site,day,version,kind,saved,asof,target,payload)
         VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(site,day,version,kind,asof) DO NOTHING""",
-        (site, day, VERSION, "live", asof, asof, stamp, json.dumps(item, allow_nan=False))).rowcount
+        (site, day, version, "live", asof, asof, stamp, json.dumps(item, allow_nan=False))).rowcount
 
 
 def import_feedback(db, bundle, observer, now=None):

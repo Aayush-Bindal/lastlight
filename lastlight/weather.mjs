@@ -5,6 +5,8 @@ const airEndpoint = 'https://air-quality-api.open-meteo.com/v1/air-quality';
 const geocodingEndpoint = 'https://geocoding-api.open-meteo.com/v1/search';
 const cloudFields = ['cloud_cover_low', 'cloud_cover_mid', 'cloud_cover_high'];
 const fields = [...cloudFields, 'relative_humidity_2m', 'precipitation'];
+const pressureLevels = [925, 850, 700, 600, 500, 400, 300, 250, 200];
+const profileFields = pressureLevels.flatMap(p => ['cloud_cover_' + p + 'hPa', 'geopotential_height_' + p + 'hPa']);
 export const providers = { ecmwf_ifs: 'ECMWF IFS', gfs_global: 'NOAA GFS' };
 
 function inPilotArea(lat, lon) {
@@ -82,7 +84,23 @@ function parseCells(payload, points, name, time) {
       return read(hourly, key in hourly ? key : key + '_' + name, time, upper, accumulated);
     }
     const [low, mid, high] = cloudFields.map(key => at(key) / 100);
-    return { low, mid, high, rh: at(fields[3]), rain: at(fields[4], 1000, true), grid: [latitude, longitude] };
+    const cell = { low, mid, high, rh: at(fields[3]), rain: at(fields[4], 1000, true), grid: [latitude, longitude] };
+    if (name === 'gfs_global' && Number.isFinite(part.elevation)) {
+      try {
+        // Store kilometres above local ground, discarding pressure surfaces below terrain.
+        const profile = pressureLevels.map(p => [
+          (at('geopotential_height_' + p + 'hPa', 20000) - part.elevation) / 1000,
+          at('cloud_cover_' + p + 'hPa') / 100,
+        ]).filter(([height]) => height > 0);
+        if (profile.length >= 2 && profile.every(([h], j) => !j || h > profile[j-1][0])) {
+          cell.profile = profile;
+          cell.ground = part.elevation / 1000;
+        }
+      } catch {
+        // A missing pressure level leaves the broad cloud layers usable.
+      }
+    }
+    return cell;
   });
 }
 
@@ -125,7 +143,16 @@ export async function fetchForecast(day, point, { fetchData = fetch, clock = Dat
     hourly: fields.join(','), cell_selection: 'nearest' };
   const names = run && run < '2026-04-02' ? ['ecmwf_ifs'] : Object.keys(providers);
   const requests = names.map(async name => {
-    const response = await weatherGrid({ ...params, models: name }, points, fetchData);
+    const query = { ...params, models: name };
+    let response;
+    if (name === 'gfs_global') {
+      try {
+        response = await weatherGrid({ ...query, hourly: [...fields, ...profileFields].join(',') }, points, fetchData);
+      } catch (error) {
+        if (error.status !== 400) throw error;
+      }
+    }
+    response ??= await weatherGrid(query, points, fetchData);
     const phases = {};
     for (const offset of offsets) {
       try {
