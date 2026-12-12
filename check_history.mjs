@@ -321,6 +321,7 @@ const imported = spawnSync('python', ['-B', '-c', `
 import json, sys, copy
 from datetime import datetime
 from feedback import import_feedback
+from photo_references import observation_reviews
 from records import connect, dataset
 from learn import audit_scores
 bundle = json.load(sys.stdin)
@@ -345,9 +346,13 @@ assert not dataset(db, 45) and not dataset(db, 180, "replay")
 aerosol = audit_scores(rows)["aerosol"]
 assert aerosol["paired_events"]==1 and aerosol["cams"]["brier"] != aerosol["fixed"]["brier"]
 assert tuple(db.execute("SELECT sky,warm_fraction,saturation FROM observation_details").fetchone())==("clouds",1,1)
+pool = [dict(image_id=i, photo=(i/5, i/5)) for i in range(6)]
+review, = observation_reviews(db, rows, pool)
+assert review["worthwhile"] == 1 and review["score"] == bundle["entries"][0]["forecasts"][0]["index"]
+assert [r["image_id"] for r in review["matches"]] == [5, 4, 3]
 `], { cwd: 'sunset_model', encoding: 'utf8', input: downloaded });
 assert.equal(imported.status, 0, imported.stderr);
-console.log('After-sunset rating, local photo summary, export, Python import and paired aerosol audit passed');
+console.log('Rating, photo reference matching, export, Python import and paired aerosol audit passed');
 
 const later = { ...full, day: '2026-12-12', time: full.time + 86400000 };
 for (const minutes of [430, 239, 200, 60, 15]) {

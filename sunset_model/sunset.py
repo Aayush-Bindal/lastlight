@@ -75,6 +75,10 @@ def main():
     feedback = sub.add_parser("import-feedback", help="import a consenting observer's Saanjh download")
     feedback.add_argument("file", type=Path)
     feedback.add_argument("--observer", required=True, help="stable anonymous code for this observer")
+    review = sub.add_parser("review-photos", help="compare rated live evenings with a local AVA reference pool")
+    review.add_argument("pool", type=Path, help="photo_references.py CSV")
+    review.add_argument("output", type=Path, help="new private HTML report")
+    review.add_argument("--lead", type=int, default=180)
     batch = sub.add_parser("backfill",help="look up archived forecasts for rated evenings")
     batch.add_argument("--lead",type=int,default=180)
     batch.add_argument("--limit",type=int,default=10)
@@ -127,6 +131,16 @@ def main():
             bundle = json.loads(args.file.read_text(encoding="utf-8-sig"))
             added, saved = import_feedback(db, bundle, args.observer)
             print(added, "new ratings |", saved, "new live forecasts")
+        elif cmd == "review-photos":
+            from photo_references import read_pool, observation_reviews, review_page
+            if not 1 <= args.lead <= 1440:
+                raise ValueError("Lead must be 1-1440 minutes")
+            pool = read_pool(args.pool)
+            reviews = observation_reviews(db, dataset(db, args.lead), pool)
+            html = review_page(pool, reviews, args.lead)
+            with args.output.open("x", encoding="utf8") as report:
+                report.write(html)
+            print(len(pool), "reference photos |", len(reviews), "rated live evenings with photos")
         elif cmd == "backfill":
             print(CREDIT)
             count, failures = backfill(db,args.lead,args.limit)
