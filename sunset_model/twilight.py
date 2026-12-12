@@ -1,11 +1,9 @@
 """Experimental multi-height illumination estimates. Distances and heights in km."""
 from math import asin, cos, sin, sqrt, radians, degrees
 from statistics import mean
-from sky import clip, combine
+from sky import DISTANCES, EARTH_RADIUS_KM, clip, combine
 
-DISTANCES = (0,25,75,150,250,350)
 OFFSETS = (-15,0,10)
-R = 6371.
 
 
 def elevation(lat, bearing, minutes):
@@ -20,7 +18,7 @@ def elevation(lat, bearing, minutes):
 def altitude(height, angle, distance):
     # Intersection of an unrefracted ray with the radial at the next sample.
     a = radians(angle)
-    return (R+height)*cos(a)/cos(a+distance/R)-R
+    return (EARTH_RADIUS_KM+height)*cos(a)/cos(a+distance/EARTH_RADIUS_KM)-EARTH_RADIUS_KM
 
 
 def obstruction(p, z):
@@ -33,8 +31,8 @@ def obstruction(p, z):
 
 def light_path(points, height, angle, start=0):
     # Negative solar elevation puts the ray's closest approach ahead of us.
-    a = angle+degrees(DISTANCES[start]/R)
-    if a < 0 and (R+height)*cos(radians(a)) <= R:
+    a = angle+degrees(DISTANCES[start]/EARTH_RADIUS_KM)
+    if a < 0 and (EARTH_RADIUS_KM+height)*cos(radians(a)) <= EARTH_RADIUS_KM:
         return 0.
     blocks = []
     for i in range(start+1,len(points)):

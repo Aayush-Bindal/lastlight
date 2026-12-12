@@ -93,7 +93,7 @@ export function personalOutlook(result, entries) {
   }
   if (checks < 15 || positives < 3 || checks - positives < 3 || personalError >= baselineError) return null;
   const { estimate } = personalEstimate(history, result.index);
-  return { estimate, checks, evenings: history.length };
+  return { estimate, evenings: history.length };
 }
 
 export function personalMessage(result) {

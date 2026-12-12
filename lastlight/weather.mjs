@@ -7,21 +7,6 @@ const cloudFields = ['cloud_cover_low', 'cloud_cover_mid', 'cloud_cover_high'];
 const fields = [...cloudFields, 'relative_humidity_2m', 'precipitation'];
 export const providers = { ecmwf_ifs: 'ECMWF IFS', gfs_global: 'NOAA GFS' };
 
-export const sites = {
-  'Patiala, Punjab': [30.340, 76.387],
-  'New Delhi': [28.614, 77.209],
-  'Srinagar, J&K': [34.084, 74.797],
-  'Jaipur, Rajasthan': [26.912, 75.787],
-  'Bhopal, MP': [23.260, 77.413],
-  'Mumbai, Maharashtra': [19.076, 72.878],
-  'Kochi, Kerala': [9.932, 76.267],
-  'Bengaluru, Karnataka': [12.972, 77.595],
-  'Chennai, Tamil Nadu': [13.083, 80.271],
-  'Kolkata, West Bengal': [22.573, 88.364],
-  'Guwahati, Assam': [26.145, 91.736],
-  'Port Blair, Andaman': [11.623, 92.726],
-};
-
 function inPilotArea(lat, lon) {
   return lat >= 6 && lat <= 38 && lon >= 67 && lon <= 98;
 }
@@ -40,13 +25,6 @@ export function readCoordinate(text) {
 
 export function indiaDay(time) {
   return new Date(time + (5 * 60 + 30) * 60_000).toISOString().slice(0, 10);
-}
-
-export function upcomingDays(now, point) {
-  const today = indiaDay(now);
-  const midnight = Date.parse(today + 'T00:00:00Z');
-  const first = sunset(today, ...point).time > now ? 0 : 1;
-  return [first, first + 1, first + 2].map(n => indiaDay(midnight + n * 86_400_000));
 }
 
 async function getJSON(base, params, fetchData) {

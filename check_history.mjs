@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { forecast, samplePoints, sunset } from './lastlight/model.mjs';
-import { fetchForecast, readCoordinate, sites, upcomingDays } from './lastlight/weather.mjs';
+import { fetchForecast, readCoordinate } from './lastlight/weather.mjs';
 import { personalOutlook, retainForecast } from './lastlight/feedback.mjs';
 
 const fixtures = spawnSync('python', ['-B', '-c', `
@@ -40,10 +40,9 @@ for (const { day, time, bearing, data, result } of rows) {
 }
 console.log(rows.length + ' browser/Python parity cases passed');
 
-assert.deepEqual(readCoordinate('30.340, 76.387'), sites['Patiala, Punjab']);
+const point = [30.340, 76.387];
+assert.deepEqual(readCoordinate('30.340, 76.387'), point);
 assert.throws(() => readCoordinate('39, 77'));
-assert.deepEqual(upcomingDays(Date.parse('2026-12-11T19:00:00+05:30'), sites['Patiala, Punjab']),
-  ['2026-12-12','2026-12-13','2026-12-14']);
 
 const now = Date.parse('2026-12-11T13:20:00+05:30');
 const fixedClock = () => now;
@@ -70,7 +69,6 @@ function providerResponse(url, { broken, limited } = {}) {
   })));
 }
 
-const point = sites['Patiala, Punjab'];
 const full = await fetchForecast('2026-12-11', point, { fetchData: providerResponse, clock: fixedClock });
 assert.equal(full.phases.length, 3);
 assert.equal(Object.keys(full.model_indices).length, 2);
@@ -110,6 +108,16 @@ let resolveSlowSearch;
 const locationQueries = [];
 const cityResult = { name: 'Mysuru', admin1: 'Karnataka', admin2: 'Mysuru',
   latitude: 12.29791, longitude: 76.63925, country_code: 'IN' };
+function geocodingResponse(query) {
+  if (query === 'Slow city') return new Promise(resolve => { resolveSlowSearch = resolve; });
+  if (query === 'Jaipur') return new Response('', { status: 503 });
+  if (query === 'Mumbai') return Response.json({});
+  if (query === 'Patiala') return Response.json({ results: [
+    { name: 'Patiala', admin1: 'Punjab', latitude: point[0], longitude: point[1], country_code: 'IN' },
+  ] });
+  assert.ok(['Mys', '570001'].includes(query));
+  return Response.json({ results: [cityResult, { ...cityResult, country_code: 'NP' }] });
+}
 Object.assign(globalThis, { document, localStorage: {
   getItem(key) { return this[key] ?? null; }, setItem(key, value) { this[key] = value; },
   removeItem(key) { delete this[key]; },
@@ -119,9 +127,7 @@ Object.assign(globalThis, { document, localStorage: {
     assert.equal(searchParams.get('countryCode'), 'IN');
     const query = searchParams.get('name');
     locationQueries.push(query);
-    if (query === 'Slow city') return new Promise(resolve => { resolveSlowSearch = resolve; });
-    assert.ok(['Mys', '570001'].includes(query));
-    return Promise.resolve(Response.json({ results: [cityResult, { ...cityResult, country_code: 'NP' }] }));
+    return Promise.resolve(geocodingResponse(query));
   }
   calls++;
   return Promise.resolve(providerResponse(url, { limited: rateLimited }));
@@ -179,6 +185,10 @@ assert.equal(elements.locationResults.hidden, true);
 assert.equal(calls, 3);
 
 await search('Patiala');
+assert.equal(locationQueries.at(-1), 'Patiala');
+assert.equal(elements.locationResults.hidden, false);
+assert.equal(elements.locationResults.children[0].children[0].textContent, 'Patiala, Punjab');
+elements.locationResults.children[0].children[0].listeners.click();
 assert.equal(elements.locationHeading.textContent, 'Sunset in Patiala');
 elements.locationForm.listeners.submit(submit);
 await flush();
@@ -210,7 +220,16 @@ rateLimited = true;
 elements.locationForm.listeners.submit(submit);
 await flush();
 assert.match(elements.status.textContent, /^Last saved/);
-await search('Guwahati');
+await search('Jaipur');
+assert.equal(elements.locationResults.hidden, true);
+assert.match(elements.searchStatus.textContent, /unavailable.*coordinates/);
+await search('Mumbai');
+assert.equal(elements.locationResults.hidden, true);
+assert.match(elements.searchStatus.textContent, /No matching locations/);
+assert.equal(elements.locationHeading.textContent, 'Sunset in Patiala');
+const beforeCoordinates = locationQueries.length;
+await search('26.1445, 91.7362');
+assert.equal(locationQueries.length, beforeCoordinates);
 elements.locationForm.listeners.submit(submit);
 await flush();
 assert.equal(elements.score.textContent, '—');
@@ -231,7 +250,7 @@ globalThis.fetch=async url=>{
  return providerResponse(parsed.href);
 };
 elements.historyLead.value='180';
-await search('Patiala');
+await search('30.340, 76.387');
 buttons[0].listeners.click();
 await flush();
 assert.match(elements.status.textContent,/Replay/);
@@ -258,7 +277,7 @@ assert.equal(elements.historyDay.value,'2026-12-11');
 assert.match(elements.status.textContent,/Replay/);
 assert.match(elements.haze.textContent,/Replay uses a fixed haze/);
 assert.doesNotMatch(elements.copy.textContent,/unavailable|CAMS/);
-assert.match(elements.feedbackTitle.textContent, /Patiala.*11 Dec/);
+assert.match(elements.feedbackTitle.textContent, /30\.34, 76\.387.*11 Dec/);
 assert.equal(elements.rateReminder.hidden, false);
 assert.match(elements.feedbackHint.textContent, /pre-sunset forecast is saved/);
 const observationKey = 'saanjh-evening/30.34,76.387/2026-12-11';
@@ -351,7 +370,7 @@ assert.equal(personalOutlook(current, history.map(e => ({ ...e, stars: 5 }))), n
 assert.equal(personalOutlook(current, history.map(e => ({ ...e, observedAt: now - 1 }))), null);
 assert.equal(personalOutlook({ ...current, kind: 'replay' }, history), null);
 assert.equal(personalOutlook({ ...current, fetchedAt: full.time - 1200000 }, history), null);
-assert.equal(personalOutlook({ ...current, point: sites['New Delhi'] }, history), null);
+assert.equal(personalOutlook({ ...current, point: [28.614, 77.209] }, history), null);
 assert.ok(personalOutlook(current, history).estimate > .5);
 // At a perfect 50/50 frequency the correction chases the preceding outcome.
 assert.equal(personalOutlook(current, history.map((e, i) => ({ ...e, stars: i % 2 ? 4 : 2,

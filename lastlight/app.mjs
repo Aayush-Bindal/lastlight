@@ -1,6 +1,6 @@
 import { modelVersion, sunset } from './model.mjs';
 import { setupFeedback, retainForecast, personalMessage } from './feedback.mjs';
-import { fetchForecast, indiaDay, readCoordinate, providers, sites, searchLocations } from './weather.mjs';
+import { fetchForecast, indiaDay, readCoordinate, providers, searchLocations } from './weather.mjs';
 
 const byId = id => document.getElementById(id);
 const showFeedback = setupFeedback(byId, downloadJSON);
@@ -56,7 +56,7 @@ function restoreLocation() {
   } catch {
     // Storage can be unavailable or contain an invalid location.
   }
-  return { name: 'New Delhi', point: sites['New Delhi'] };
+  return { name: 'New Delhi', point: [28.614, 77.209] };
 }
 
 function formatTime(time) {
@@ -68,7 +68,6 @@ function dateLabel(day) {
 }
 
 function drawGeometry(time, bearing) {
-  byId('pointer').setAttribute('visibility', 'visible');
   const hours = /^(.+?)\s*(AM|PM)$/.exec(formatTime(time));
   text('time', hours[1]);
   text('meridiem', hours[2]);
@@ -131,7 +130,6 @@ function drawSample() {
 
 function drawForecast(result, cached = false, stale = false) {
   displayedForecast = result;
-  const rounded = Math.round(result.index * 10) / 10;
   const colour = Math.max(0, Math.min(result.index, 100)) / 100;
   document.body.dataset.day = 'forecast';
   document.body.style.setProperty('--sky-saturation', 0.35 + 0.75 * colour);
@@ -139,16 +137,14 @@ function drawForecast(result, cached = false, stale = false) {
   // Old cached replays could report an outage even though they never requested CAMS.
   const reasons = result.reasons.filter(r => !['Aerosol data unavailable.',
     'CAMS unavailable. Using a fixed haze allowance.'].includes(r));
-  drawScore(rounded, labels[result.verdict], reasons.slice(0, 3).join(' ')
+  drawScore(result.index, labels[result.verdict], reasons.slice(0, 3).join(' ')
     || 'The available weather models show some potential for colour.');
   text('haze', result.kind === 'replay' ? 'Replay uses a fixed haze allowance.'
     : Number.isFinite(result.data?.aod) ? 'CAMS aerosol optical depth at sunset (550 nm) · ' + result.data.aod.toFixed(3)
     : 'CAMS unavailable. Using a fixed haze allowance.');
   text('personal', personalMessage(result));
-  text('status', (stale ? 'Last saved · ' : cached ? 'Cached · ' : 'Fetched · ') + formatTime(result.fetchedAt) + ' IST');
-  if (result.kind === 'replay') {
-    text('status', 'Replay / ' + result.lead + ' min before');
-  }
+  text('status', result.kind === 'replay' ? 'Replay / ' + result.lead + ' min before'
+    : (stale ? 'Last saved · ' : cached ? 'Cached · ' : 'Fetched · ') + formatTime(result.fetchedAt) + ' IST');
   const strongest = result.phases.reduce((best, phase) => phase.index > best.index ? phase : best,
     { index: -1, minutes: 0 });
   text('windowText', strongest.index >= 36 ? 'Highest sampled score near ' +
@@ -328,33 +324,24 @@ byId('locationSearch').addEventListener('submit', async event => {
     }
     return;
   }
-  const normalized = query.toLowerCase();
-  const exact = Object.entries(sites).find(([name]) =>
-    name.toLowerCase() === normalized || name.split(',')[0].toLowerCase() === normalized);
-  if (exact) {
-    chooseLocation(...exact);
-    return;
-  }
   await suggestLocations(query);
 });
 
 async function suggestLocations(query) {
   const current = ++searchGeneration;
-  const local = Object.entries(sites).filter(([name]) => name.toLowerCase().includes(query.toLowerCase()));
   text('searchStatus', 'Searching for locations…');
-  let matches = [];
-  let unavailable = false;
+  let matches;
   try {
     matches = await searchLocations(query);
   } catch {
-    unavailable = true;
+    if (current === searchGeneration) {
+      text('searchStatus', 'Location search is unavailable. Try again or enter coordinates.');
+    }
+    return;
   }
   if (current !== searchGeneration) return;
-  if (!matches.length) matches = local.map(([name, point]) => ({ name, point }));
   if (!matches.length) {
-    text('searchStatus', unavailable
-      ? 'Location search is unavailable. Try a pilot city or enter coordinates.'
-      : 'No matching locations in India. Try another name, a PIN code, or coordinates.');
+    text('searchStatus', 'No matching locations in India. Try another name, a PIN code, or coordinates.');
     return;
   }
   for (const { name, point } of matches) {

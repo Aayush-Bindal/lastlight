@@ -2,7 +2,7 @@
 import json
 import math
 from urllib.error import HTTPError
-from datetime import datetime, timedelta
+from datetime import timedelta
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 from http.client import HTTPException

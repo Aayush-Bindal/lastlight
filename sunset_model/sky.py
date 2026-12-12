@@ -6,6 +6,8 @@ from statistics import mean
 IST = timezone(timedelta(hours=5, minutes=30))
 UTC = timezone.utc
 VERSION = "india-0.2"
+DISTANCES = (0, 25, 75, 150, 250, 350)
+EARTH_RADIUS_KM = 6371.0
 # Reference sites span different seasons, coasts, mountains and plains.
 SITES = {
     "patiala": (30.340, 76.387), "new-delhi": (28.614, 77.209),
@@ -46,8 +48,8 @@ def sample_points(lat, lon, bearing):
     """Observer and five samples on the sunset great circle."""
     points = [(lat, lon)]
     p, b = radians(lat), radians(bearing)
-    for km in (25, 75, 150, 250, 350):
-        d = km / 6371.0
+    for km in DISTANCES[1:]:
+        d = km / EARTH_RADIUS_KM
         q = asin(sin(p)*cos(d) + cos(p)*sin(d)*cos(b))
         dl = atan2(sin(b)*sin(d)*cos(p), cos(d)-sin(p)*sin(q))
         points.append((round(degrees(q), 4), round(lon+degrees(dl), 4)))

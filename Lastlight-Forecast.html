@@ -63,7 +63,7 @@ body[data-day="1"] img{filter:saturate(.47) brightness(.87)}
 body[data-day="2"] img{filter:hue-rotate(-13deg) saturate(.85)}
 body[data-day="forecast"] .poster img{filter:saturate(var(--sky-saturation)) brightness(var(--sky-brightness))}
 .caption{padding:clamp(1.4rem,3.2vw,3rem)}
-h1,h2,p,figure{margin:0}
+h1,h2,p{margin:0}
 h1{font-weight:400;font-size:clamp(1rem,1.45vw,1.25rem);letter-spacing:-.02em}
 .time{font-size:clamp(5rem,9.1vw,8.9rem);letter-spacing:-.078em;line-height:1.11;font-weight:400;margin-left:-.045em}
 .time small{font-size:.27em;letter-spacing:-.04em;margin-left:.42em}
@@ -196,7 +196,7 @@ nav{align-items:flex-start;flex-direction:column;padding:1rem 0 .82rem;gap:.45re
 <button type="submit" id="saveRating">Save rating</button>
 <button type="button" class="history-toggle" id="skipRating">Missed it or view blocked</button>
 </form>
-<p id="feedbackPrivacy">Saved on this device. For a useful colour sample, choose an unfiltered photo facing the sunset with mostly sky in frame. Only two colour measurements are saved.</p>
+<p>Saved on this device. For a useful colour sample, choose an unfiltered photo facing the sunset with mostly sky in frame. Only two colour measurements are saved.</p>
 <p id="feedbackStatus" role="status"></p>
 <button type="button" class="link" id="editRating" hidden>Edit observation</button>
 <button type="button" class="link" id="exportRatings" hidden>Download observations for this location</button>
@@ -400,21 +400,6 @@ const cloudFields = ['cloud_cover_low', 'cloud_cover_mid', 'cloud_cover_high'];
 const fields = [...cloudFields, 'relative_humidity_2m', 'precipitation'];
 const providers = { ecmwf_ifs: 'ECMWF IFS', gfs_global: 'NOAA GFS' };
 
-const sites = {
-  'Patiala, Punjab': [30.340, 76.387],
-  'New Delhi': [28.614, 77.209],
-  'Srinagar, J&K': [34.084, 74.797],
-  'Jaipur, Rajasthan': [26.912, 75.787],
-  'Bhopal, MP': [23.260, 77.413],
-  'Mumbai, Maharashtra': [19.076, 72.878],
-  'Kochi, Kerala': [9.932, 76.267],
-  'Bengaluru, Karnataka': [12.972, 77.595],
-  'Chennai, Tamil Nadu': [13.083, 80.271],
-  'Kolkata, West Bengal': [22.573, 88.364],
-  'Guwahati, Assam': [26.145, 91.736],
-  'Port Blair, Andaman': [11.623, 92.726],
-};
-
 function inPilotArea(lat, lon) {
   return lat >= 6 && lat <= 38 && lon >= 67 && lon <= 98;
 }
@@ -433,13 +418,6 @@ function readCoordinate(text) {
 
 function indiaDay(time) {
   return new Date(time + (5 * 60 + 30) * 60_000).toISOString().slice(0, 10);
-}
-
-function upcomingDays(now, point) {
-  const today = indiaDay(now);
-  const midnight = Date.parse(today + 'T00:00:00Z');
-  const first = sunset(today, ...point).time > now ? 0 : 1;
-  return [first, first + 1, first + 2].map(n => indiaDay(midnight + n * 86_400_000));
 }
 
 async function getJSON(base, params, fetchData) {
@@ -669,7 +647,7 @@ function personalOutlook(result, entries) {
   }
   if (checks < 15 || positives < 3 || checks - positives < 3 || personalError >= baselineError) return null;
   const { estimate } = personalEstimate(history, result.index);
-  return { estimate, checks, evenings: history.length };
+  return { estimate, evenings: history.length };
 }
 
 function personalMessage(result) {
@@ -885,7 +863,7 @@ function restoreLocation() {
   } catch {
     // Storage can be unavailable or contain an invalid location.
   }
-  return { name: 'New Delhi', point: sites['New Delhi'] };
+  return { name: 'New Delhi', point: [28.614, 77.209] };
 }
 
 function formatTime(time) {
@@ -897,7 +875,6 @@ function dateLabel(day) {
 }
 
 function drawGeometry(time, bearing) {
-  byId('pointer').setAttribute('visibility', 'visible');
   const hours = /^(.+?)\s*(AM|PM)$/.exec(formatTime(time));
   text('time', hours[1]);
   text('meridiem', hours[2]);
@@ -960,7 +937,6 @@ function drawSample() {
 
 function drawForecast(result, cached = false, stale = false) {
   displayedForecast = result;
-  const rounded = Math.round(result.index * 10) / 10;
   const colour = Math.max(0, Math.min(result.index, 100)) / 100;
   document.body.dataset.day = 'forecast';
   document.body.style.setProperty('--sky-saturation', 0.35 + 0.75 * colour);
@@ -968,16 +944,14 @@ function drawForecast(result, cached = false, stale = false) {
   // Old cached replays could report an outage even though they never requested CAMS.
   const reasons = result.reasons.filter(r => !['Aerosol data unavailable.',
     'CAMS unavailable. Using a fixed haze allowance.'].includes(r));
-  drawScore(rounded, labels[result.verdict], reasons.slice(0, 3).join(' ')
+  drawScore(result.index, labels[result.verdict], reasons.slice(0, 3).join(' ')
     || 'The available weather models show some potential for colour.');
   text('haze', result.kind === 'replay' ? 'Replay uses a fixed haze allowance.'
     : Number.isFinite(result.data?.aod) ? 'CAMS aerosol optical depth at sunset (550 nm) · ' + result.data.aod.toFixed(3)
     : 'CAMS unavailable. Using a fixed haze allowance.');
   text('personal', personalMessage(result));
-  text('status', (stale ? 'Last saved · ' : cached ? 'Cached · ' : 'Fetched · ') + formatTime(result.fetchedAt) + ' IST');
-  if (result.kind === 'replay') {
-    text('status', 'Replay / ' + result.lead + ' min before');
-  }
+  text('status', result.kind === 'replay' ? 'Replay / ' + result.lead + ' min before'
+    : (stale ? 'Last saved · ' : cached ? 'Cached · ' : 'Fetched · ') + formatTime(result.fetchedAt) + ' IST');
   const strongest = result.phases.reduce((best, phase) => phase.index > best.index ? phase : best,
     { index: -1, minutes: 0 });
   text('windowText', strongest.index >= 36 ? 'Highest sampled score near ' +
@@ -1157,33 +1131,24 @@ byId('locationSearch').addEventListener('submit', async event => {
     }
     return;
   }
-  const normalized = query.toLowerCase();
-  const exact = Object.entries(sites).find(([name]) =>
-    name.toLowerCase() === normalized || name.split(',')[0].toLowerCase() === normalized);
-  if (exact) {
-    chooseLocation(...exact);
-    return;
-  }
   await suggestLocations(query);
 });
 
 async function suggestLocations(query) {
   const current = ++searchGeneration;
-  const local = Object.entries(sites).filter(([name]) => name.toLowerCase().includes(query.toLowerCase()));
   text('searchStatus', 'Searching for locations…');
-  let matches = [];
-  let unavailable = false;
+  let matches;
   try {
     matches = await searchLocations(query);
   } catch {
-    unavailable = true;
+    if (current === searchGeneration) {
+      text('searchStatus', 'Location search is unavailable. Try again or enter coordinates.');
+    }
+    return;
   }
   if (current !== searchGeneration) return;
-  if (!matches.length) matches = local.map(([name, point]) => ({ name, point }));
   if (!matches.length) {
-    text('searchStatus', unavailable
-      ? 'Location search is unavailable. Try a pilot city or enter coordinates.'
-      : 'No matching locations in India. Try another name, a PIN code, or coordinates.');
+    text('searchStatus', 'No matching locations in India. Try another name, a PIN code, or coordinates.');
     return;
   }
   for (const { name, point } of matches) {

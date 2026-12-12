@@ -2,7 +2,7 @@
 import json
 import sqlite3
 import unittest
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 from unittest.mock import patch
 from contextlib import redirect_stdout
 from io import StringIO
@@ -10,7 +10,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import sunset as cli
-from sky import SITES, IST, sunset, combine, sample_points, coordinates
+from sky import SITES, sunset, combine, sample_points, coordinates
 from weather import retrieve, at, PAST, AIR, archive_run
 from records import connect, record, rate, dataset, site_key, import_ratings, backfill
 from learn import corrected, split, compare, fit, evaluate

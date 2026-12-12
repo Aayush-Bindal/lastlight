@@ -64,7 +64,7 @@ body[data-day="1"] img{filter:saturate(.47) brightness(.87)}
 body[data-day="2"] img{filter:hue-rotate(-13deg) saturate(.85)}
 body[data-day="forecast"] .poster img{filter:saturate(var(--sky-saturation)) brightness(var(--sky-brightness))}
 .caption{padding:clamp(1.4rem,3.2vw,3rem)}
-h1,h2,p,figure{margin:0}
+h1,h2,p{margin:0}
 h1{font-weight:400;font-size:clamp(1rem,1.45vw,1.25rem);letter-spacing:-.02em}
 .time{font-size:clamp(5rem,9.1vw,8.9rem);letter-spacing:-.078em;line-height:1.11;font-weight:400;margin-left:-.045em}
 .time small{font-size:.27em;letter-spacing:-.04em;margin-left:.42em}
@@ -197,7 +197,7 @@ nav{align-items:flex-start;flex-direction:column;padding:1rem 0 .82rem;gap:.45re
 <button type="submit" id="saveRating">Save rating</button>
 <button type="button" class="history-toggle" id="skipRating">Missed it or view blocked</button>
 </form>
-<p id="feedbackPrivacy">Saved on this device. For a useful colour sample, choose an unfiltered photo facing the sunset with mostly sky in frame. Only two colour measurements are saved.</p>
+<p>Saved on this device. For a useful colour sample, choose an unfiltered photo facing the sunset with mostly sky in frame. Only two colour measurements are saved.</p>
 <p id="feedbackStatus" role="status"></p>
 <button type="button" class="link" id="editRating" hidden>Edit observation</button>
 <button type="button" class="link" id="exportRatings" hidden>Download observations for this location</button>

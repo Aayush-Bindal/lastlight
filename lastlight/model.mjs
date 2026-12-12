@@ -1,6 +1,6 @@
 // Browser implementation of sunset_model/sky.py and twilight.py.
 export const modelVersion = 'india-0.2';
-export const distances = [0, 25, 75, 150, 250, 350];
+const distances = [0, 25, 75, 150, 250, 350];
 export const offsets = [-15, 0, 10];
 const { sin, cos, tan, asin, acos, atan2, sqrt, min, max, PI } = Math;
 const radians = value => value * PI / 180;
