@@ -5,7 +5,7 @@ from statistics import mean
 
 IST = timezone(timedelta(hours=5, minutes=30))
 UTC = timezone.utc
-VERSION = "india-0.3"
+VERSION = "india-0.4"
 DISTANCES = (0, 25, 75, 150, 250, 350)
 EARTH_RADIUS_KM = 6371.0
 # Reference sites span different seasons, coasts, mountains and plains.
@@ -44,15 +44,17 @@ def sunset(day, lat, lon):
     return t.astimezone(IST), round(bearing, 2)
 
 
-def sample_points(lat, lon, bearing):
-    """Observer and five samples on the sunset great circle."""
+def sample_points(lat, lon, bearing, wide=False):
+    """Central path followed by parallel paths 25 km left and right."""
     points = [(lat, lon)]
-    p, b = radians(lat), radians(bearing)
-    for km in DISTANCES[1:]:
-        d = km / EARTH_RADIUS_KM
-        q = asin(sin(p)*cos(d) + cos(p)*sin(d)*cos(b))
-        dl = atan2(sin(b)*sin(d)*cos(p), cos(d)-sin(p)*sin(q))
-        points.append((round(degrees(q), 4), round(lon+degrees(dl), 4)))
+    p = radians(lat)
+    for side in ((0, -25, 25) if wide else (0,)):
+        for km in DISTANCES[1:]:
+            b = radians(bearing) + atan2(side, km)
+            d = sqrt(km**2 + side**2) / EARTH_RADIUS_KM
+            q = asin(sin(p)*cos(d) + cos(p)*sin(d)*cos(b))
+            dl = atan2(sin(b)*sin(d)*cos(p), cos(d)-sin(p)*sin(q))
+            points.append((round(degrees(q), 4), round(lon+degrees(dl), 4)))
     return points
 
 

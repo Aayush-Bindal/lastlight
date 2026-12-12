@@ -60,7 +60,7 @@ def record(db, site, day=None, replay_lead=None, *, get=retrieve,
         ttl = 900 if cached["data"].get("aod") is None else 10800
         if (kind=="replay" and age==0) or (kind=="live" and age<ttl and not last_hour):
             return cached, True
-    points = sample_points(lat, lon, bearing)
+    points = sample_points(lat, lon, bearing, wide=True)
     data = get(points, target, asof if kind == "replay" else None)
     saved = clock()
     if kind == "live":

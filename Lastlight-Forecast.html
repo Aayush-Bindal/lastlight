@@ -126,7 +126,8 @@ nav{align-items:flex-start;flex-direction:column;padding:1rem 0 .82rem;gap:.45re
 #status{display:inline-block;padding:.25rem .45rem;background:#142c43bd;border-radius:3px}
 #status:empty{display:none}
 #haze,#personal{font-size:.94rem;max-width:70ch}
-#haze:empty,#personal:empty{display:none}
+#skyAdvice:empty,#haze:empty,#personal:empty{display:none}
+.summary #skyAdvice{border-left:3px solid var(--orange);padding-left:.8rem;color:var(--ink);line-height:1.5}
 #feedback{padding:clamp(1.6rem,3vw,2.5rem) 0;border-bottom:1px solid var(--line);scroll-margin:1rem;
  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.8fr);gap:clamp(1.5rem,5vw,5rem)}
 #feedback h2{font-size:clamp(1.5rem,2.2vw,2rem);line-height:1.17;letter-spacing:-.04em;text-wrap:balance;overflow-wrap:anywhere}
@@ -209,7 +210,7 @@ nav{align-items:flex-start;flex-direction:column;padding:1rem 0 .82rem;gap:.45re
 </div>
 <section class="report" aria-label="Sunset outlook">
 <div><span class="label">Colour score</span><div class="scoreline"><div id="score">—</div><span>/ 100</span></div><div class="meter"></div></div>
-<div class="summary"><h2 id="title">Forecast ready to request.</h2><p id="copy"></p><p id="haze"></p><p id="personal"></p></div>
+<div class="summary"><h2 id="title">Forecast ready to request.</h2><p id="skyAdvice"></p><p id="copy"></p><p id="haze"></p><p id="personal"></p></div>
 <div class="look"><svg viewBox="0 0 100 100" fill="none" aria-hidden="true">
 <circle cx="50" cy="50" r="42" stroke="#bcc0bc" stroke-dasharray="1.2 2.465"/>
 <path d="M8 50h7m70 0h7M50 85v7" stroke="currentColor" stroke-width="1.5"/>
@@ -264,24 +265,26 @@ nav{align-items:flex-start;flex-direction:column;padding:1rem 0 .82rem;gap:.45re
 <details><summary>Forecast details</summary><p id="details"></p><button id="saveForecast" type="button" hidden>Download forecast data</button></details>
 <details id="help"><summary>How is the score calculated?</summary>
 <h3>Where will the light travel?</h3>
-<p>Saanjh calculates sunset time and direction for your location. It checks cloud cover overhead and 25, 75, 150, 250 and 350 km towards the setting sun. A low cloud bank can hide the sun while higher clouds still turn pink.</p>
+<p>Saanjh calculates sunset time and direction for your location. It checks cloud cover overhead and 25, 75, 150, 250 and 350 km towards the setting sun. We also check two parallel paths 25 km to either side. A low cloud bank can hide the sun while higher clouds still turn pink.</p>
 <h3>Which clouds could glow?</h3>
 <p>We trace sunlight through the forecast cloud layers, accounting for Earth’s curvature. GFS gives cloud cover and altitude at up to nine pressure levels. We use them to estimate which clouds can glow and where light may be blocked. For layers without a usable profile, we test 4 and 6 km for middle clouds and 9 and 11 km for high clouds. Rain, humidity and haze can reduce colour.</p>
 <h3>How do those estimates become one number?</h3>
-<p>We sample 15 minutes before sunset, at sunset and 10 minutes after. The average counts for 60% and the best moment for 40%. We blend that estimate (65%) with a simpler check of the horizon (35%), then average the available ECMWF and GFS scores. Missing distant data triggers the simpler calculation.</p>
+<p>We sample 15 minutes before sunset, at sunset and 10 minutes after. The average counts for 60% and the best moment for 40%. The central view gets half the weight and each side gets a quarter when available. We blend that estimate (65%) with a simpler check of the horizon (35%), then average the available ECMWF, GFS and DWD ICON scores. Missing distant data triggers the simpler calculation.</p>
 <p>Below 36 suggests muted colour, 36 to 64 suggests some potential and 65 or more looks promising. Large differences between estimates prompt a warning. A score of 70 describes colour potential on a 100-point scale. The chance of seeing a great sunset still needs calibration.</p>
+<h3>Where should I look?</h3>
+<p>The compass points to sunset. When at least two models agree that one side could glow more strongly, we suggest looking there too. We also test what happens if distant clouds sit 25 km left or right of their predicted position. The range in Forecast details shows how much the score changes in these scenarios. It is not a probability or a confidence interval.</p>
 <p>Live forecasts use CAMS haze data when available. Replays use a fixed haze allowance. Open-Meteo receives place searches and forecast coordinates. The landscape is an illustration.</p>
 <button id="sampleMode" type="button" aria-pressed="false">Try sample forecasts</button></details>
 <details><summary>How will predictions improve?</summary>
 <p>Rate the sky you saw, including ordinary and overcast evenings. Saanjh pairs your rating with forecasts saved before sunset. Missed evenings and blocked views are skipped. Your photo can help describe the colour, but your rating decides whether it was worth going out.</p>
 <p>After enough rated evenings, Saanjh checks whether a personal estimate at this location would have beaten the original estimate on later dates. If so, you’ll see it alongside the colour score. Your observations stay in this browser until you choose to share a download.</p>
-<p>We will test whether checking either side of the sun catches gaps in patchy clouds and whether recent satellite cloud observations improve the last 45 minutes. A small model could then learn which weather patterns matter most across regions and seasons.</p>
+<p>We compare the central view with the wider view on the same rated evenings. We also plan to test whether recent satellite cloud observations improve the last 45 minutes. A small model could then learn which weather patterns matter most across regions and seasons.</p>
 <p>We will test changes on later dates and in places held out of training. With the same number of recommendations, do we catch more worthwhile evenings and send fewer people out for dull skies?</p></details>
-<footer><span id="dateFoot"></span><span><a href="https://open-meteo.com/">Weather by Open-Meteo</a> · ECMWF, NOAA &amp; Copernicus CAMS · <a href="https://www.geonames.org/">Locations by GeoNames</a></span></footer>
+<footer><span id="dateFoot"></span><span><a href="https://open-meteo.com/">Weather by Open-Meteo</a> · ECMWF, NOAA, DWD &amp; Copernicus CAMS · <a href="https://www.geonames.org/">Locations by GeoNames</a></span></footer>
 </main>
 <script type="module">
 // Browser implementation of sunset_model/sky.py and twilight.py.
-const modelVersion = 'india-0.3';
+const modelVersion = 'india-0.4';
 const distances = [0, 25, 75, 150, 250, 350];
 const offsets = [-15, 0, 10];
 const { sin, cos, tan, asin, acos, atan2, sqrt, min, max, PI } = Math;
@@ -310,16 +313,20 @@ function sunset(day, lat, lon) {
   return { time: midnight + Math.round(minutes * 60) * 1000, bearing: Math.round(bearing * 100) / 100 };
 }
 
-function samplePoints(lat, lon, bearing) {
+function samplePoints(lat, lon, bearing, wide = false) {
   const p = radians(lat);
-  const b = radians(bearing);
-  return distances.map(km => {
-    if (km === 0) return [lat, lon];
-    const d = km / earth;
-    const q = asin(sin(p) * cos(d) + cos(p) * sin(d) * cos(b));
-    const shift = atan2(sin(b) * sin(d) * cos(p), cos(d) - sin(p) * sin(q));
-    return [Number(degrees(q).toFixed(4)), Number((lon + degrees(shift)).toFixed(4))];
-  });
+  const points = [[lat, lon]];
+  // Cross-track offsets stay fixed as sunlight travels towards the observer.
+  for (const side of wide ? [0, -25, 25] : [0]) {
+    for (const km of distances.slice(1)) {
+      const b = radians(bearing) + atan2(side, km);
+      const d = Math.hypot(km, side) / earth;
+      const q = asin(sin(p) * cos(d) + cos(p) * sin(d) * cos(b));
+      const shift = atan2(sin(b) * sin(d) * cos(p), cos(d) - sin(p) * sin(q));
+      points.push([Number(degrees(q).toFixed(4)), Number((lon + degrees(shift)).toFixed(4))]);
+    }
+  }
+  return points;
 }
 
 function localFactors(local, aod) {
@@ -380,31 +387,40 @@ function lightPath(cells, height, angle, start = 0) {
   return 1 - .60 * max(...blocks) - .40 * mean(blocks);
 }
 
-function frame(cells, angle, aod) {
+function frame(cells, angle, aod, wide) {
+  const centre = cells.slice(0, 6);
   const local = cells[0];
   const { visible } = localFactors(local, aod);
-  const gap = lightPath(cells, .05, max(0, angle));
+  const gap = lightPath(centre, .05, max(0, angle));
   const clear = .60 * gap * visible * (1 - .45 * max(local.mid, local.high));
-  const middle = [], upper = [];
-  for (let i = 0; i <= 1; i++) {
-    const cell = cells[i];
+  function illumination(path, i) {
+    const cell = path[i];
     const visibility = i === 0 ? visible : visible * .86 * (1 - .60 * cell.low);
     function layerLight(lower, upper, fallback) {
       let total = 0, lit = 0;
       for (const [height, cover] of cell.profile ?? []) {
         if (height < lower || height >= upper || !cover) continue;
-        lit += cover * lightPath(cells, height, angle, i);
+        lit += cover * lightPath(path, height, angle, i);
         total += cover;
       }
-      return total ? lit / total : mean(fallback.map(h => lightPath(cells, h, angle, i)));
+      return total ? lit / total : mean(fallback.map(h => lightPath(path, h, angle, i)));
     }
     const midLight = layerLight(3, 8, [4, 6]);
     const highLight = layerLight(8, Infinity, [9, 11]);
-    middle.push(.93 * sqrt(cell.mid) * midLight * visibility);
-    upper.push(sqrt(cell.high) * highLight * visibility * (1 - .54 * cell.mid));
+    return [.93 * sqrt(cell.mid) * midLight * visibility,
+      sqrt(cell.high) * highLight * visibility * (1 - .54 * cell.mid)];
   }
-  const glow = max(...middle, ...upper);
-  return { base: max(glow, clear), highGlow: max(...upper), midGlow: max(...middle), clear, gap, glow };
+  const overhead = illumination(centre, 0);
+  const paths = [centre];
+  if (wide && cells.length === 16) {
+    for (const start of [6, 11]) paths.push([local, ...cells.slice(start, start + 5)]);
+  }
+  const layers = paths.map(path => illumination(path, 1).map((v, i) => max(v, overhead[i])));
+  const views = layers.map(pair => max(...pair, clear));
+  // Half the weight stays on the solar bearing. Never select the brightest lane alone.
+  const blend = values => values.length === 1 ? values[0] : .5 * values[0] + .25 * (values[1] + values[2]);
+  return { base: blend(views), views, clear, gap, glow: blend(layers.map(pair => max(...pair))),
+    midGlow: blend(layers.map(pair => pair[0])), highGlow: blend(layers.map(pair => pair[1])) };
 }
 
 function verdict(index, values) {
@@ -415,15 +431,36 @@ function verdict(index, values) {
 }
 
 function forecast(data, bearing) {
-  const result = scoreForecast(data, bearing, true);
+  const result = scoreForecast(data, bearing, true, true);
+  // Hold the observer and CAMS fixed. Shift all distant weather coherently
+  // rather than cherry-picking the clearest cell at each distance.
+  result.shift_range = null;
+  result.shift_sensitive = false;
+  if (result.phases.length === 3 && result.wide_models === Object.keys(data.models).length) {
+    const trials = [1, 6, 11].map(start => {
+      const lane = cells => [cells[0], ...cells.slice(start, start + 5)];
+      const models = {}, windows = {};
+      for (const [name, cells] of Object.entries(data.models)) {
+        models[name] = lane(cells);
+        windows[name] = { '-15': lane(data.windows[name][-15]), 10: lane(data.windows[name][10]) };
+      }
+      return scoreForecast({ ...data, models, windows }, bearing, true, false).index;
+    });
+    const lo = min(...trials), hi = max(...trials);
+    result.shift_range = [lo, hi];
+    result.shift_sensitive = hi - lo >= 10 && [36, 65].some(cut => lo < cut && hi >= cut);
+  }
   const count = result.mode === 'multi-height' ?
     data.models.gfs_global?.filter(cell => cell.profile).length ?? 0 : 0;
-  const previous = result.mode === 'multi-height' && data.models.gfs_global
-    ? scoreForecast(data, bearing, false).index : result.index;
-  return { ...result, profile_points: count, v02_index: previous };
+  const previous = { ...data, models: { ...data.models } };
+  delete previous.models.icon_global;
+  const comparable = Object.keys(previous.models).length > 0;
+  return { ...result, profile_points: count,
+    v03_index: comparable ? scoreForecast(previous, bearing, true, false).index : null,
+    v02_index: comparable ? scoreForecast(previous, bearing, false, false).index : null };
 }
 
-function scoreForecast(data, bearing, useProfile) {
+function scoreForecast(data, bearing, useProfile, wide) {
   const { models, windows = {}, aod, points } = data;
   const names = Object.keys(models);
   if (!names.length || names.some(name => models[name].length < 4)) {
@@ -431,13 +468,19 @@ function scoreForecast(data, bearing, useProfile) {
   }
   const legacy = names.map(name => legacyForecast(models[name], aod));
   const legacyMean = mean(legacy.map(x => x.base));
-  const full = names.every(name => models[name].length === distances.length);
+  const full = names.every(name => [6, 16].includes(models[name].length));
   const times = full ? offsets.filter(t => t === 0 || names.every(name => windows[name]?.[t])) : [];
   const angles = times.map(t => elevation(points[0][0], bearing, t));
   const results = names.map(name => times.map((t, i) => {
     const cells = t === 0 ? models[name] : windows[name][t];
-    return frame(useProfile ? cells : cells.map(({ profile, ...cell }) => cell), angles[i], aod);
+    return frame(useProfile ? cells : cells.map(({ profile, ...cell }) => cell), angles[i], aod, wide);
   }));
+  const views = results.filter(rows => rows.length === 3 && rows.every(row => row.views.length === 3))
+    .map(rows => [0, 1, 2].map(i => mean(rows.map(row => row.views[i]))));
+  const votes = [1, 2].map(i => views.filter(v =>
+    v[i] >= .42 && v[i] - max(v[0], v[3-i]) >= .10).length);
+  const winner = votes.findIndex(n => n >= 2 && n > names.length / 2);
+  const look = winner < 0 ? null : ['left', 'right'][winner];
   const raw = results.map(rows => rows.length
     ? .6 * mean(rows.map(x => x.base)) + .4 * max(...rows.map(x => x.base)) : null);
   const values = raw.map((value, i) => value === null ? legacy[i].base
@@ -477,6 +520,7 @@ function scoreForecast(data, bearing, useProfile) {
   if (aod == null && !data.run_utc) reasons.push('CAMS unavailable. Using a fixed haze allowance.');
   return {
     index, legacy_index: score(legacyMean), verdict: outlook, phases, reasons,
+    wide_models: views.length, look,
     model_indices: Object.fromEntries(names.map((name, i) => [name, score(values[i])])),
     mode: full ? 'multi-height' : 'single-time baseline',
   };
@@ -491,7 +535,7 @@ const cloudFields = ['cloud_cover_low', 'cloud_cover_mid', 'cloud_cover_high'];
 const fields = [...cloudFields, 'relative_humidity_2m', 'precipitation'];
 const pressureLevels = [925, 850, 700, 600, 500, 400, 300, 250, 200];
 const profileFields = pressureLevels.flatMap(p => ['cloud_cover_' + p + 'hPa', 'geopotential_height_' + p + 'hPa']);
-const providers = { ecmwf_ifs: 'ECMWF IFS', gfs_global: 'NOAA GFS' };
+const providers = { ecmwf_ifs: 'ECMWF IFS', gfs_global: 'NOAA GFS', icon_global: 'DWD ICON' };
 
 function inPilotArea(lat, lon) {
   return lat >= 6 && lat <= 38 && lon >= 67 && lon <= 98;
@@ -603,7 +647,7 @@ async function weatherGrid(params, points, fetchData) {
   } catch (error) {
     if (error.status !== 400) throw error;
     const cells = [];
-    for (const [latitude, longitude] of points) {
+    for (const [latitude, longitude] of points.slice(0, 6)) {
       const response = await getJSON(archiveEndpoint, { ...params, latitude, longitude }, fetchData);
       cells.push(Array.isArray(response) ? response[0] : response);
     }
@@ -619,7 +663,7 @@ async function fetchForecast(day, point, { fetchData = fetch, clock = Date.now, 
   const run = replay ? archiveCycle(time, lead) : null;
   if (run && run < '2024-03-14') throw new Error('Choose a date from 15 March 2024 onward.');
   if (!replay && time <= clock()) throw new Error('This sunset has passed. Select a later day.');
-  const points = samplePoints(...point, bearing);
+  const points = samplePoints(...point, bearing, true);
   const utcDay = new Date(time).toISOString().slice(0, 10);
   const base = { start_date: utcDay, end_date: utcDay, timeformat: 'unixtime', timezone: 'GMT' };
   const range = replay ? { run, timeformat: 'unixtime' } : base;
@@ -639,10 +683,15 @@ async function fetchForecast(day, point, { fetchData = fetch, clock = Date.now, 
     response ??= await weatherGrid(query, points, fetchData);
     const phases = {};
     for (const offset of offsets) {
-      try {
-        phases[offset] = parseCells(response, points, name, time / 1000 + offset * 60);
-      } catch (error) {
-        if (offset === 0) phases[0] = parseCells(response.slice(0, 4), points.slice(0, 4), name, time / 1000);
+      const stamp = time / 1000 + offset * 60;
+      // A missing side must not discard a valid central forecast.
+      for (const size of offset === 0 ? [16, 6, 4] : [16, 6]) {
+        try {
+          phases[offset] = parseCells(response.slice(0, size), points.slice(0, size), name, stamp);
+          break;
+        } catch (error) {
+          if (size === 4) throw error;
+        }
       }
     }
     return { name, cells: phases[0], phases };
@@ -653,11 +702,14 @@ async function fetchForecast(day, point, { fetchData = fetch, clock = Date.now, 
   const settled = await Promise.allSettled([...requests, air]);
   const airResult = settled.pop();
   const warnings = settled.flatMap((item, i) => item.status === 'rejected'
-    ? [Object.values(providers)[i] + ': ' + item.reason.message] : []);
+    ? [providers[names[i]] + ': ' + item.reason.message] : []);
   const models = {}, windows = {};
   for (const item of settled) {
     if (item.status === 'fulfilled') {
       const { name, cells, phases } = item.value;
+      if (Object.values(phases).some(row => row.length < 16)) {
+        warnings.push(providers[name] + ' has incomplete side views. Using the central path where needed.');
+      }
       models[name] = cells;
       windows[name] = phases;
     }
@@ -863,7 +915,7 @@ function setupFeedback(get, download) {
       const entry = readEvening(point, day);
       // Recover a live forecast cached by an earlier app version.
       if (!entry.forecasts.length) {
-        const cached = [modelVersion, 'india-0.2'].map(version =>
+        const cached = [modelVersion, 'india-0.3', 'india-0.2'].map(version =>
           JSON.parse(localStorage.getItem('lastlight-forecast-' + [version, day, ...point].join('/'))))
           .find(item => item?.kind === 'live' && item.time === target && item.fetchedAt < target);
         if (cached) {
@@ -1143,6 +1195,10 @@ function drawForecast(result, cached = false, stale = false) {
     : Number.isFinite(result.data?.aod) ? 'CAMS aerosol optical depth at sunset (550 nm) · ' + result.data.aod.toFixed(3)
     : 'CAMS unavailable. Using a fixed haze allowance.');
   text('personal', personalMessage(result));
+  const advice = [];
+  if (result.look) advice.push('Look about 45° to the ' + result.look + ' of sunset for brighter clouds.');
+  if (result.shift_sensitive) advice.push('A small shift in distant clouds could change the outlook. Check the horizon before heading out.');
+  text('skyAdvice', advice.join(' '));
   text('status', result.kind === 'replay' ? 'Replay / ' + result.lead + ' min before'
     : (stale ? 'Last saved · ' : cached ? 'Cached · ' : 'Fetched · ') + formatTime(result.fetchedAt) + ' IST');
   const strongest = result.phases.reduce((best, phase) => phase.index > best.index ? phase : best,
@@ -1154,10 +1210,16 @@ function drawForecast(result, cached = false, stale = false) {
   const phaseScores = result.phases.map(p => formatTime(result.time + p.minutes * 60_000) + ' ' + p.index + '/100');
   const provenance = result.run ? ['Forecast cycle ' + result.run.replace('T',' ') + ' UTC', 'Fixed haze allowance'] : [];
   const profiles = result.profile_points
-    ? 'GFS cloud profiles at sunset for ' + result.profile_points + ' of 6 points'
+    ? 'GFS cloud profiles at sunset for ' + result.profile_points + ' of ' + result.data.models.gfs_global.length + ' points'
     : 'No GFS profiles used at sunset · Standard cloud layers only';
+  const position = result.shift_range
+    ? ['Cloud position test (±25 km) ' + result.shift_range.join('–') + '/100']
+    : ['Cloud position test unavailable'];
+  const previous = result.v03_index == null ? [] : [
+    'v0.3 central path ' + result.v03_index + '/100', 'v0.2 with fixed heights ' + result.v02_index + '/100'];
   text('details', [modelVersion, ...provenance, profiles, ...modelScores, ...phaseScores,
-    'v0.2 with fixed heights ' + result.v02_index + '/100',
+    'Complete side views from ' + result.wide_models + ' of ' + modelScores.length + ' models',
+    ...position, ...previous,
     'v0.1 on the same inputs ' + result.legacy_index + '/100', ...result.warnings].join(' · '));
   byId('saveForecast').hidden = false;
 }
@@ -1210,6 +1272,7 @@ async function render({ fetchWeather = true } = {}) {
   drawHeader();
   text('haze', '');
   text('personal', '');
+  text('skyAdvice', '');
   showFeedback(point, locationName, mode === 'sample');
   if (mode === 'sample') {
     drawSample();

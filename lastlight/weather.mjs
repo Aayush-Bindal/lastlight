@@ -7,7 +7,7 @@ const cloudFields = ['cloud_cover_low', 'cloud_cover_mid', 'cloud_cover_high'];
 const fields = [...cloudFields, 'relative_humidity_2m', 'precipitation'];
 const pressureLevels = [925, 850, 700, 600, 500, 400, 300, 250, 200];
 const profileFields = pressureLevels.flatMap(p => ['cloud_cover_' + p + 'hPa', 'geopotential_height_' + p + 'hPa']);
-export const providers = { ecmwf_ifs: 'ECMWF IFS', gfs_global: 'NOAA GFS' };
+export const providers = { ecmwf_ifs: 'ECMWF IFS', gfs_global: 'NOAA GFS', icon_global: 'DWD ICON' };
 
 function inPilotArea(lat, lon) {
   return lat >= 6 && lat <= 38 && lon >= 67 && lon <= 98;
@@ -119,7 +119,7 @@ async function weatherGrid(params, points, fetchData) {
   } catch (error) {
     if (error.status !== 400) throw error;
     const cells = [];
-    for (const [latitude, longitude] of points) {
+    for (const [latitude, longitude] of points.slice(0, 6)) {
       const response = await getJSON(archiveEndpoint, { ...params, latitude, longitude }, fetchData);
       cells.push(Array.isArray(response) ? response[0] : response);
     }
@@ -135,7 +135,7 @@ export async function fetchForecast(day, point, { fetchData = fetch, clock = Dat
   const run = replay ? archiveCycle(time, lead) : null;
   if (run && run < '2024-03-14') throw new Error('Choose a date from 15 March 2024 onward.');
   if (!replay && time <= clock()) throw new Error('This sunset has passed. Select a later day.');
-  const points = samplePoints(...point, bearing);
+  const points = samplePoints(...point, bearing, true);
   const utcDay = new Date(time).toISOString().slice(0, 10);
   const base = { start_date: utcDay, end_date: utcDay, timeformat: 'unixtime', timezone: 'GMT' };
   const range = replay ? { run, timeformat: 'unixtime' } : base;
@@ -155,10 +155,15 @@ export async function fetchForecast(day, point, { fetchData = fetch, clock = Dat
     response ??= await weatherGrid(query, points, fetchData);
     const phases = {};
     for (const offset of offsets) {
-      try {
-        phases[offset] = parseCells(response, points, name, time / 1000 + offset * 60);
-      } catch (error) {
-        if (offset === 0) phases[0] = parseCells(response.slice(0, 4), points.slice(0, 4), name, time / 1000);
+      const stamp = time / 1000 + offset * 60;
+      // A missing side must not discard a valid central forecast.
+      for (const size of offset === 0 ? [16, 6, 4] : [16, 6]) {
+        try {
+          phases[offset] = parseCells(response.slice(0, size), points.slice(0, size), name, stamp);
+          break;
+        } catch (error) {
+          if (size === 4) throw error;
+        }
       }
     }
     return { name, cells: phases[0], phases };
@@ -169,11 +174,14 @@ export async function fetchForecast(day, point, { fetchData = fetch, clock = Dat
   const settled = await Promise.allSettled([...requests, air]);
   const airResult = settled.pop();
   const warnings = settled.flatMap((item, i) => item.status === 'rejected'
-    ? [Object.values(providers)[i] + ': ' + item.reason.message] : []);
+    ? [providers[names[i]] + ': ' + item.reason.message] : []);
   const models = {}, windows = {};
   for (const item of settled) {
     if (item.status === 'fulfilled') {
       const { name, cells, phases } = item.value;
+      if (Object.values(phases).some(row => row.length < 16)) {
+        warnings.push(providers[name] + ' has incomplete side views. Using the central path where needed.');
+      }
       models[name] = cells;
       windows[name] = phases;
     }

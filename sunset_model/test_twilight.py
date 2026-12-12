@@ -6,6 +6,7 @@ from unittest.mock import patch
 from urllib.error import HTTPError
 from test_model import POINTS, TARGET, BEARING, mock_api, sample, DAY
 from weather import retrieve, download
+from sky import sample_points
 from twilight import altitude, elevation, light_path, forecast, frame
 from learn import audit_scores
 from records import connect, record, rate, dataset
@@ -17,6 +18,46 @@ def scene(local, path):
 
 
 class Twilight(unittest.TestCase):
+    def test_westward_grid_and_side_fallback(self):
+        points = sample_points(*POINTS[0], 270, wide=True)
+        self.assertEqual(len(points), 16)
+        self.assertEqual(points[:6], sample_points(*POINTS[0], 270))
+        for i in range(1, 6):
+            self.assertLess(points[i+5][0], points[i][0])
+            self.assertGreater(points[i+10][0], points[i][0])
+        # A provider returning just the central six points still supports twilight.
+        data = retrieve(sample_points(*POINTS[0], BEARING, wide=True), TARGET, fetch=mock_api)
+        self.assertTrue(data["warnings"])
+        result = forecast(data, TARGET, BEARING, 180)
+        self.assertEqual(len(result["phases"]), 3)
+        self.assertIsNone(result["look"])
+        self.assertIsNone(result["shift_range"])
+
+    def test_direction_requires_consensus_and_complete_phases(self):
+        cells = [sample(0,0,0)] * 16
+        cells[6] = sample(0,1,0)
+        models = {k:cells for k in ("ecmwf_ifs", "gfs_global")}
+        data = dict(models=models, aod=.1, points=sample_points(*POINTS[0], BEARING, wide=True),
+                    windows={k:{"-15":cells, "10":cells} for k in models})
+        result = forecast(data, TARGET, BEARING, 180)
+        self.assertEqual(result["look"], "left")
+        self.assertTrue(result["shift_sensitive"])
+        self.assertGreater(result["index"], result["v03_index"])
+        self.assertLess(result["index"], result["shift_range"][1])
+        del data["windows"]["ecmwf_ifs"]["10"]
+        partial = forecast(data, TARGET, BEARING, 180)
+        self.assertIsNone(partial["look"])
+        self.assertIsNone(partial["shift_range"])
+
+    def test_uniform_clouds_have_no_spatial_bonus(self):
+        cells = [sample(.1,.6,.2)] * 16
+        data = dict(models={"ecmwf_ifs":cells}, aod=.35, points=sample_points(*POINTS[0], BEARING, wide=True),
+                    windows={"ecmwf_ifs":{"-15":cells, "10":cells}})
+        result = forecast(data, TARGET, BEARING, 180)
+        self.assertEqual(result["index"], result["v03_index"])
+        self.assertEqual(result["shift_range"], [result["index"]] * 2)
+        self.assertFalse(result["shift_sensitive"])
+
     def test_earth_shadow(self):
         pts = [sample(0,0,0)]*6
         self.assertEqual(light_path(pts,4,-2.5),0)
@@ -80,7 +121,7 @@ class Twilight(unittest.TestCase):
                 raise HTTPError(url,400,"bad",{},None)
             return mock_api(url,params)[POINTS.index((params["latitude"],params["longitude"]))]
         result = retrieve(POINTS,TARGET,TARGET-timedelta(hours=3),single)
-        self.assertEqual(len(result["models"]),2)
+        self.assertEqual(len(result["models"]),3)
 
     def test_error_message(self):
         err = HTTPError("https://example.org",400,"bad",{},BytesIO(b'{"reason":"bad run"}'))

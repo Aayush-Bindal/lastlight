@@ -100,11 +100,16 @@ def audit_scores(rows):
     """Compare paired scores on exactly the same evenings without fitting anything."""
     full = [r for r in rows if r["mode"]=="multi-height" and not r["f"]["missing_window"]]
     if not full:
-        raise ValueError("Need a full v0.3 forecast and a rating at the selected lead and source")
+        raise ValueError("Need a full v0.4 forecast and a rating at the selected lead and source")
+
+    # Keep the comparison paired. A forecast relying on ICON alone has no v0.3 counterpart.
+    full = [r for r in full if r["f"]["v03"] is not None]
+    if not full:
+        raise ValueError("Need at least one comparable ECMWF or GFS forecast")
 
     def summary(group):
         counts = dict(events=len(group), worthwhile=sum(r["y"] for r in group))
-        for name, key in [("v01","legacy"),("v02","v02"),("v03","base")]:
+        for name, key in [("v01","legacy"),("v02","v02"),("v03","v03"),("centre","centre"),("v04","base")]:
             stats = evaluate(group,lambda f: sigmoid(4*(f[key]-.5)))
             stats["low_scored_good"] = sum(r["y"] and round(r["f"][key]*100,1)<36 for r in group)
             stats["high_scored_ordinary"] = sum(not r["y"] and round(r["f"][key]*100,1)>=65 for r in group)
@@ -118,6 +123,14 @@ def audit_scores(rows):
         predict = lambda f: sigmoid(prior(f))
         haze["cams"] = evaluate(paired, predict)
         haze["fixed"] = evaluate([dict(r, f=r["fixed_haze"]) for r in paired], predict)
+    # Separate cases where both new inputs were present from fallback forecasts.
+    complete = [r for r in full if r["f"]["icon"] and r["f"]["shift_tested"]]
+    by_shift = {}
+    for flag, label in ((True, "sensitive"), (False, "stable")):
+        group = [r for r in complete if r["f"]["shift_sensitive"] == flag]
+        if group:
+            by_shift[label] = summary(group)
     return dict(excluded_partial=len(rows)-len(full), overall=summary(full), aerosol=haze,
+                icon_and_side_views=summary(complete) if complete else None, cloud_position=by_shift,
                 sites={s:summary([r for r in full if r["site"]==s])
                        for s in sorted({r["site"] for r in full})})

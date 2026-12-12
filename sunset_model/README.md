@@ -1,4 +1,4 @@
-# Sunset India 0.3
+# Sunset India 0.4
 
 A local research model for the question “Is this sunset worth going out for?” It runs on Python 3.10+ using the standard library. Tested with Python 3.12 on Windows. No GPU, payment, trial, account, camera or OpenAI API required.
 
@@ -35,7 +35,7 @@ The existing training command learns score corrections from pre-sunset weather a
 
 ## Upgrading and checking 9 December
 
-Copy the new Python files into a fresh folder. To keep earlier observations, copy your existing evenings.sqlite3 there after closing the old app. Keep your CSV separately. Older snapshots stay in the database under their original version. The new weather geometry needs extra inputs, so replay an old evening again to compare versions. Old JSON weights are incompatible. Refit using v0.3 observations.
+Copy the new Python files into a fresh folder. To keep earlier observations, copy your existing evenings.sqlite3 there after closing the old app. Keep your CSV separately. Older snapshots stay in the database under their original version. The new weather geometry needs extra inputs, so replay an old evening again to compare versions. Old JSON weights are incompatible. Refit using v0.4 observations. Browser observation imports retain v0.2 and v0.3 snapshots under their original versions.
 
     python sunset.py replay patiala 2026-12-09 --lead 180
     python sunset.py demo
@@ -46,7 +46,15 @@ Replay prints both indices computed on the same archived cycle. The first comman
 
 ## What changed
 
-Version 0.3 requests [GFS cloud fractions and geopotential heights](https://open-meteo.com/en/docs/gfs-api) at 925, 850, 700, 600, 500, 400, 300, 250 and 200 hPa. Heights are relative to local ground. The score weights illumination by cloud fraction at levels 3 to 8 km and above 8 km over the observer and 25 km sunward. Where two levels bracket the light ray, obstruction blends the interpolated estimate and broad cloud layers equally. For missing profiles, ECMWF and offline samples, the v0.2 method uses broad layers and nominal heights of 4, 6, 9 and 11 km. The audit compares all three versions on the same evenings.
+Version 0.4 adds [DWD ICON Global](https://open-meteo.com/en/docs/dwd-api) alongside ECMWF IFS and NOAA GFS. For each model we batch the observer and five distances (25, 75, 150, 250 and 350 km) along each of three paths. The two side paths run approximately parallel, offset 25 km to the left and right. The nearest side clouds are about 45° away from the sunset bearing. Sunlight still comes from the sunset direction. All views share the local weather, overhead illumination and central horizon. Each phase weights the central view 50% and each side 25%. If a side is missing the phase falls back to the central view. When the archive requires individual point requests we limit them to the central path.
+
+A viewing suggestion needs at least two models and a majority of available models. Each vote requires all three views at all three times. The winning side must average at least 0.42 on the raw illumination scale, leading both other views by at least 0.10. These cutoffs are provisional.
+
+**Cloud position test.** To see how much the result depends on where the weather model places a cloud bank, we hold the observer and aerosol forecast fixed and substitute each entire side path for the central one. We compare three central-only scores, including the unshifted case. A warning requires a range of at least 10 points crossing 36 or 65. This is a sensitivity test. It gives neither a confidence interval nor a probability. It runs only with complete data and never changes the score. The idea comes from [spatial verification of solar forecasts](https://www.sciencedirect.com/science/article/pii/S1364032124003812). The specific distances, thresholds and weights need local testing. [Research on twilight colours](https://journals.ametsoc.org/abstract/journals/apme/65/5/JAMC-D-25-0206.1.xml) also motivates distinguishing glowing clouds from clear-horizon colour when recording outcomes.
+
+**Testing on real evenings.** In the audit, compare `v03` (original sources) with `centre` (includes ICON), then `centre` with `v04` (adds the side views). Use `icon_and_side_views` to restrict this comparison to complete inputs. `cloud_position` separates sensitive and stable cases to check whether the warning detects more errors. Compare matched evenings at the same lead, especially through changes in season. A forecast based on ICON alone has no v0.3 counterpart.
+
+Since v0.3 the model requests [GFS cloud fractions and geopotential heights](https://open-meteo.com/en/docs/gfs-api) at 925, 850, 700, 600, 500, 400, 300, 250 and 200 hPa. Heights are relative to local ground. The score weights illumination by cloud fraction at levels 3 to 8 km and above 8 km over the observer and 25 km sunward. Where two levels bracket the light ray, obstruction blends the interpolated estimate and broad cloud layers equally. For missing profiles, ECMWF, ICON and offline samples, the v0.2 method uses broad layers and nominal heights of 4, 6, 9 and 11 km.
 
 The model traces straight rays on a spherical Earth out to 350 km. A ray passing through Earth gets no direct light. It adjusts for differences in ground elevation between profiled points. It cannot resolve ridgelines or measure satellite cloud tops or optical thickness. All phases use the sunset bearing and a local approximation to the Sun's rotation.
 
@@ -97,7 +105,7 @@ For older observations, fill ratings.csv using one row per observer and evening.
     python sunset.py backfill --lead 180 --limit 10
     python sunset.py status
 
-Backfill only requests archived weather for rated evenings, in small batches. Repeat to continue. A single event can also be fetched with `python sunset.py replay patiala 2026-12-09 --lead 180`. Replay selects the latest six-hour cycle at least seven hours before the decision time. That lag is an assumption. Actual historical release times can differ. It skips GFS before 2 April 2026 and requires an IFS run from 14 March 2024 onward. Early IFS data can include hindcasts. No present-day haze estimate is inserted into an old forecast.
+Backfill only requests archived weather for rated evenings, in small batches. Repeat to continue. A single event can also be fetched with `python sunset.py replay patiala 2026-12-09 --lead 180`. Replay selects the latest six-hour cycle at least seven hours before the decision time. That lag is an assumption. Actual historical release times can differ. It skips GFS and ICON before 2 April 2026 and requires an IFS run from 14 March 2024 onward. Early IFS data can include hindcasts. No present-day haze estimate is inserted into an old forecast.
 
 ## Train and evaluate
 
@@ -118,7 +126,7 @@ The last 20% of unique dates, rounded up, are reserved for evaluation. An option
 | overhead_only | How far can local cloud layers alone get us? |
 | without_path | How did v0.1 score local weather and haze alone? |
 | v01 | How did v0.1 score the first three sunward samples? |
-| prior | How does v0.3 compare with v0.1? |
+| prior | How does v0.4 compare with v0.1? |
 | candidate | Does the learned correction improve the full baseline? |
 
 Recall measures the share of worthwhile sunsets caught when recommending the highest-ranked third of evenings. Precision measures the share of those outings that were worthwhile. Ties receive proportional credit. Brier score measures squared error on the binary target, lower is better. The heuristic uses a provisional logistic mapping for this comparison. Treat small or single-class tests as diagnostics only.
@@ -139,4 +147,4 @@ Offline tests cover geometry, weather parsing, missing values, cache behaviour, 
 
 The offline demo uses local forecast cloud percentages and rain from MET Norway (CC BY 4.0) via Astronight for [New Delhi](https://astronight.app/stargazing-forecast/india/new-delhi) at 5 pm on 13 November 2026 and [Mumbai](https://astronight.app/stargazing-forecast/india/mumbai) at 6 pm on 10 November 2026, using the hours printed on the forecast tables. Relative humidity and distant clouds are hypothetical. The display is a sensitivity test, not a historical reconstruction. No demo data enters training.
 
-Live forecasts are adapted from [Open-Meteo](https://open-meteo.com/en/docs), ECMWF IFS and NOAA GFS. [Aerosol optical depth](https://open-meteo.com/en/docs/air-quality-api) is from the Copernicus Atmosphere Monitoring Service (CAMS) via Open-Meteo. [Single Runs](https://open-meteo.com/en/docs/single-runs-api) supplies archive data. Retain attribution for modified data under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The free endpoints are for [noncommercial use within provider limits](https://open-meteo.com/en/terms). Multi-location calls may count more than once. No paid fallback is configured.
+Live forecasts are adapted from [Open-Meteo](https://open-meteo.com/en/docs), ECMWF IFS, NOAA GFS and DWD ICON. [Aerosol optical depth](https://open-meteo.com/en/docs/air-quality-api) is from the Copernicus Atmosphere Monitoring Service (CAMS) via Open-Meteo. [Single Runs](https://open-meteo.com/en/docs/single-runs-api) supplies archive data. Retain attribution for modified data under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The free endpoints are for [noncommercial use within provider limits](https://open-meteo.com/en/terms). Multi-location calls may count more than once. No paid fallback is configured.

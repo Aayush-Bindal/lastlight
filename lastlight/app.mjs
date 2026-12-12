@@ -203,6 +203,10 @@ function drawForecast(result, cached = false, stale = false) {
     : Number.isFinite(result.data?.aod) ? 'CAMS aerosol optical depth at sunset (550 nm) · ' + result.data.aod.toFixed(3)
     : 'CAMS unavailable. Using a fixed haze allowance.');
   text('personal', personalMessage(result));
+  const advice = [];
+  if (result.look) advice.push('Look about 45° to the ' + result.look + ' of sunset for brighter clouds.');
+  if (result.shift_sensitive) advice.push('A small shift in distant clouds could change the outlook. Check the horizon before heading out.');
+  text('skyAdvice', advice.join(' '));
   text('status', result.kind === 'replay' ? 'Replay / ' + result.lead + ' min before'
     : (stale ? 'Last saved · ' : cached ? 'Cached · ' : 'Fetched · ') + formatTime(result.fetchedAt) + ' IST');
   const strongest = result.phases.reduce((best, phase) => phase.index > best.index ? phase : best,
@@ -214,10 +218,16 @@ function drawForecast(result, cached = false, stale = false) {
   const phaseScores = result.phases.map(p => formatTime(result.time + p.minutes * 60_000) + ' ' + p.index + '/100');
   const provenance = result.run ? ['Forecast cycle ' + result.run.replace('T',' ') + ' UTC', 'Fixed haze allowance'] : [];
   const profiles = result.profile_points
-    ? 'GFS cloud profiles at sunset for ' + result.profile_points + ' of 6 points'
+    ? 'GFS cloud profiles at sunset for ' + result.profile_points + ' of ' + result.data.models.gfs_global.length + ' points'
     : 'No GFS profiles used at sunset · Standard cloud layers only';
+  const position = result.shift_range
+    ? ['Cloud position test (±25 km) ' + result.shift_range.join('–') + '/100']
+    : ['Cloud position test unavailable'];
+  const previous = result.v03_index == null ? [] : [
+    'v0.3 central path ' + result.v03_index + '/100', 'v0.2 with fixed heights ' + result.v02_index + '/100'];
   text('details', [modelVersion, ...provenance, profiles, ...modelScores, ...phaseScores,
-    'v0.2 with fixed heights ' + result.v02_index + '/100',
+    'Complete side views from ' + result.wide_models + ' of ' + modelScores.length + ' models',
+    ...position, ...previous,
     'v0.1 on the same inputs ' + result.legacy_index + '/100', ...result.warnings].join(' · '));
   byId('saveForecast').hidden = false;
 }
@@ -270,6 +280,7 @@ async function render({ fetchWeather = true } = {}) {
   drawHeader();
   text('haze', '');
   text('personal', '');
+  text('skyAdvice', '');
   showFeedback(point, locationName, mode === 'sample');
   if (mode === 'sample') {
     drawSample();

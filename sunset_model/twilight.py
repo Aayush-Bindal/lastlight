@@ -51,53 +51,85 @@ def light_path(points, height, angle, start=0):
     return 1-.60*max(blocks)-.40*mean(blocks)
 
 
-def frame(points, angle, aod):
+def frame(points, angle, aod, wide=True):
+    centre = points[:6]
     local = points[0]
     haze = .25 if aod is None else clip((aod-.25)/1.25)
     air = (1-.44*haze)*(1-.36*clip(local["rain"]/2))*(1-.12*clip((local["rh"]-85)/15))
     visible = air*(1-.77*local["low"])
-    direct = light_path(points, .05, max(0.,angle))
+    direct = light_path(centre, .05, max(0.,angle))
     # Direct means warm horizon potential. It can persist as diffuse colour.
     clear = .60*direct*visible*(1-.45*max(local["mid"],local["high"]))
-    middle, upper = [], []
-    for i in (0,1):
-        p = points[i]
+
+    def illumination(path, i):
+        p = path[i]
         visibility = visible if i == 0 else visible*.86*(1-.60*p["low"])
         def layer_light(lower, upper, fallback):
             levels = [(h, c) for h, c in p.get("profile", []) if lower <= h < upper and c]
             if not levels:
-                return mean(light_path(points, h, angle, i) for h in fallback)
-            return sum(c*light_path(points, h, angle, i) for h, c in levels)/sum(c for _, c in levels)
+                return mean(light_path(path, h, angle, i) for h in fallback)
+            return sum(c*light_path(path, h, angle, i) for h, c in levels)/sum(c for _, c in levels)
 
         mid_light = layer_light(3, 8, (4., 6.))
         high_light = layer_light(8, float("inf"), (9., 11.))
-        middle.append(.93*sqrt(p["mid"])*mid_light*visibility)
-        upper.append(sqrt(p["high"])*high_light*visibility*(1-.54*p["mid"]))
-    glow = max(*middle,*upper)
-    return dict(score=max(glow,clear), high_glow=max(upper), mid_glow=max(middle),
-                clear=clear, gap=direct, glow=glow)
+        return (.93*sqrt(p["mid"])*mid_light*visibility,
+                sqrt(p["high"])*high_light*visibility*(1-.54*p["mid"]))
+
+    overhead = illumination(centre, 0)
+    paths = [centre]
+    if wide and len(points) == 16:
+        paths.extend([local] + points[start:start+5] for start in (6, 11))
+    layers = [tuple(map(max, overhead, illumination(path, 1))) for path in paths]
+    views = [max(*pair, clear) for pair in layers]
+
+    def blend(values):
+        return values[0] if len(values) == 1 else .5*values[0]+.25*(values[1]+values[2])
+
+    return dict(score=blend(views), views=views, clear=clear, gap=direct,
+                glow=blend(list(map(max, layers))), high_glow=blend([v[1] for v in layers]),
+                mid_glow=blend([v[0] for v in layers]))
 
 
 def forecast(data, target, bearing, lead):
-    result = score_forecast(data, target, bearing, lead, True)
+    result = score_forecast(data, target, bearing, lead, True, True)
     gfs = data["models"].get("gfs_global", [])
     full = result["mode"] == "multi-height"
     result["profile_points"] = sum("profile" in cell for cell in gfs) if full else 0
-    previous = score_forecast(data, target, bearing, lead, False) if full and gfs else result
-    result["v02_index"] = previous["index"]
-    result["features"]["v02"] = previous["features"]["base"]
+    # Isolate the impact of ICON from the expanded viewing geometry.
+    centre = score_forecast(data, target, bearing, lead, True, False)
+    result["features"]["centre"] = centre["features"]["base"]
+    result.update(shift_range=None, shift_sensitive=False)
+    if result["wide_models"] == len(data["models"]):
+        trials = [centre["index"]]
+        for start in (6, 11):
+            def lane(cells):
+                return [cells[0]] + cells[start:start+5]
+
+            models = {k:lane(v) for k,v in data["models"].items()}
+            windows = {k:{t:lane(data["windows"][k][t]) for t in ("-15", "10")} for k in models}
+            shifted = dict(data, models=models, windows=windows)
+            trials.append(score_forecast(shifted, target, bearing, lead, True, False)["index"])
+        lo, hi = min(trials), max(trials)
+        result.update(shift_range=[lo, hi], shift_sensitive=hi-lo >= 10 and any(lo < c <= hi for c in (36, 65)))
+    result["features"].update(shift_tested=result["shift_range"] is not None,
+                              shift_sensitive=result["shift_sensitive"], icon="icon_global" in data["models"])
+    original = dict(data, models={k:v for k,v in data["models"].items() if k != "icon_global"})
+    for key, profile in (("v02", False), ("v03", True)):
+        earlier = score_forecast(original, target, bearing, lead, profile, False) if original["models"] else None
+        result[key+"_index"] = earlier["index"] if earlier else None
+        result["features"][key] = earlier["features"]["base"] if earlier else None
     return result
 
 
-def score_forecast(data, target, bearing, lead, use_profile):
+def score_forecast(data, target, bearing, lead, use_profile, wide):
     models, aod = data["models"], data["aod"]
     old = combine({k:v[:4] for k,v in models.items()},aod,target.date(),lead)
     old_index = old["index"]
     f = old["features"]
     f.update(legacy=f["base"], timing_range=0., high_glow=0., mid_glow=0.,
              missing_window=1., ifs_delta=0., later_change=0.)
-    old.update(legacy_index=old_index, phases=[], mode="single-time baseline")
-    if not all(len(v)==len(DISTANCES) for v in models.values()):
+    old.update(legacy_index=old_index, phases=[], mode="single-time baseline", look=None, wide_models=0)
+    if not all(len(v) in (6, 16) for v in models.values()):
         return old
     lat = data["points"][0][0]
     windows = data.get("windows",{})
@@ -110,12 +142,19 @@ def score_forecast(data, target, bearing, lead, use_profile):
             cells = points if t == 0 else windows[k][str(t)]
             if not use_profile:
                 cells = [{key: v for key, v in cell.items() if key != "profile"} for cell in cells]
-            results[k].append(frame(cells, angles[t], aod))
+            results[k].append(frame(cells, angles[t], aod, wide))
         vals = [r["score"] for r in results[k]]
         # Reward a brief window, but temper a single isolated maximum.
         raw[k] = .6*mean(vals)+.4*max(vals)
         # Conservative blend until independent evening ratings support a different weight.
         indices[k] = .65*raw[k]+.35*old["model_indices"][k]/100
+    views = [[mean(row["views"][i] for row in seq) for i in range(3)]
+             for seq in results.values() if len(seq) == 3 and all(len(row["views"]) == 3 for row in seq)]
+    old["wide_models"] = len(views)
+    for i, side in ((1, "left"), (2, "right")):
+        votes = sum(v[i] >= .42 and v[i] - max(v[0], v[3-i]) >= .10 for v in views)
+        if votes >= 2 and votes > len(models)/2:
+            old["look"] = side
     phases = [dict(minutes=t, elevation=round(angles[t],2),
                    index=round(65*mean(seq[i]["score"] for seq in results.values())+35*f['legacy'],1))
               for i,t in enumerate(offsets)]

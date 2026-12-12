@@ -1,5 +1,5 @@
 // Browser implementation of sunset_model/sky.py and twilight.py.
-export const modelVersion = 'india-0.3';
+export const modelVersion = 'india-0.4';
 const distances = [0, 25, 75, 150, 250, 350];
 export const offsets = [-15, 0, 10];
 const { sin, cos, tan, asin, acos, atan2, sqrt, min, max, PI } = Math;
@@ -28,16 +28,20 @@ export function sunset(day, lat, lon) {
   return { time: midnight + Math.round(minutes * 60) * 1000, bearing: Math.round(bearing * 100) / 100 };
 }
 
-export function samplePoints(lat, lon, bearing) {
+export function samplePoints(lat, lon, bearing, wide = false) {
   const p = radians(lat);
-  const b = radians(bearing);
-  return distances.map(km => {
-    if (km === 0) return [lat, lon];
-    const d = km / earth;
-    const q = asin(sin(p) * cos(d) + cos(p) * sin(d) * cos(b));
-    const shift = atan2(sin(b) * sin(d) * cos(p), cos(d) - sin(p) * sin(q));
-    return [Number(degrees(q).toFixed(4)), Number((lon + degrees(shift)).toFixed(4))];
-  });
+  const points = [[lat, lon]];
+  // Cross-track offsets stay fixed as sunlight travels towards the observer.
+  for (const side of wide ? [0, -25, 25] : [0]) {
+    for (const km of distances.slice(1)) {
+      const b = radians(bearing) + atan2(side, km);
+      const d = Math.hypot(km, side) / earth;
+      const q = asin(sin(p) * cos(d) + cos(p) * sin(d) * cos(b));
+      const shift = atan2(sin(b) * sin(d) * cos(p), cos(d) - sin(p) * sin(q));
+      points.push([Number(degrees(q).toFixed(4)), Number((lon + degrees(shift)).toFixed(4))]);
+    }
+  }
+  return points;
 }
 
 function localFactors(local, aod) {
@@ -98,31 +102,40 @@ function lightPath(cells, height, angle, start = 0) {
   return 1 - .60 * max(...blocks) - .40 * mean(blocks);
 }
 
-function frame(cells, angle, aod) {
+function frame(cells, angle, aod, wide) {
+  const centre = cells.slice(0, 6);
   const local = cells[0];
   const { visible } = localFactors(local, aod);
-  const gap = lightPath(cells, .05, max(0, angle));
+  const gap = lightPath(centre, .05, max(0, angle));
   const clear = .60 * gap * visible * (1 - .45 * max(local.mid, local.high));
-  const middle = [], upper = [];
-  for (let i = 0; i <= 1; i++) {
-    const cell = cells[i];
+  function illumination(path, i) {
+    const cell = path[i];
     const visibility = i === 0 ? visible : visible * .86 * (1 - .60 * cell.low);
     function layerLight(lower, upper, fallback) {
       let total = 0, lit = 0;
       for (const [height, cover] of cell.profile ?? []) {
         if (height < lower || height >= upper || !cover) continue;
-        lit += cover * lightPath(cells, height, angle, i);
+        lit += cover * lightPath(path, height, angle, i);
         total += cover;
       }
-      return total ? lit / total : mean(fallback.map(h => lightPath(cells, h, angle, i)));
+      return total ? lit / total : mean(fallback.map(h => lightPath(path, h, angle, i)));
     }
     const midLight = layerLight(3, 8, [4, 6]);
     const highLight = layerLight(8, Infinity, [9, 11]);
-    middle.push(.93 * sqrt(cell.mid) * midLight * visibility);
-    upper.push(sqrt(cell.high) * highLight * visibility * (1 - .54 * cell.mid));
+    return [.93 * sqrt(cell.mid) * midLight * visibility,
+      sqrt(cell.high) * highLight * visibility * (1 - .54 * cell.mid)];
   }
-  const glow = max(...middle, ...upper);
-  return { base: max(glow, clear), highGlow: max(...upper), midGlow: max(...middle), clear, gap, glow };
+  const overhead = illumination(centre, 0);
+  const paths = [centre];
+  if (wide && cells.length === 16) {
+    for (const start of [6, 11]) paths.push([local, ...cells.slice(start, start + 5)]);
+  }
+  const layers = paths.map(path => illumination(path, 1).map((v, i) => max(v, overhead[i])));
+  const views = layers.map(pair => max(...pair, clear));
+  // Half the weight stays on the solar bearing. Never select the brightest lane alone.
+  const blend = values => values.length === 1 ? values[0] : .5 * values[0] + .25 * (values[1] + values[2]);
+  return { base: blend(views), views, clear, gap, glow: blend(layers.map(pair => max(...pair))),
+    midGlow: blend(layers.map(pair => pair[0])), highGlow: blend(layers.map(pair => pair[1])) };
 }
 
 function verdict(index, values) {
@@ -133,15 +146,36 @@ function verdict(index, values) {
 }
 
 export function forecast(data, bearing) {
-  const result = scoreForecast(data, bearing, true);
+  const result = scoreForecast(data, bearing, true, true);
+  // Hold the observer and CAMS fixed. Shift all distant weather coherently
+  // rather than cherry-picking the clearest cell at each distance.
+  result.shift_range = null;
+  result.shift_sensitive = false;
+  if (result.phases.length === 3 && result.wide_models === Object.keys(data.models).length) {
+    const trials = [1, 6, 11].map(start => {
+      const lane = cells => [cells[0], ...cells.slice(start, start + 5)];
+      const models = {}, windows = {};
+      for (const [name, cells] of Object.entries(data.models)) {
+        models[name] = lane(cells);
+        windows[name] = { '-15': lane(data.windows[name][-15]), 10: lane(data.windows[name][10]) };
+      }
+      return scoreForecast({ ...data, models, windows }, bearing, true, false).index;
+    });
+    const lo = min(...trials), hi = max(...trials);
+    result.shift_range = [lo, hi];
+    result.shift_sensitive = hi - lo >= 10 && [36, 65].some(cut => lo < cut && hi >= cut);
+  }
   const count = result.mode === 'multi-height' ?
     data.models.gfs_global?.filter(cell => cell.profile).length ?? 0 : 0;
-  const previous = result.mode === 'multi-height' && data.models.gfs_global
-    ? scoreForecast(data, bearing, false).index : result.index;
-  return { ...result, profile_points: count, v02_index: previous };
+  const previous = { ...data, models: { ...data.models } };
+  delete previous.models.icon_global;
+  const comparable = Object.keys(previous.models).length > 0;
+  return { ...result, profile_points: count,
+    v03_index: comparable ? scoreForecast(previous, bearing, true, false).index : null,
+    v02_index: comparable ? scoreForecast(previous, bearing, false, false).index : null };
 }
 
-function scoreForecast(data, bearing, useProfile) {
+function scoreForecast(data, bearing, useProfile, wide) {
   const { models, windows = {}, aod, points } = data;
   const names = Object.keys(models);
   if (!names.length || names.some(name => models[name].length < 4)) {
@@ -149,13 +183,19 @@ function scoreForecast(data, bearing, useProfile) {
   }
   const legacy = names.map(name => legacyForecast(models[name], aod));
   const legacyMean = mean(legacy.map(x => x.base));
-  const full = names.every(name => models[name].length === distances.length);
+  const full = names.every(name => [6, 16].includes(models[name].length));
   const times = full ? offsets.filter(t => t === 0 || names.every(name => windows[name]?.[t])) : [];
   const angles = times.map(t => elevation(points[0][0], bearing, t));
   const results = names.map(name => times.map((t, i) => {
     const cells = t === 0 ? models[name] : windows[name][t];
-    return frame(useProfile ? cells : cells.map(({ profile, ...cell }) => cell), angles[i], aod);
+    return frame(useProfile ? cells : cells.map(({ profile, ...cell }) => cell), angles[i], aod, wide);
   }));
+  const views = results.filter(rows => rows.length === 3 && rows.every(row => row.views.length === 3))
+    .map(rows => [0, 1, 2].map(i => mean(rows.map(row => row.views[i]))));
+  const votes = [1, 2].map(i => views.filter(v =>
+    v[i] >= .42 && v[i] - max(v[0], v[3-i]) >= .10).length);
+  const winner = votes.findIndex(n => n >= 2 && n > names.length / 2);
+  const look = winner < 0 ? null : ['left', 'right'][winner];
   const raw = results.map(rows => rows.length
     ? .6 * mean(rows.map(x => x.base)) + .4 * max(...rows.map(x => x.base)) : null);
   const values = raw.map((value, i) => value === null ? legacy[i].base
@@ -195,6 +235,7 @@ function scoreForecast(data, bearing, useProfile) {
   if (aod == null && !data.run_utc) reasons.push('CAMS unavailable. Using a fixed haze allowance.');
   return {
     index, legacy_index: score(legacyMean), verdict: outlook, phases, reasons,
+    wide_models: views.length, look,
     model_indices: Object.fromEntries(names.map((name, i) => [name, score(values[i])])),
     mode: full ? 'multi-height' : 'single-time baseline',
   };

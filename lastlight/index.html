@@ -127,7 +127,8 @@ nav{align-items:flex-start;flex-direction:column;padding:1rem 0 .82rem;gap:.45re
 #status{display:inline-block;padding:.25rem .45rem;background:#142c43bd;border-radius:3px}
 #status:empty{display:none}
 #haze,#personal{font-size:.94rem;max-width:70ch}
-#haze:empty,#personal:empty{display:none}
+#skyAdvice:empty,#haze:empty,#personal:empty{display:none}
+.summary #skyAdvice{border-left:3px solid var(--orange);padding-left:.8rem;color:var(--ink);line-height:1.5}
 #feedback{padding:clamp(1.6rem,3vw,2.5rem) 0;border-bottom:1px solid var(--line);scroll-margin:1rem;
  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.8fr);gap:clamp(1.5rem,5vw,5rem)}
 #feedback h2{font-size:clamp(1.5rem,2.2vw,2rem);line-height:1.17;letter-spacing:-.04em;text-wrap:balance;overflow-wrap:anywhere}
@@ -210,7 +211,7 @@ nav{align-items:flex-start;flex-direction:column;padding:1rem 0 .82rem;gap:.45re
 </div>
 <section class="report" aria-label="Sunset outlook">
 <div><span class="label">Colour score</span><div class="scoreline"><div id="score">—</div><span>/ 100</span></div><div class="meter"></div></div>
-<div class="summary"><h2 id="title">Forecast ready to request.</h2><p id="copy"></p><p id="haze"></p><p id="personal"></p></div>
+<div class="summary"><h2 id="title">Forecast ready to request.</h2><p id="skyAdvice"></p><p id="copy"></p><p id="haze"></p><p id="personal"></p></div>
 <div class="look"><svg viewBox="0 0 100 100" fill="none" aria-hidden="true">
 <circle cx="50" cy="50" r="42" stroke="#bcc0bc" stroke-dasharray="1.2 2.465"/>
 <path d="M8 50h7m70 0h7M50 85v7" stroke="currentColor" stroke-width="1.5"/>
@@ -265,20 +266,22 @@ nav{align-items:flex-start;flex-direction:column;padding:1rem 0 .82rem;gap:.45re
 <details><summary>Forecast details</summary><p id="details"></p><button id="saveForecast" type="button" hidden>Download forecast data</button></details>
 <details id="help"><summary>How is the score calculated?</summary>
 <h3>Where will the light travel?</h3>
-<p>Saanjh calculates sunset time and direction for your location. It checks cloud cover overhead and 25, 75, 150, 250 and 350 km towards the setting sun. A low cloud bank can hide the sun while higher clouds still turn pink.</p>
+<p>Saanjh calculates sunset time and direction for your location. It checks cloud cover overhead and 25, 75, 150, 250 and 350 km towards the setting sun. We also check two parallel paths 25 km to either side. A low cloud bank can hide the sun while higher clouds still turn pink.</p>
 <h3>Which clouds could glow?</h3>
 <p>We trace sunlight through the forecast cloud layers, accounting for Earth’s curvature. GFS gives cloud cover and altitude at up to nine pressure levels. We use them to estimate which clouds can glow and where light may be blocked. For layers without a usable profile, we test 4 and 6 km for middle clouds and 9 and 11 km for high clouds. Rain, humidity and haze can reduce colour.</p>
 <h3>How do those estimates become one number?</h3>
-<p>We sample 15 minutes before sunset, at sunset and 10 minutes after. The average counts for 60% and the best moment for 40%. We blend that estimate (65%) with a simpler check of the horizon (35%), then average the available ECMWF and GFS scores. Missing distant data triggers the simpler calculation.</p>
+<p>We sample 15 minutes before sunset, at sunset and 10 minutes after. The average counts for 60% and the best moment for 40%. The central view gets half the weight and each side gets a quarter when available. We blend that estimate (65%) with a simpler check of the horizon (35%), then average the available ECMWF, GFS and DWD ICON scores. Missing distant data triggers the simpler calculation.</p>
 <p>Below 36 suggests muted colour, 36 to 64 suggests some potential and 65 or more looks promising. Large differences between estimates prompt a warning. A score of 70 describes colour potential on a 100-point scale. The chance of seeing a great sunset still needs calibration.</p>
+<h3>Where should I look?</h3>
+<p>The compass points to sunset. When at least two models agree that one side could glow more strongly, we suggest looking there too. We also test what happens if distant clouds sit 25 km left or right of their predicted position. The range in Forecast details shows how much the score changes in these scenarios. It is not a probability or a confidence interval.</p>
 <p>Live forecasts use CAMS haze data when available. Replays use a fixed haze allowance. Open-Meteo receives place searches and forecast coordinates. The landscape is an illustration.</p>
 <button id="sampleMode" type="button" aria-pressed="false">Try sample forecasts</button></details>
 <details><summary>How will predictions improve?</summary>
 <p>Rate the sky you saw, including ordinary and overcast evenings. Saanjh pairs your rating with forecasts saved before sunset. Missed evenings and blocked views are skipped. Your photo can help describe the colour, but your rating decides whether it was worth going out.</p>
 <p>After enough rated evenings, Saanjh checks whether a personal estimate at this location would have beaten the original estimate on later dates. If so, you’ll see it alongside the colour score. Your observations stay in this browser until you choose to share a download.</p>
-<p>We will test whether checking either side of the sun catches gaps in patchy clouds and whether recent satellite cloud observations improve the last 45 minutes. A small model could then learn which weather patterns matter most across regions and seasons.</p>
+<p>We compare the central view with the wider view on the same rated evenings. We also plan to test whether recent satellite cloud observations improve the last 45 minutes. A small model could then learn which weather patterns matter most across regions and seasons.</p>
 <p>We will test changes on later dates and in places held out of training. With the same number of recommendations, do we catch more worthwhile evenings and send fewer people out for dull skies?</p></details>
-<footer><span id="dateFoot"></span><span><a href="https://open-meteo.com/">Weather by Open-Meteo</a> · ECMWF, NOAA &amp; Copernicus CAMS · <a href="https://www.geonames.org/">Locations by GeoNames</a></span></footer>
+<footer><span id="dateFoot"></span><span><a href="https://open-meteo.com/">Weather by Open-Meteo</a> · ECMWF, NOAA, DWD &amp; Copernicus CAMS · <a href="https://www.geonames.org/">Locations by GeoNames</a></span></footer>
 </main>
 <script type="module" src="./app.mjs"></script>
 </body></html>

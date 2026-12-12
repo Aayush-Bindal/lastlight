@@ -16,13 +16,13 @@ FIELDS = ["cloud_cover_low", "cloud_cover_mid", "cloud_cover_high",
           "relative_humidity_2m", "precipitation"]
 PRESSURES = (925, 850, 700, 600, 500, 400, 300, 250, 200)
 PROFILE_FIELDS = [f"{field}_{p}hPa" for p in PRESSURES for field in ("cloud_cover", "geopotential_height")]
-CREDIT = ("Modified data from Open-Meteo.com (CC BY 4.0), ECMWF IFS / NOAA GFS. "
+CREDIT = ("Modified data from Open-Meteo.com (CC BY 4.0), ECMWF IFS / NOAA GFS / DWD ICON. "
           "Aerosols when available from Copernicus CAMS via Open-Meteo.")
 ERRORS = (OSError, HTTPException, ValueError, KeyError, TypeError, IndexError, AttributeError)
 
 
 def download(url, params):
-    request = Request(url + "?" + urlencode(params), headers={"User-Agent": "SunsetIndiaResearch/0.3"})
+    request = Request(url + "?" + urlencode(params), headers={"User-Agent": "SunsetIndiaResearch/0.4"})
     try:
         with urlopen(request, timeout=40) as response:
             return json.load(response)
@@ -99,7 +99,7 @@ def weather_grid(params, points, fetch):
         if not run or first.code != 400:
             raise
         payload = []
-        for lat, lon in points:
+        for lat, lon in points[:6]:
             single = dict(params, latitude=lat, longitude=lon)
             try:
                 part = fetch(PAST, single)
@@ -110,6 +110,24 @@ def weather_grid(params, points, fetch):
         return payload
 
 
+def parse_phase(payload, points, stamp, name, minutes, issues):
+    """Drop incomplete side views as a pair, retaining the central forecast."""
+    minimum = 6 if minutes else 4
+    for size in (16, 6, 4):
+        if not minimum <= size <= len(points):
+            continue
+        try:
+            cells = parse(payload[:size], points[:size], stamp + minutes*60, name)
+        except ERRORS:
+            if size == minimum:
+                raise
+            continue
+        if size < len(points):
+            issues.append(f"{name} uses {size} central points at {minutes:+} min")
+        return cells
+    raise ValueError("Incomplete weather grid")
+
+
 def retrieve(points, sunset, asof=None, fetch=download):
     stamp = int(sunset.timestamp())
     day = sunset.astimezone(UTC).date().isoformat()
@@ -117,7 +135,7 @@ def retrieve(points, sunset, asof=None, fetch=download):
     query = dict(common, latitude=",".join(str(p[0]) for p in points),
                  longitude=",".join(str(p[1]) for p in points),
                  hourly=",".join(FIELDS), cell_selection="nearest")
-    names = ["ecmwf_ifs", "gfs_global"]
+    names = ["ecmwf_ifs", "gfs_global", "icon_global"]
     run = None
     if asof is not None:
         if asof >= sunset:
@@ -142,16 +160,12 @@ def retrieve(points, sunset, asof=None, fetch=download):
                 if name != "gfs_global" or error.code != 400:
                     raise
                 payload = weather_grid(dict(query, models=name), points, fetch)
-            try:
-                models[name] = parse(payload, points, stamp, name)
-            except ERRORS:
-                models[name] = parse(payload[:4], points[:4], stamp, name)
-                issues.append(f"{name} missing extended path, using v0.1")
+            models[name] = parse_phase(payload, points, stamp, name, 0, issues)
             windows[name] = {}
             for t in OFFSETS:
                 if t:
                     try:
-                        windows[name][str(t)] = parse(payload,points,stamp+t*60,name)
+                        windows[name][str(t)] = parse_phase(payload, points, stamp, name, t, issues)
                     except ERRORS:
                         issues.append(f"{name} lacks {t:+} min window")
         except ERRORS as error:

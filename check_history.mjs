@@ -21,9 +21,10 @@ for point in SITES.values():
     t,b=sunset(day,*point)
     points=sample_points(*point,b)
     for j in range(10):
-      n=4 if j==0 else 6
-      models={k:[sample() for _ in range(n)] for k in ["ecmwf_ifs","gfs_global"][:1 if j==1 else 2]}
-      windows={k:{str(o):[sample() for _ in range(6)] for o in [-15,10][:1 if j==2 else 2]} for k in models}
+      n=4 if j==0 else 16 if j>=7 else 6
+      points=sample_points(*point,b,wide=n==16)
+      models={k:[sample() for _ in range(n)] for k in ["ecmwf_ifs","gfs_global","icon_global"][:1 if j==1 else 3 if j>=8 else 2]}
+      windows={k:{str(o):[sample() for _ in range(max(n,6))] for o in [-15,10][:1 if j==2 else 2]} for k in models}
       if j >= 5:
         for cells in [models["gfs_global"], *windows["gfs_global"].values()]:
           for cell in cells[:j]:
@@ -31,14 +32,14 @@ for point in SITES.values():
       data=dict(models=models,windows=windows,aod=None if j==3 else random.uniform(0,2),points=points)
       result=forecast(data,t,b,180)
       rows.append(dict(day=day.isoformat(),time=round(t.timestamp()*1000),bearing=b,data=data,
-        result={k:result[k] for k in ("index","verdict","legacy_index","model_indices","phases","mode","v02_index","profile_points")}))
+        result={k:result[k] for k in ("index","verdict","legacy_index","model_indices","phases","mode","v02_index","v03_index","profile_points","wide_models","look","shift_range","shift_sensitive")}))
 print(json.dumps(rows))
-`], { cwd: 'sunset_model', encoding: 'utf8', maxBuffer: 1024 * 1024 * 12 });
+`], { cwd: 'sunset_model', encoding: 'utf8', maxBuffer: 1024 * 1024 * 30 });
 assert.equal(fixtures.status, 0, fixtures.stderr);
 const rows = JSON.parse(fixtures.stdout);
 for (const { day, time, bearing, data, result } of rows) {
   assert.deepEqual(sunset(day, ...data.points[0]), { time, bearing });
-  assert.deepEqual(samplePoints(...data.points[0], bearing), data.points);
+  assert.deepEqual(samplePoints(...data.points[0], bearing, data.points.length === 16), data.points);
   const browser = forecast(data, bearing);
   for (const key of Object.keys(result)) assert.deepEqual(browser[key], result[key], key);
 }
@@ -84,7 +85,10 @@ function providerResponse(url, { broken, limited, heights = true } = {}) {
 
 const full = await fetchForecast('2026-12-11', point, { fetchData: providerResponse, clock: fixedClock });
 assert.equal(full.phases.length, 3);
-assert.equal(full.profile_points, 6);
+assert.equal(full.profile_points, 16);
+assert.equal(full.wide_models, 3);
+assert.equal(full.look, null);
+assert.equal(full.data.points.length, 16);
 assert.deepEqual(full.data.models.gfs_global[0].profile[6], [9.2, .8]);
 const fixedHeights = await fetchForecast('2026-12-11', point, {
   fetchData: url => providerResponse(url, { heights: false }), clock: fixedClock,
@@ -92,14 +96,58 @@ const fixedHeights = await fetchForecast('2026-12-11', point, {
 assert.equal(fixedHeights.profile_points, 0);
 assert.equal(full.v02_index, fixedHeights.index);
 assert.notEqual(full.index, full.v02_index);
-assert.equal(Object.keys(full.model_indices).length, 2);
+assert.equal(Object.keys(full.model_indices).length, 3);
 assert.ok(full.index >= 65);
 assert.ok(Math.abs(full.data.aod - .3) < 1e-10);
 assert.ok(forecast({ ...full.data, aod: 1.8 }, full.bearing).index < full.index);
+const clear = { low: 0, mid: 0, high: 0, rh: 55, rain: 0 };
+function scene(...bright) {
+  const models = {}, windows = {};
+  bright.forEach((index, i) => {
+    const name = ['ecmwf_ifs', 'gfs_global', 'icon_global'][i];
+    const cells = full.data.points.map((_, j) => j === index ? { ...clear, high: 1 } : clear);
+    models[name] = cells;
+    windows[name] = { '-15': cells, '10': cells };
+  });
+  return forecast({ ...full.data, aod: .1, models, windows }, full.bearing);
+}
+const left = scene(6, 6), right = scene(11, 11);
+assert.equal(left.look, 'left');
+assert.equal(right.look, 'right');
+assert.equal(left.index, right.index);
+assert.ok(left.index > left.v03_index && left.index < left.shift_range[1]);
+assert.equal(left.shift_sensitive, true);
+assert.equal(scene(6).look, null);
+assert.equal(scene(6, 11).look, null);
+assert.equal(scene(6, 11, 11).look, 'right');
+assert.equal(scene(-1, -1).shift_sensitive, false);
+const central = await fetchForecast('2026-12-11', point, {
+  clock: fixedClock, fetchData: async url => {
+    const response = providerResponse(url);
+    const body = await response.json();
+    if (Array.isArray(body)) body[11].hourly.cloud_cover_mid = [];
+    return Response.json(body);
+  },
+});
+assert.equal(central.wide_models, 0);
+assert.equal(central.shift_range, null);
+assert.equal(central.look, null);
+assert.equal(central.profile_points, 6);
+assert.equal(central.phases.length, 3);
+assert.equal(central.warnings.length, 3);
+const iconOnly = await fetchForecast('2026-12-11', point, {
+  clock: fixedClock, fetchData: url => {
+    const name = new URL(url).searchParams.get('models');
+    return name && name !== 'icon_global' ? new Response('', { status: 503 }) : providerResponse(url);
+  },
+});
+assert.equal(iconOnly.v03_index, null);
+assert.equal(iconOnly.look, null);
+assert.ok(Number.isFinite(iconOnly.index));
 const partial = await fetchForecast('2026-12-11', point, {
   fetchData: url => providerResponse(url, { broken: true }), clock: fixedClock,
 });
-assert.equal(Object.keys(partial.model_indices).length, 1);
+assert.equal(Object.keys(partial.model_indices).length, 2);
 assert.equal(partial.data.aod, null);
 assert.equal(partial.warnings.length, 2);
 assert.match(partial.reasons.join(' '), /CAMS unavailable/);
@@ -177,7 +225,7 @@ assert.deepEqual(buttons.map(button => button.textContent),
   ['Thu 10 Dec', 'Fri 11 Dec', 'Sat 12 Dec', 'Sun 13 Dec']);
 elements.locationForm.listeners.submit(submit);
 await flush();
-assert.equal(calls, 3);
+assert.equal(calls, 4);
 
 elements.locationQuery.value = 'My';
 elements.locationQuery.listeners.input();
@@ -239,7 +287,7 @@ assert.equal(locationQueries.length, queryCount);
 resolveSlowSearch(Response.json({ results: [cityResult] }));
 await staleSearch;
 assert.equal(elements.locationResults.hidden, true);
-assert.equal(calls, 3);
+assert.equal(calls, 4);
 
 await search('Patiala');
 assert.equal(locationQueries.at(-1), 'Patiala');
@@ -251,11 +299,13 @@ elements.locationForm.listeners.submit(submit);
 await flush();
 assert.equal(elements.score.textContent, full.index);
 assert.match(elements.haze.textContent, /CAMS.*0\.300/);
-assert.match(elements.details.textContent, /GFS cloud profiles at sunset for 6 of 6/);
-assert.equal(calls, 6);
+assert.match(elements.details.textContent, /GFS cloud profiles at sunset for 16 of 16/);
+assert.match(elements.details.textContent, /DWD ICON/);
+assert.match(elements.details.textContent, /Cloud position test/);
+assert.equal(calls, 8);
 elements.locationForm.listeners.submit(submit);
 await flush();
-assert.equal(calls, 6);
+assert.equal(calls, 8);
 const savedPatiala = localStorage.getItem('lastlight-location');
 elements.help.open = true;
 elements.sampleMode.listeners.click();
@@ -269,7 +319,7 @@ assert.equal(elements.haze.textContent, '');
 assert.equal(localStorage.getItem('lastlight-location'), savedPatiala);
 buttons[1].listeners.click();
 assert.equal(elements.score.textContent, 28);
-assert.equal(calls, 6);
+assert.equal(calls, 8);
 elements.liveMode.listeners.click();
 await flush();
 assert.equal(elements.locationPicker.hidden, false);
@@ -315,9 +365,9 @@ await flush();
 assert.match(elements.status.textContent,/Replay/);
 assert.equal(elements.historyDay.value,'2026-12-10');
 for(const [date,lead,expected,count] of [
- ['2026-12-09',180,'2026-12-09T00:00',2],
- ['2026-12-09',360,'2026-12-08T18:00',2],
- ['2026-12-09',45,'2026-12-09T00:00',2],
+ ['2026-12-09',180,'2026-12-09T00:00',3],
+ ['2026-12-09',360,'2026-12-08T18:00',3],
+ ['2026-12-09',45,'2026-12-09T00:00',3],
  ['2025-12-09',180,'2025-12-09T00:00',1],
  ['2026-12-09',180,null,0]]){
  const before=archivedCalls.length;
@@ -383,7 +433,7 @@ from feedback import import_feedback
 from photo_references import observation_reviews
 from records import connect, dataset
 from learn import audit_scores
-bundle, previous = json.load(sys.stdin)
+bundle, previous, profiled = json.load(sys.stdin)
 db = connect(":memory:")
 now = datetime.fromisoformat("2026-12-12T10:00:00+05:30")
 def load(b):
@@ -399,19 +449,26 @@ for field, value in (("kind", "replay"), ("fetchedAt", bundle["entries"][0]["obs
         pass
     assert db.execute("SELECT count(*) FROM ratings").fetchone()[0] == 0
 assert load(bundle) == (1, 1) and load(bundle) == (0, 0)
-old = copy.deepcopy(bundle)
-snap = old["entries"][0]["forecasts"][0]
-snap["version"] = "india-0.2"
-snap["index"] = previous["index"]
-snap["data"] = previous["data"]
-for phases in snap["data"]["windows"].values():
-    phases.pop("0")
-assert load(old) == (0, 1)
+for version, fixture, key in (("india-0.2", previous, "v02_index"), ("india-0.3", profiled, "v03_index")):
+    old = copy.deepcopy(bundle)
+    snap = old["entries"][0]["forecasts"][0]
+    snap.update(version=version, index=fixture[key], data=fixture["data"])
+    raw = snap["data"]
+    raw["points"] = raw["points"][:6]
+    for source in ("windows", "models"):
+        del raw[source]["icon_global"]
+    for name, phases in raw["windows"].items():
+        raw["models"][name] = raw["models"][name][:6]
+        phases.pop("0")
+        for offset in phases:
+            phases[offset] = phases[offset][:6]
+    assert load(old) == (0, 1)
 rows = dataset(db, 180, compare_haze=True)
 assert len(rows)==1 and rows[0]["y"]==1 and "photo" not in rows[0]["f"]
 assert not dataset(db, 45) and not dataset(db, 180, "replay")
 audit = audit_scores(rows)
-assert {"v01", "v02", "v03"} <= audit["overall"].keys()
+assert audit["icon_and_side_views"]["events"] == 1
+assert {"v01", "v02", "v03", "centre", "v04"} <= audit["overall"].keys()
 aerosol = audit["aerosol"]
 assert aerosol["paired_events"]==1 and aerosol["cams"]["brier"] != aerosol["fixed"]["brier"]
 assert tuple(db.execute("SELECT sky,warm_fraction,saturation FROM observation_details").fetchone())==("clouds",1,1)
@@ -419,7 +476,7 @@ pool = [dict(image_id=i, photo=(i/5, i/5)) for i in range(6)]
 review, = observation_reviews(db, rows, pool)
 assert review["worthwhile"] == 1 and review["score"] == bundle["entries"][0]["forecasts"][0]["index"]
 assert [r["image_id"] for r in review["matches"]] == [5, 4, 3]
-`], { cwd: 'sunset_model', encoding: 'utf8', input: JSON.stringify([JSON.parse(downloaded), fixedHeights]) });
+`], { cwd: 'sunset_model', encoding: 'utf8', input: JSON.stringify([JSON.parse(downloaded), fixedHeights, full]) });
 assert.equal(imported.status, 0, imported.stderr);
 console.log('Rating, photo reference matching, export, Python import and paired aerosol audit passed');
 

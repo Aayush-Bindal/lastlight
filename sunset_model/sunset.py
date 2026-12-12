@@ -41,8 +41,15 @@ def display(site, item, cached, model):
         print(f"CAMS aerosol optical depth at sunset (550 nm) | {item['data']['aod']:.3f}")
     if "phases" in item:
         if "profile_points" in item:
-            print(f"GFS cloud profiles at sunset | {item['profile_points']}/6 points | "
-                  f"v0.2 with fixed heights {item['v02_index']}/100")
+            print(f"GFS cloud profiles at sunset | {item['profile_points']} points | "
+                  f"Complete side views from {item['wide_models']} models")
+            if item.get("v03_index") is not None:
+                print(f"v0.3 central path {item['v03_index']}/100 | v0.2 fixed heights {item['v02_index']}/100")
+            if item.get("look"):
+                print("Look about 45 degrees to the", item["look"], "of sunset for brighter clouds.")
+            if item.get("shift_range"):
+                print("Cloud position test (+/-25 km)", item["shift_range"],
+                      "Outlook sensitive to cloud position" if item["shift_sensitive"] else "")
         print(f"{item['mode']} | v0.1 on the same inputs {item['legacy_index']}/100")
         if item["phases"]:
             print("Around sunset | " + " | ".join(f"{p['minutes']:+} min {p['index']}" for p in item["phases"]))

@@ -108,7 +108,7 @@ class Data(unittest.TestCase):
 
     def test_two_models(self):
         item = retrieve(POINTS,TARGET,fetch=mock_api)
-        self.assertEqual(len(item["models"]),2)
+        self.assertEqual(len(item["models"]),3)
         self.assertTrue(.4 < item["aod"] < .5)
         self.assertEqual(item["models"]["gfs_global"][0]["rain"],0)
 
@@ -136,7 +136,7 @@ class Data(unittest.TestCase):
                 return mock_api(url,params)
             raise OSError("offline")
         data = retrieve(POINTS,TARGET,fetch=partial)
-        self.assertEqual(len(data["warnings"]),2)
+        self.assertEqual(len(data["warnings"]),3)
         self.assertIsNone(data["aod"])
         self.assertEqual(list(data["models"]),["gfs_global"])
 

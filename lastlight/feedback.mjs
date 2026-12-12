@@ -191,7 +191,7 @@ export function setupFeedback(get, download) {
       const entry = readEvening(point, day);
       // Recover a live forecast cached by an earlier app version.
       if (!entry.forecasts.length) {
-        const cached = [modelVersion, 'india-0.2'].map(version =>
+        const cached = [modelVersion, 'india-0.3', 'india-0.2'].map(version =>
           JSON.parse(localStorage.getItem('lastlight-forecast-' + [version, day, ...point].join('/'))))
           .find(item => item?.kind === 'live' && item.time === target && item.fetchedAt < target);
         if (cached) {

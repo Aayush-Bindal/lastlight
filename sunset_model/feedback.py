@@ -51,13 +51,16 @@ def checked_weather(snapshot, points):
     models, windows = {}, {}
     require(isinstance(raw["models"], dict) and isinstance(raw["windows"], dict) and
             raw["models"] and set(raw["models"]) == set(raw["windows"]), "Incomplete weather")
+    wide = snapshot["version"] == VERSION
+    providers = ("ecmwf_ifs", "gfs_global", "icon_global") if wide else ("ecmwf_ifs", "gfs_global")
+    sizes = (6, 16) if wide else (6,)
     for name, cells in raw["models"].items():
-        require(name in ("ecmwf_ifs", "gfs_global"), "Unknown provider")
-        allow_profile = snapshot["version"] == VERSION and name == "gfs_global"
-        models[name] = checked_cells(cells, points, (4, 6), allow_profile)
+        require(name in providers, "Unknown provider")
+        allow_profile = snapshot["version"] != "india-0.2" and name == "gfs_global"
+        models[name] = checked_cells(cells, points, (4,) + sizes, allow_profile)
         phases = raw["windows"][name]
         require(isinstance(phases, dict) and set(phases) <= {"-15", "10"}, "Invalid phase")
-        windows[name] = {k: checked_cells(v, points, (6,), allow_profile) for k, v in phases.items()}
+        windows[name] = {k: checked_cells(v, points, sizes, allow_profile) for k, v in phases.items()}
     aod = raw["aod"]
     if aod is not None:
         bounded(aod, 0, 10)
@@ -69,7 +72,7 @@ def checked_weather(snapshot, points):
 def save_forecast(db, snapshot, site, day, point, target, bearing):
     stamp = int(target.timestamp())
     version = snapshot["version"]
-    require(version in ("india-0.2", VERSION) and snapshot["kind"] == "live" and
+    require(version in ("india-0.2", "india-0.3", VERSION) and snapshot["kind"] == "live" and
             snapshot.get("run") is None and snapshot["day"] == day and
             snapshot["point"] == point and snapshot["time"] == stamp * 1000,
             "Expected a matching live forecast")
@@ -77,7 +80,7 @@ def save_forecast(db, snapshot, site, day, point, target, bearing):
     # Round forward so a late response never qualifies for an earlier decision.
     asof = ceil(fetched / 1000)
     when = datetime.fromtimestamp(asof, IST).isoformat()
-    data = checked_weather(snapshot, sample_points(*point, bearing))
+    data = checked_weather(snapshot, sample_points(*point, bearing, wide=version == VERSION))
     lead = (stamp - asof) / 60
     score = forecast(data, target, bearing, lead)
     require(abs(score["index"] - bounded(snapshot["index"], 0, 100)) <= .101,
