@@ -37,7 +37,10 @@ const inFlight = new Map();
 // Preserve browser preferences and cached forecasts across the rebrand.
 const storagePrefix = 'lastlight-forecast-';
 const locationKey = 'lastlight-location';
-let { name: locationName, point } = restoreLocation();
+const favouritesKey = 'saanjh-favourites';
+const favouriteToggle = byId('favouriteToggle');
+let { name: locationName, point } = validLocation(readStored(locationKey)) ??
+  { name: 'New Delhi', point: [28.614, 77.209] };
 let mode = 'live', selected = null;
 let days, shortcuts, generation = 0, displayedForecast;
 let searchGeneration = 0, searchTimer;
@@ -46,9 +49,13 @@ function text(id, value) {
   byId(id).textContent = value;
 }
 
-function restoreLocation() {
+function readStored(key) {
+  try { return JSON.parse(localStorage.getItem(key)); }
+  catch { return null; }
+}
+
+function validLocation(saved) {
   try {
-    const saved = JSON.parse(localStorage.getItem(locationKey));
     if (typeof saved?.name === 'string' && saved.name.trim() &&
         Array.isArray(saved.point) && saved.point.length === 2 && saved.point.every(Number.isFinite)) {
       return { name: saved.name.trim(), point: readCoordinate(saved.point.join(',')) };
@@ -56,8 +63,60 @@ function restoreLocation() {
   } catch {
     // Storage can be unavailable or contain an invalid location.
   }
-  return { name: 'New Delhi', point: [28.614, 77.209] };
 }
+
+function locationLabel(name, coords) {
+  return name === 'Custom coordinates' ? coords.join(', ') : name;
+}
+
+function readFavourites() {
+  const saved = readStored(favouritesKey);
+  const places = new Map();
+  if (Array.isArray(saved)) {
+    for (const item of saved) {
+      const place = validLocation(item);
+      if (place) places.set(place.point.join(','), place);
+    }
+  }
+  return places;
+}
+
+function drawFavourites() {
+  favouriteToggle.hidden = mode === 'sample';
+  if (favouriteToggle.hidden) return;
+  const places = readFavourites();
+  const current = point.join(',');
+  const saved = places.has(current);
+  text('favouriteLabel', saved ? 'Saved' : 'Save');
+  favouriteToggle.title = saved ? 'Remove from favourites' : 'Save to favourites';
+  favouriteToggle.setAttribute('aria-label', 'Save ' + locationLabel(locationName, point) + ' to favourites');
+  favouriteToggle.setAttribute('aria-pressed', saved);
+  byId('favourites').hidden = !places.size;
+  const list = byId('favouriteList');
+  list.replaceChildren();
+  for (const [key, place] of places) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = locationLabel(place.name, place.point);
+    button.setAttribute('aria-pressed', key === current);
+    button.addEventListener('click', () => chooseLocation(place.name, place.point));
+    list.append(button);
+  }
+}
+
+favouriteToggle.addEventListener('click', () => {
+  const places = readFavourites();
+  const key = point.join(',');
+  if (!places.delete(key)) places.set(key, { name: locationName, point });
+  try {
+    localStorage.setItem(favouritesKey, JSON.stringify([...places.values()]));
+  } catch {
+    text('locationError', 'Could not update favourites. Check browser storage.');
+    return;
+  }
+  text('locationError', '');
+  drawFavourites();
+});
 
 function formatTime(time) {
   return clock.format(time).toUpperCase();
@@ -110,7 +169,8 @@ function drawHeader() {
     if (date) button.textContent = dateLabel(date);
   });
   const place = mode === 'sample' ? 'Patiala, Punjab' : locationName;
-  text('placeName', place);
+  text('placeName', locationLabel(place, point));
+  drawFavourites();
   text('locationHeading', place === 'Custom coordinates' ? 'Sunset at your coordinates' : 'Sunset in ' + place.split(',')[0]);
   text('dateFoot', dateLabel(days[selected]) + ' · ' + days[selected].slice(0, 4));
 }
@@ -286,7 +346,7 @@ function chooseLocation(name, next) {
   } catch {
     // Keep the selection for this visit if storage is unavailable.
   }
-  if (name !== 'Custom coordinates') locationQuery.value = name;
+  locationQuery.value = locationLabel(name, point);
   cancelLocationSearch();
   text('locationError', '');
   render({ fetchWeather: false });
@@ -426,5 +486,5 @@ byId('saveForecast').addEventListener('click', () => {
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
   navigator.serviceWorker.register('./sw.js').catch(console.warn);
 }
-locationQuery.value = locationName === 'Custom coordinates' ? point.join(', ') : locationName;
+locationQuery.value = locationLabel(locationName, point);
 render({ fetchWeather: false });

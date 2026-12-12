@@ -52,8 +52,17 @@ header{padding:1.4rem 0;border-bottom:1px solid var(--line)}
 #details{overflow-wrap:anywhere}
 nav{padding:1rem 0;gap:.6rem}
 .place{font-size:1.07rem;gap:.45rem;letter-spacing:-.025em}
-.place svg{width:1.15rem}
-.dates{gap:1.4rem}
+.place svg{width:1.15rem;flex:none}
+#placeName{overflow-wrap:anywhere}
+#favouriteToggle{display:inline-flex;gap:.35rem;align-items:center;padding:0 .5rem;min-height:2.5rem;font-size:.9rem;color:var(--muted)}
+#favouriteToggle:hover,#favouriteToggle[aria-pressed=true]{color:var(--rust)}
+#favouriteToggle[aria-pressed=true] svg{fill:currentColor}
+.favourites,#favouriteList{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap}
+.favourites{margin:.8rem 0 1rem;font-size:.88rem;color:var(--muted);gap:.6rem}
+#favouriteList button{border:1px solid var(--line);border-radius:1.5rem;min-height:2.4rem;padding:.45rem .85rem;overflow-wrap:anywhere;color:var(--ink)}
+#favouriteList button:hover,#favouriteList [aria-pressed=true]{border-color:var(--rust);color:var(--rust)}
+#favouriteList [aria-pressed=true]{background:#fff0e6}
+.dates{gap:1.4rem;flex:none}
 .dates button{font-size:.95rem;padding:.7rem 0;color:var(--muted);border-bottom:2px solid transparent}
 .dates [aria-pressed=true]{color:var(--ink);border-color:var(--orange)}
 .dates button:hover,.guide button:hover,summary:hover{color:var(--rust)}
@@ -169,7 +178,9 @@ nav{align-items:flex-start;flex-direction:column;padding:1rem 0 .82rem;gap:.45re
 <main>
 <p class="app-summary">Check sunset times and see how clouds and haze may affect evening colour across India. Search by city or PIN code, or pick a past date to replay the forecast.</p>
 <nav aria-label="Sunset dates">
-<div class="place"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 10q0 5-8 12Q4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg><span id="placeName">New Delhi</span></div>
+<div class="place"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 10q0 5-8 12Q4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg><span id="placeName">New Delhi</span>
+<button type="button" id="favouriteToggle" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 3.1 6.4 7.1 1-5.1 5 1.2 7-6.3-3.3-6.3 3.3 1.2-7-5.1-5 7.1-1Z"/></svg><span id="favouriteLabel">Save</span></button>
+</div>
 <div class="dates"><button hidden></button><button hidden></button><button hidden></button><button hidden></button></div>
 </nav>
 <div id="locationPicker">
@@ -179,6 +190,8 @@ nav{align-items:flex-start;flex-direction:column;padding:1rem 0 .82rem;gap:.45re
 </form>
 <p id="searchStatus" role="status"></p>
 <ul id="locationResults" class="location-results" aria-label="Matching locations" hidden></ul>
+<div class="favourites" id="favourites" hidden><span id="favouritesHeading">Favourites</span>
+<div id="favouriteList" role="group" aria-labelledby="favouritesHeading"></div></div>
 </div>
 <form id="locationForm" class="location-form">
 <div id="historyFields" hidden>

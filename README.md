@@ -2,7 +2,9 @@
 
 Saanjh (साँझ) forecasts sunset colour across India. It remembers your last selected location in your browser and starts with New Delhi on your first visit. Search for an Indian city or PIN code, or enter decimal latitude and longitude. Choose a location and fetch a forecast, replay a past date using archived forecasts, or try three built-in samples. The illustration responds to the forecast score. The forecast details show the weather-model breakdown, GFS profile coverage, comparisons with v0.2 and v0.1, and a JSON download.
 
-Location suggestions appear after three characters. The date buttons cover yesterday, today, and the next two days in IST. Choosing a sunset that has already passed opens its archived forecast. Use **Past dates** for older evenings.
+Location suggestions appear after three characters. Choose **Save** beside the current location to add a city or coordinates to **Favourites** in this browser. Select a favourite to return to it without searching. Choose **Saved** to remove the selected location. Clearing site data also clears favourites.
+
+The date buttons cover yesterday, today, and the next two days in IST. Choosing a sunset that has already passed opens its archived forecast. Use **Past dates** for older evenings.
 
 [Open Saanjh](https://lastlight.aayushbindal.me/)
 
