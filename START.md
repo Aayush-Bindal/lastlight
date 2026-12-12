@@ -24,7 +24,7 @@ From sunset_model run:
     python sunset.py demo
     python -m unittest
 
-The model's training, replay and audit remain available in Python. The web app uses the same v0.2 weather score. Browser export is JSON for inspection. Python's training still uses its own snapshots and rating records. See the research roadmap for the proposed field test.
+The web app uses the same v0.2 weather score. From 15 minutes after sunset you can rate the evening, optionally add a photo colour summary or skip it. Choose **Download observations for this location** to contribute ratings and matching live forecasts. The [import and evaluation guide](README.md#evaluate-shared-observations) explains how to use them with Python. The separate forecast download is for inspection.
 
     node verify_browser.mjs
 

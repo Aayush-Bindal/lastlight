@@ -1,6 +1,6 @@
-const cacheName='lastlight-location-10';
+const cacheName='saanjh-feedback-11';
 const files=['./','./index.html','./app.webmanifest','./punjab.webp','./icon-192.png','./icon-512.png',
-  './app.mjs','./model.mjs','./weather.mjs'];
+  './app.mjs','./model.mjs','./weather.mjs','./feedback.mjs'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(cacheName).then(c=>c.addAll(files))));
 self.addEventListener('activate',e=>e.waitUntil(Promise.all([
   self.clients.claim(),
@@ -8,6 +8,7 @@ self.addEventListener('activate',e=>e.waitUntil(Promise.all([
   caches.delete('lastlight-history-04'), caches.delete('lastlight-location-05'),
   caches.delete('lastlight-location-06'), caches.delete('lastlight-location-07'),
   caches.delete('lastlight-location-08'), caches.delete('lastlight-location-09'),
+  caches.delete('lastlight-location-10'),
 ])));
 self.addEventListener('fetch',e=>{
  if(e.request.method==='GET' && files.some(f=>new URL(f,self.registration.scope).href===e.request.url))

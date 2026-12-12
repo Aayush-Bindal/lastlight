@@ -175,7 +175,7 @@ export async function fetchForecast(day, point, { fetchData = fetch, clock = Dat
   }
   if (!Object.keys(models).length) throw new Error(warnings.join(' · '));
   if (airResult.status === 'rejected') warnings.push('CAMS: ' + airResult.reason.message);
-  const data = { models, windows, points, aod: airResult.status === 'fulfilled' ? airResult.value : null };
+  const data = { models, windows, points, run_utc: run, aod: airResult.status === 'fulfilled' ? airResult.value : null };
   const fetchedAt = clock();
   if (!replay && fetchedAt >= time) throw new Error('Sunset passed during the weather request. Select a later day.');
   return { version: modelVersion, kind: replay ? 'replay' : 'live', run, lead, day, point, time, bearing, fetchedAt, warnings, data,

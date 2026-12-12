@@ -117,6 +117,18 @@ nav{align-items:flex-start;flex-direction:column;padding:1rem 0 .82rem;gap:.45re
 #help p{margin-bottom:1.25rem}
 #status{display:inline-block;padding:.25rem .45rem;background:#142c43bd;border-radius:3px}
 #status:empty{display:none}
+#haze,#personal{font-size:.94rem;max-width:70ch}
+#haze:empty,#personal:empty{display:none}
+#feedback{border-top:1px solid var(--line);padding:1.35rem 0}
+#feedback h2{font-size:1.35rem;letter-spacing:-.03em}
+#feedback p{max-width:70ch;font-size:.95rem}
+#feedback .location-form{margin:1rem 0 .65rem;align-items:end;gap:.8rem}
+#feedback label{display:grid;gap:.4rem;font-size:.92rem;max-width:100%}
+#feedback input{max-width:17rem;width:100%;padding:.45rem}
+#feedback select{font-size:1rem}
+#feedback .link{border-bottom:1px solid currentColor;margin:.6rem 1rem 0 0}
+#feedbackStatus{color:var(--rust)}
+#rateReminder{color:var(--rust);font-size:.95rem;text-underline-offset:.2em}
 @media(max-width:660px){.location-form select{max-width:100%}#historyFields label{width:100%;justify-content:space-between}#status{font-size:.8rem}.location-form button{font-size:.9rem}}
 </style>
 </head>
@@ -146,6 +158,7 @@ nav{align-items:flex-start;flex-direction:column;padding:1rem 0 .82rem;gap:.45re
 </div>
 <button id="fetchButton">Fetch forecast</button>
 <button type="button" class="history-toggle" id="historyToggle" aria-expanded="false" aria-controls="historyFields">Past dates</button><span id="locationError" role="status"></span>
+<a id="rateReminder" href="#feedback" hidden></a>
 </form>
 <p hidden id="archiveNote">Replay uses archived weather forecasts available around the selected time, with a seven-hour allowance for publication. It estimates what Saanjh would have predicted. Actual sky colour may have differed. Two lead times can use the same forecast run and give the same score. Runs before 2 April 2026 use ECMWF alone and may be historical simulations.</p>
 <div aria-live="polite">
@@ -155,7 +168,7 @@ nav{align-items:flex-start;flex-direction:column;padding:1rem 0 .82rem;gap:.45re
 </div>
 <section class="report" aria-label="Sunset outlook">
 <div><span class="label">Colour score</span><div class="scoreline"><div id="score">—</div><span>/ 100</span></div><div class="meter"></div></div>
-<div class="summary"><h2 id="title">Forecast ready to request.</h2><p id="copy"></p></div>
+<div class="summary"><h2 id="title">Forecast ready to request.</h2><p id="copy"></p><p id="haze"></p><p id="personal"></p></div>
 <div class="look"><svg viewBox="0 0 100 100" fill="none" aria-hidden="true">
 <circle cx="50" cy="50" r="42" stroke="#bcc0bc" stroke-dasharray="1.2 2.465"/>
 <path d="M8 50h7m70 0h7M50 85v7" stroke="currentColor" stroke-width="1.5"/>
@@ -169,6 +182,27 @@ nav{align-items:flex-start;flex-direction:column;padding:1rem 0 .82rem;gap:.45re
 <div class="ticks"><div><b id="early">—</b>30 min before</div><div><b id="middle">—</b>Sunset</div><div><b id="late">—</b>30 min after</div></div>
 </section>
 </div>
+<section id="feedback" hidden aria-labelledby="feedbackTitle" tabindex="-1">
+<h2 id="feedbackTitle"></h2>
+<p id="feedbackHint"></p>
+<form id="feedbackForm" class="location-form">
+<label>How was the sunset?
+<select required id="stars">
+<option value="">Choose a rating</option><option value="1">1 · Dull or overcast</option><option value="2">2 · Little colour</option>
+<option value="3">3 · Pleasant but routine</option><option value="4">4 · Worth stepping out</option><option value="5">5 · Exceptional</option>
+</select></label>
+<label>What stood out?
+<select id="skyType"><option value="unsure">Unsure</option><option value="clouds">Glowing clouds</option><option value="horizon">Warm horizon</option><option value="muted">Little colour</option></select></label>
+<label>Sky photo (optional)<input id="skyPhoto" type="file" accept="image/jpeg,image/png,image/webp"></label>
+<button type="submit" id="saveRating">Save rating</button>
+<button type="button" class="history-toggle" id="skipRating">Missed it or view blocked</button>
+</form>
+<p id="feedbackPrivacy">Saved on this device. For a useful colour sample, choose an unfiltered photo facing the sunset with mostly sky in frame. Only two colour measurements are saved.</p>
+<p id="feedbackStatus" role="status"></p>
+<button type="button" class="link" id="editRating" hidden>Edit observation</button>
+<button type="button" class="link" id="exportRatings" hidden>Download observations for this location</button>
+<p id="exportNotice" hidden>Includes this location’s coordinates, ratings, photo summaries and saved weather. Share the JSON only if you want to contribute it.</p>
+</section>
 <details><summary>Forecast details</summary><p id="details"></p><button id="saveForecast" type="button" hidden>Download forecast data</button></details>
 <details id="help"><summary>How is the score calculated?</summary>
 <h3>Where will the light travel?</h3>
@@ -181,7 +215,8 @@ nav{align-items:flex-start;flex-direction:column;padding:1rem 0 .82rem;gap:.45re
 <p>Live forecasts use CAMS haze data when available. Replays use a fixed haze allowance. Open-Meteo receives place searches and forecast coordinates. The landscape is an illustration.</p>
 <button id="sampleMode" type="button" aria-pressed="false">Try sample forecasts</button></details>
 <details><summary>How will predictions improve?</summary>
-<p>We plan to pair forecasts with after-sunset ratings across India, including ordinary and overcast evenings. Optional, time-checked photos could help distinguish a glowing cloud layer from a clear orange horizon.</p>
+<p>Rate the sky you saw, including ordinary and overcast evenings. Saanjh pairs your rating with forecasts saved before sunset. Missed evenings and blocked views are skipped. Your photo can help describe the colour, but your rating decides whether it was worth going out.</p>
+<p>After enough rated evenings, Saanjh checks whether a personal estimate at this location would have beaten the original estimate on later dates. If so, you’ll see it alongside the colour score. Your observations stay in this browser until you choose to share a download.</p>
 <p>We will test whether checking either side of the sun catches gaps in patchy clouds and whether recent satellite cloud observations improve the last 45 minutes. A small model could then learn which weather patterns matter most across regions and seasons.</p>
 <p>We will test changes on later dates and in places held out of training. With the same number of recommendations, do we catch more worthwhile evenings and send fewer people out for dull skies?</p></details>
 <footer><span id="dateFoot"></span><span><a href="https://open-meteo.com/">Weather by Open-Meteo</a> · ECMWF, NOAA &amp; Copernicus CAMS · <a href="https://www.geonames.org/">Locations by GeoNames</a></span></footer>

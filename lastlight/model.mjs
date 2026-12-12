@@ -160,7 +160,7 @@ export function forecast(data, bearing) {
   if (average('clear') > average('glow')) reasons.push('A warm horizon is more likely than colourful clouds.');
   if (mean(local.map(x => localFactors(x, aod).haze)) > .55) reasons.push('Haze may reduce colour.');
   if (mean(local.map(x => localFactors(x, aod).rain)) > .35) reasons.push('Rain is forecast around sunset.');
-  if (aod == null) reasons.push('Aerosol data unavailable.');
+  if (aod == null && !data.run_utc) reasons.push('CAMS unavailable. Using a fixed haze allowance.');
   return {
     index, legacy_index: score(legacyMean), verdict: outlook, phases, reasons,
     model_indices: Object.fromEntries(names.map((name, i) => [name, score(values[i])])),

@@ -8,7 +8,7 @@ const asset = (name, type) => {
   return `data:${type};base64,${base64}`;
 };
 
-const modules = ['model.mjs', 'weather.mjs', 'app.mjs'].map(name =>
+const modules = ['model.mjs', 'weather.mjs', 'feedback.mjs', 'app.mjs'].map(name =>
   readText(new URL(name, pwa))
     .replace(/^import [^\n]+\n/gm, '')
     .replace(/^export /gm, '')

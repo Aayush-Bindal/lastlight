@@ -1,7 +1,9 @@
 import { modelVersion, sunset } from './model.mjs';
+import { setupFeedback, retainForecast, personalMessage } from './feedback.mjs';
 import { fetchForecast, indiaDay, readCoordinate, providers, sites, searchLocations } from './weather.mjs';
 
 const byId = id => document.getElementById(id);
+const showFeedback = setupFeedback(byId, downloadJSON);
 const buttons = [...document.querySelectorAll('.dates button')];
 const live = byId('liveMode');
 const sample = byId('sampleMode');
@@ -134,8 +136,15 @@ function drawForecast(result, cached = false, stale = false) {
   document.body.dataset.day = 'forecast';
   document.body.style.setProperty('--sky-saturation', 0.35 + 0.75 * colour);
   document.body.style.setProperty('--sky-brightness', 0.78 + 0.26 * colour);
-  drawScore(rounded, labels[result.verdict], result.reasons.slice(0, 3).join(' ')
+  // Old cached replays could report an outage even though they never requested CAMS.
+  const reasons = result.reasons.filter(r => !['Aerosol data unavailable.',
+    'CAMS unavailable. Using a fixed haze allowance.'].includes(r));
+  drawScore(rounded, labels[result.verdict], reasons.slice(0, 3).join(' ')
     || 'The available weather models show some potential for colour.');
+  text('haze', result.kind === 'replay' ? 'Replay uses a fixed haze allowance.'
+    : Number.isFinite(result.data?.aod) ? 'CAMS aerosol optical depth at sunset (550 nm) · ' + result.data.aod.toFixed(3)
+    : 'CAMS unavailable. Using a fixed haze allowance.');
+  text('personal', personalMessage(result));
   text('status', (stale ? 'Last saved · ' : cached ? 'Cached · ' : 'Fetched · ') + formatTime(result.fetchedAt) + ' IST');
   if (result.kind === 'replay') {
     text('status', 'Replay / ' + result.lead + ' min before');
@@ -168,6 +177,11 @@ function savedForecast(key) {
 function remember(key, result) {
   requestMemo.set(key, result);
   try {
+    retainForecast(result);
+  } catch {
+    // Feedback storage is optional. Still try to cache the forecast.
+  }
+  try {
     localStorage.setItem(key, JSON.stringify(result));
     for (const oldKey of Object.keys(localStorage)) {
       if (!oldKey.startsWith(storagePrefix) || oldKey === key) continue;
@@ -194,6 +208,9 @@ async function render({ fetchWeather = true } = {}) {
     selected = 0;
   }
   drawHeader();
+  text('haze', '');
+  text('personal', '');
+  showFeedback(point, locationName, mode === 'sample');
   if (mode === 'sample') {
     drawSample();
     return;
@@ -204,7 +221,8 @@ async function render({ fetchWeather = true } = {}) {
   drawGeometry(solar.time, solar.bearing);
   const key = storagePrefix + [modelVersion, replay ? 'replay-' + lead + '-' + day : day, ...point].join('/');
   const saved = savedForecast(key);
-  const maxAge = solar.time - now < 60 * 60_000 ? 30 * 60_000 : 3 * 60 * 60_000;
+  const maxAge = !replay && saved?.data?.aod == null ? 15 * 60_000
+    : solar.time - now < 60 * 60_000 ? 30 * 60_000 : 3 * 60 * 60_000;
   if (saved && now - saved.fetchedAt < maxAge) {
     drawForecast(saved, true);
     return;
@@ -219,7 +237,8 @@ async function render({ fetchWeather = true } = {}) {
     text('status', '');
     return;
   }
-  drawScore(null, 'Checking the sky.', 'Fetching cloud layers and haze for the selected evening.');
+  drawScore(null, 'Checking the sky.', replay ? 'Fetching archived cloud layers. Replay uses a fixed haze allowance.'
+    : 'Fetching cloud layers and haze for the selected evening.');
   text('status', replay ? 'Loading replay' : 'Loading forecast');
   if (!inFlight.has(key)) {
     const pending = fetchForecast(day, point, { lead }).then(result => {
@@ -401,14 +420,16 @@ byId('about').addEventListener('click', () => {
   info.open = true;
   info.querySelector('summary').focus();
 });
-byId('saveForecast').addEventListener('click', () => {
-  if (!displayedForecast) return;
-  const url = URL.createObjectURL(new Blob([JSON.stringify(displayedForecast, null, 2)], { type: 'application/json' }));
+function downloadJSON(value, filename) {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(value, null, 2)], { type: 'application/json' }));
   const link = document.createElement('a');
   link.href = url;
-  link.download = 'saanjh-' + displayedForecast.day + '.json';
+  link.download = filename;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+byId('saveForecast').addEventListener('click', () => {
+  if (displayedForecast) downloadJSON(displayedForecast, 'saanjh-' + displayedForecast.day + '.json');
 });
 
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {

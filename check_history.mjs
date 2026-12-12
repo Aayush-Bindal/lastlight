@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { forecast, samplePoints, sunset } from './lastlight/model.mjs';
 import { fetchForecast, readCoordinate, sites, upcomingDays } from './lastlight/weather.mjs';
+import { personalOutlook, retainForecast } from './lastlight/feedback.mjs';
 
 const fixtures = spawnSync('python', ['-B', '-c', `
 import json, random
@@ -74,12 +75,15 @@ const full = await fetchForecast('2026-12-11', point, { fetchData: providerRespo
 assert.equal(full.phases.length, 3);
 assert.equal(Object.keys(full.model_indices).length, 2);
 assert.ok(full.index >= 65);
+assert.ok(Math.abs(full.data.aod - .3) < 1e-10);
+assert.ok(forecast({ ...full.data, aod: 1.8 }, full.bearing).index < full.index);
 const partial = await fetchForecast('2026-12-11', point, {
   fetchData: url => providerResponse(url, { broken: true }), clock: fixedClock,
 });
 assert.equal(Object.keys(partial.model_indices).length, 1);
 assert.equal(partial.data.aod, null);
 assert.equal(partial.warnings.length, 2);
+assert.match(partial.reasons.join(' '), /CAMS unavailable/);
 await assert.rejects(fetchForecast('2026-12-11', point, {
   fetchData: url => providerResponse(url, { limited: true }), clock: fixedClock,
 }), /rate limit/);
@@ -179,6 +183,7 @@ assert.equal(elements.locationHeading.textContent, 'Sunset in Patiala');
 elements.locationForm.listeners.submit(submit);
 await flush();
 assert.equal(elements.score.textContent, full.index);
+assert.match(elements.haze.textContent, /CAMS.*0\.300/);
 assert.equal(calls, 6);
 elements.locationForm.listeners.submit(submit);
 await flush();
@@ -190,6 +195,8 @@ assert.equal(elements.help.open, false);
 assert.equal(elements.locationPicker.hidden, true);
 assert.equal(elements.score.textContent, 78);
 assert.equal(elements.status.textContent, 'Sample data');
+assert.equal(elements.feedback.hidden, true);
+assert.equal(elements.haze.textContent, '');
 assert.equal(localStorage.getItem('lastlight-location'), savedPatiala);
 buttons[1].listeners.click();
 assert.equal(elements.score.textContent, 28);
@@ -249,8 +256,104 @@ buttons[1].listeners.click();
 await flush();
 assert.equal(elements.historyDay.value,'2026-12-11');
 assert.match(elements.status.textContent,/Replay/);
+assert.match(elements.haze.textContent,/Replay uses a fixed haze/);
+assert.doesNotMatch(elements.copy.textContent,/unavailable|CAMS/);
+assert.match(elements.feedbackTitle.textContent, /Patiala.*11 Dec/);
+assert.equal(elements.rateReminder.hidden, false);
+assert.match(elements.feedbackHint.textContent, /pre-sunset forecast is saved/);
+const observationKey = 'saanjh-evening/30.34,76.387/2026-12-11';
+const readRating = () => JSON.parse(localStorage.getItem(observationKey));
+await elements.skipRating.listeners.click();
+assert.equal(elements.rateReminder.hidden, true);
+assert.equal(readRating().stars, null);
+assert.equal(elements.exportRatings.hidden, true);
+elements.editRating.listeners.click();
+elements.stars.value = '4';
+elements.skyType.value = 'clouds';
+let closed = false;
+globalThis.createImageBitmap = async () => ({ close() { closed = true; } });
+document.createElement = () => ({ getContext: () => ({
+  drawImage() {}, getImageData: () => ({ data: new Uint8ClampedArray([255, 80, 0, 255, 0, 0, 0, 255]) }),
+}) });
+elements.skyPhoto.files = [{ name: 'private.jpg', type: 'image/jpeg', size: 100 }];
+await elements.feedbackForm.listeners.submit(submit);
+assert.ok(closed);
+assert.equal(readRating().stars, 4);
+assert.equal(readRating().forecasts.length, 1);
+assert.equal(readRating().forecasts[0].fetchedAt, now);
+assert.equal(readRating().forecasts[0].kind, 'live');
+assert.deepEqual(readRating().photo, { warmFraction: 1, meanSaturation: 1 });
+assert.doesNotMatch(localStorage.getItem(observationKey), /private.jpg/);
+assert.equal(elements.exportRatings.hidden, false);
+assert.equal(elements.feedbackForm.hidden, true);
+let download;
+URL.createObjectURL = blob => { download = blob; return 'blob:test'; };
+document.createElement = () => ({ click() {} });
+elements.exportRatings.listeners.click();
+const downloaded = await download.text();
+assert.deepEqual(JSON.parse(downloaded).entries, [readRating()]);
 globalThis.fetch=providerResponse;
 elements.historyToggle.listeners.click();
 await flush();
 assert.doesNotMatch(elements.status.textContent,/Replay/);
 console.log('Replay passed');
+
+const imported = spawnSync('python', ['-B', '-c', `
+import json, sys, copy
+from datetime import datetime
+from feedback import import_feedback
+from records import connect, dataset
+from learn import audit_scores
+bundle = json.load(sys.stdin)
+db = connect(":memory:")
+now = datetime.fromisoformat("2026-12-12T10:00:00+05:30")
+def load(b):
+    return import_feedback(db, b, "test", now)
+for field, value in (("kind", "replay"), ("fetchedAt", bundle["entries"][0]["observedAt"]),
+                     ("index", 0), ("point", [25, 78])):
+    invalid = copy.deepcopy(bundle)
+    invalid["entries"][0]["forecasts"][0][field] = value
+    try:
+        load(invalid)
+        raise AssertionError(field)
+    except ValueError:
+        pass
+    assert db.execute("SELECT count(*) FROM ratings").fetchone()[0] == 0
+assert load(bundle) == (1, 1) and load(bundle) == (0, 0)
+rows = dataset(db, 180, compare_haze=True)
+assert len(rows)==1 and rows[0]["y"]==1 and "photo" not in rows[0]["f"]
+assert not dataset(db, 45) and not dataset(db, 180, "replay")
+aerosol = audit_scores(rows)["aerosol"]
+assert aerosol["paired_events"]==1 and aerosol["cams"]["brier"] != aerosol["fixed"]["brier"]
+assert tuple(db.execute("SELECT sky,warm_fraction,saturation FROM observation_details").fetchone())==("clouds",1,1)
+`], { cwd: 'sunset_model', encoding: 'utf8', input: downloaded });
+assert.equal(imported.status, 0, imported.stderr);
+console.log('After-sunset rating, local photo summary, export, Python import and paired aerosol audit passed');
+
+const later = { ...full, day: '2026-12-12', time: full.time + 86400000 };
+for (const minutes of [430, 239, 200, 60, 15]) {
+  retainForecast({ ...later, fetchedAt: later.time - minutes * 60000 });
+}
+const retained = JSON.parse(localStorage.getItem(observationKey.replace('11', '12'))).forecasts;
+assert.deepEqual(retained.map(f => (f.time - f.fetchedAt) / 60000), [15, 60, 200, 430]);
+
+// Synthetic outcomes exercise the validation gate. They are never saved as real ratings.
+const history = Array.from({ length: 40 }, (_, i) => {
+  const elapsed = (40 - i) * 86400000;
+  const time = full.time - elapsed;
+  const day = new Date(time).toISOString().slice(0, 10);
+  return { day, point, observedAt: time + 3600000, stars: i % 4 ? 4 : 2,
+    forecasts: [{ ...full, time, day, fetchedAt: now - elapsed, index: 30 }] };
+});
+const current = { ...full, index: 30 };
+assert.equal(personalOutlook(current, history.slice(0, 34)), null);
+assert.equal(personalOutlook(current, history.map(e => ({ ...e, stars: 5 }))), null);
+assert.equal(personalOutlook(current, history.map(e => ({ ...e, observedAt: now - 1 }))), null);
+assert.equal(personalOutlook({ ...current, kind: 'replay' }, history), null);
+assert.equal(personalOutlook({ ...current, fetchedAt: full.time - 1200000 }, history), null);
+assert.equal(personalOutlook({ ...current, point: sites['New Delhi'] }, history), null);
+assert.ok(personalOutlook(current, history).estimate > .5);
+// At a perfect 50/50 frequency the correction chases the preceding outcome.
+assert.equal(personalOutlook(current, history.map((e, i) => ({ ...e, stars: i % 2 ? 4 : 2,
+  forecasts: [{ ...e.forecasts[0], index: 50 }] }))), null);
+console.log('Decision times, personal prediction and date-ordered safeguards passed');

@@ -2,7 +2,7 @@
 
 A local research model for the question “Is this sunset worth going out for?” It runs on Python 3.10+ using the standard library. Tested with Python 3.12 on Windows. No GPU, payment, trial, account, camera or OpenAI API required.
 
-**Current state.** A hand-designed weather score is ready for experiments. The optional logistic model has no fitted Indian weights yet. Weather downloads could not be verified in the development environment because DNS failed. Tests use offline weather fixtures. No India-wide accuracy result is available.
+The hand-designed weather score is ready for experiments. The optional logistic model has no published fitted Indian weights yet. Tests use offline weather fixtures. No India-wide accuracy result is available. See [browser feedback and evaluation](../README.md#learn-from-real-sunsets) to import shared observations and compare CAMS with fixed haze.
 
 ## Upgrading and checking 9 December
 
@@ -38,7 +38,7 @@ The demo runs offline. To fetch weather for the next sunset, use either a listed
     python sunset.py pilot
     python sunset.py status
 
-The pilot requests the next sunset at each of 12 sites. It runs once when invoked. After sunset it targets the next day. Each site uses its own local sunset time. A cached forecast lasts up to three hours with a refresh available during the final hour. Repeated calls can receive the same upstream model run. No background service is installed.
+The pilot requests the next sunset at each of 12 sites. It runs once when invoked. After sunset it targets the next day. Each site uses its own local sunset time. A cached forecast lasts up to three hours with a refresh available during the final hour. Missing aerosol data shortens the cache lifetime to 15 minutes. Repeated calls can receive the same upstream model run. No background service is installed.
 
 A score of 70 is a relative colour index, not a 70% chance. The initial cutoffs of 36 and 65 are hypotheses. Large differences between the weather models trigger an explicit warning. If only one model is available, the program warns and uses it. Missing cloud layers cannot silently produce a clear-sky forecast.
 
@@ -104,7 +104,7 @@ The candidate adds an L2-regularised logistic correction to the fixed baseline l
 
 ## Verification and attribution
 
-34 offline tests cover geometry, weather parsing, missing values, cache behaviour, archiving, labels, city and date splits, training and JSON export. The year sweep checks 4,380 city-days for plausible times and directions. Independent reference checks use rounded [Timeanddate city tables](https://www.timeanddate.com/sun/india/patiala?month=12&year=2026) for 10 December 2026. Maximum differences at the 12 sites were 78 seconds and 0.52 degrees. These are geometry checks only.
+Offline tests cover geometry, weather parsing, missing values, cache behaviour, archiving, labels, city and date splits, training and JSON export. The year sweep checks 4,380 city-days for plausible times and directions. Independent reference checks use rounded [Timeanddate city tables](https://www.timeanddate.com/sun/india/patiala?month=12&year=2026) for 10 December 2026. Maximum differences at the 12 sites were 78 seconds and 0.52 degrees. These are geometry checks only.
 
 The offline demo uses local forecast cloud percentages and rain from MET Norway (CC BY 4.0) via Astronight for [New Delhi](https://astronight.app/stargazing-forecast/india/new-delhi) at 5 pm on 13 November 2026 and [Mumbai](https://astronight.app/stargazing-forecast/india/mumbai) at 6 pm on 10 November 2026, using the hours printed on the forecast tables. Relative humidity and distant clouds are hypothetical. The display is a sensitivity test, not a historical reconstruction. No demo data enters training.
 
