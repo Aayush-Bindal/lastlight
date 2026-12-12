@@ -154,27 +154,21 @@ export function setupFeedback(get, download) {
     photo.focus();
   });
 
-  function show(point, name, sampleMode) {
+  function show(point, name, day) {
     clearTimeout(timer);
-    panel.hidden = true;
-    if (sampleMode) {
+    const target = day ? sunset(day, ...point).time : null;
+    const now = Date.now();
+    if (target === null || now < target) {
+      panel.hidden = true;
       reminder.hidden = true;
       active = null;
+      if (target !== null && typeof window !== 'undefined') {
+        timer = setTimeout(() => show(point, name, day), target - now);
+      }
       return;
     }
-    const now = Date.now();
-    const today = indiaDay(now);
-    const ready = sunset(today, ...point).time + 15 * 60_000;
-    const day = now >= ready ? today : indiaDay(now - 24 * hourMs);
-    const target = sunset(day, ...point).time;
-    const tomorrow = indiaDay(now + 24 * hourMs);
-    const next = now < ready ? ready : sunset(tomorrow, ...point).time + 15 * 60_000;
-    if (typeof window !== 'undefined') timer = setTimeout(() => show(point, name, false), next - now + 100);
     const key = eveningKey(point, day);
-    if (active?.key === key) {
-      panel.hidden = false;
-      return;
-    }
+    if (active?.key === key && active.name === name) return;
     active = { key, point, day, name };
     reminder.hidden = true;
     const label = name === 'Custom coordinates' ? point.join(', ') : name;
@@ -202,7 +196,7 @@ export function setupFeedback(get, download) {
       if (entry.stars) ratings.value = String(entry.stars);
       get('skyType').value = entry.skyType || 'unsure';
       const saved = Boolean(entry.observedAt);
-      reminder.hidden = saved || (day !== today && !entry.forecasts.length);
+      reminder.hidden = saved;
       reminder.textContent = 'Rate the ' + date.format(target) + ' sunset ↓';
       form.hidden = saved;
       get('editRating').hidden = !saved;
@@ -238,7 +232,7 @@ export function setupFeedback(get, download) {
       if (latest.forecasts.length) entry.forecasts = latest.forecasts;
       localStorage.setItem(current.key, JSON.stringify(entry));
       active = null;
-      show(current.point, current.name, false);
+      show(current.point, current.name, current.day);
     } catch {
       status.textContent = 'Could not save. Check available browser storage and try again.';
     } finally {

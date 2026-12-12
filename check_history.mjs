@@ -221,6 +221,8 @@ await flush();
 assert.equal(calls, 0);
 assert.equal(elements.locationHeading.textContent, 'Sunset in New Delhi');
 assert.match(elements.time.textContent, /^\d/);
+assert.equal(elements.feedback.hidden, true);
+assert.equal(elements.rateReminder.hidden, true);
 assert.deepEqual(buttons.map(button => button.textContent),
   ['Thu 10 Dec', 'Fri 11 Dec', 'Sat 12 Dec', 'Sun 13 Dec']);
 elements.locationForm.listeners.submit(submit);
@@ -364,6 +366,17 @@ buttons[0].listeners.click();
 await flush();
 assert.match(elements.status.textContent,/Replay/);
 assert.equal(elements.historyDay.value,'2026-12-10');
+assert.match(elements.feedbackTitle.textContent, /10 Dec/);
+assert.equal(elements.feedbackForm.hidden, false);
+assert.equal(elements.rateReminder.hidden, false);
+elements.historyDay.validity = { valid: true };
+elements.historyDay.value = '2026-12-09';
+const beforeDateChange = archivedCalls.length;
+elements.historyDay.listeners.change();
+assert.match(elements.feedbackTitle.textContent, /9 Dec/);
+assert.equal(elements.feedbackForm.hidden, false);
+assert.match(elements.title.textContent, /Ready to replay/);
+assert.equal(archivedCalls.length, beforeDateChange);
 for(const [date,lead,expected,count] of [
  ['2026-12-09',180,'2026-12-09T00:00',3],
  ['2026-12-09',360,'2026-12-08T18:00',3],
@@ -376,10 +389,12 @@ for(const [date,lead,expected,count] of [
  elements.locationForm.listeners.submit(submit);
  await flush();
  assert.match(elements.status.textContent,/Replay/);
+ assert.match(elements.feedbackTitle.textContent, /9 Dec/);
+ assert.equal(elements.feedback.hidden, false);
  assert.equal(archivedCalls.length-before,count);
  if(count) assert.equal(archivedCalls.at(-1),expected);
 }
-clock = Date.parse('2026-12-11T19:00:00+05:30');
+clock = sunset('2026-12-11', ...point).time;
 buttons[1].listeners.click();
 await flush();
 assert.equal(elements.historyDay.value,'2026-12-11');
@@ -387,6 +402,7 @@ assert.match(elements.status.textContent,/Replay/);
 assert.match(elements.haze.textContent,/Replay uses a fixed haze/);
 assert.doesNotMatch(elements.copy.textContent,/unavailable|CAMS/);
 assert.match(elements.feedbackTitle.textContent, /30\.34, 76\.387.*11 Dec/);
+assert.equal(elements.feedback.hidden, false);
 assert.equal(elements.rateReminder.hidden, false);
 assert.match(elements.feedbackHint.textContent, /saved forecast/);
 const observationKey = 'saanjh-evening/30.34,76.387/2026-12-11';
@@ -407,6 +423,7 @@ elements.skyPhoto.files = [{ name: 'private.jpg', type: 'image/jpeg', size: 100 
 await elements.feedbackForm.listeners.submit(submit);
 assert.ok(closed);
 assert.equal(readRating().stars, 4);
+assert.equal(readRating().observedAt, sunset('2026-12-11', ...point).time);
 assert.equal(readRating().forecasts.length, 1);
 assert.equal(readRating().forecasts[0].fetchedAt, now);
 assert.equal(readRating().forecasts[0].kind, 'live');
@@ -420,10 +437,25 @@ document.createElement = () => ({ click() {} });
 elements.exportRatings.listeners.click();
 const downloaded = await download.text();
 assert.deepEqual(JSON.parse(downloaded).entries, [readRating()]);
+elements.historyDay.value = '2026-12-09';
+elements.historyDay.listeners.change();
+assert.equal(elements.feedbackForm.hidden, false);
+ratings.value = '2';
+await elements.feedbackForm.listeners.submit(submit);
+assert.match(elements.feedbackTitle.textContent, /9 Dec/);
+assert.equal(JSON.parse(localStorage.getItem(observationKey.replace('12-11', '12-09'))).stars, 2);
+assert.equal(readRating().stars, 4);
+clock = sunset('2026-12-12', ...point).time + 1;
+elements.historyDay.value = '2026-12-12';
+elements.historyDay.listeners.change();
+assert.match(elements.feedbackTitle.textContent, /12 Dec/);
+assert.equal(elements.feedbackForm.hidden, false);
 globalThis.fetch=providerResponse;
-elements.historyToggle.listeners.click();
+buttons[2].listeners.click();
 await flush();
 assert.doesNotMatch(elements.status.textContent,/Replay/);
+assert.equal(elements.feedback.hidden, true);
+assert.equal(elements.rateReminder.hidden, true);
 console.log('Replay passed');
 
 const imported = spawnSync('python', ['-B', '-c', `
@@ -448,6 +480,13 @@ for field, value in (("kind", "replay"), ("fetchedAt", bundle["entries"][0]["obs
     except ValueError:
         pass
     assert db.execute("SELECT count(*) FROM ratings").fetchone()[0] == 0
+early = copy.deepcopy(bundle)
+early["entries"][0]["observedAt"] -= 1
+try:
+    load(early)
+    raise AssertionError("Ratings before sunset should be rejected")
+except ValueError:
+    pass
 assert load(bundle) == (1, 1) and load(bundle) == (0, 0)
 for version, fixture, key in (("india-0.2", previous, "v02_index"), ("india-0.3", profiled, "v03_index")):
     old = copy.deepcopy(bundle)

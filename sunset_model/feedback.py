@@ -111,7 +111,7 @@ def import_feedback(db, bundle, observer, now=None):
             site = site_key(f"{point[0]},{point[1]}")
             day = date.fromisoformat(entry["day"])
             target, bearing = sunset(day, *point)
-            observed = bounded(entry["observedAt"], (target.timestamp()+900)*1000, latest)
+            observed = bounded(entry["observedAt"], target.timestamp()*1000, latest)
             key = site, day.isoformat(), observer
             stars = entry["stars"]
             require(type(stars) is int and 1 <= stars <= 5, "Expected 1-5 stars")

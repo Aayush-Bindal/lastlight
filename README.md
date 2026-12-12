@@ -31,7 +31,7 @@ python sunset.py replay patiala 2026-12-09 --lead 180
 
 ## Learn from real sunsets
 
-Fetch a live forecast before sunset. From 15 minutes after sunset, the page asks how the sky looked at the selected location. The prompt stays available until the next evening's prompt opens. It works while the page is open or when you return. No push notifications are sent.
+Choose an evening to rate the sunset for that date and location. The form opens when sunset has passed and is available for dates you revisit. Fetch a live forecast before sunset if you want to pair it with your rating.
 
 Rate ordinary and cloudy evenings too. Choose **Missed it or view blocked** if you could not see the sky. A 4 or 5 means the evening was worth going out for. Glowing clouds and a warm horizon are recorded separately. An optional JPEG, PNG or WebP contributes the fraction of warm pixels and average saturation from the upper three quarters of the frame. Camera settings, buildings and filters can distort these values. Only the human rating supplies the training label.
 

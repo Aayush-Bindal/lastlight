@@ -24,7 +24,7 @@ From sunset_model run:
     python sunset.py demo
     python -m unittest
 
-The web app uses the same v0.4 weather score. From 15 minutes after sunset you can rate the evening, optionally add a photo colour summary or skip it. Choose **Download observations for this location** to contribute ratings and matching live forecasts. The [import and evaluation guide](README.md#evaluate-shared-observations) explains how to use them with Python. The separate forecast download is for inspection.
+The web app uses the same v0.4 weather score. After sunset you can rate the selected evening, optionally add a photo colour summary or skip it. Choose **Download observations for this location** to contribute ratings and matching live forecasts. The [import and evaluation guide](README.md#evaluate-shared-observations) explains how to use them with Python. The separate forecast download is for inspection.
 
     node check_history.mjs
 

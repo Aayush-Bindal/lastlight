@@ -281,13 +281,13 @@ async function render({ fetchWeather = true } = {}) {
   text('haze', '');
   text('personal', '');
   text('skyAdvice', '');
-  showFeedback(point, locationName, mode === 'sample');
+  const day = days[selected];
+  showFeedback(point, locationName, mode === 'sample' ? null : day);
   if (mode === 'sample') {
     drawSample();
     return;
   }
   document.body.dataset.day = 0;
-  const day = days[selected];
   const solar = sunset(day, ...point);
   drawGeometry(solar.time, solar.bearing);
   const key = storagePrefix + [modelVersion, replay ? 'replay-' + lead + '-' + day : day, ...point].join('/');
@@ -442,6 +442,11 @@ historyToggle.addEventListener('click', () => {
   mode = 'replay';
   text('locationError', '');
   render();
+});
+historyDay.addEventListener('change', () => {
+  if (mode !== 'replay' || !historyDay.validity.valid || !historyDay.value) return;
+  text('locationError', '');
+  render({ fetchWeather: false });
 });
 locationForm.addEventListener('submit', event => {
   event.preventDefault();
