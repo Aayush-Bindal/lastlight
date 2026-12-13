@@ -8,7 +8,7 @@ const asset = (name, type) => {
   return `data:${type};base64,${base64}`;
 };
 
-const modules = ['model.mjs', 'weather.mjs', 'feedback.mjs', 'app.mjs'].map(name =>
+const modules = ['model.mjs', 'weather.mjs', 'outlook.mjs', 'feedback.mjs', 'app.mjs'].map(name =>
   readText(new URL(name, pwa))
     .replace(/^import [^\n]+\n/gm, '')
     .replace(/^export /gm, '')
@@ -16,6 +16,7 @@ const modules = ['model.mjs', 'weather.mjs', 'feedback.mjs', 'app.mjs'].map(name
 );
 
 const html = readText(new URL('index.html', pwa))
+  .replaceAll('href="sunset-in-', 'href="https://saanjh.aayushbindal.me/sunset-in-')
   .replace('<link rel="manifest" href="app.webmanifest">\n', '')
   .replaceAll('href="icon-192.png"', `href="${asset('icon-192.png', 'image/png')}"`)
   .replaceAll('src="punjab.webp"', `src="${asset('punjab.webp', 'image/webp')}"`)

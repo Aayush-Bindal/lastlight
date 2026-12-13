@@ -1,4 +1,5 @@
 import { modelVersion, sunset } from './model.mjs';
+import { outingAdvice } from './outlook.mjs';
 import { setupFeedback, retainForecast, personalMessage } from './feedback.mjs';
 import { fetchForecast, indiaDay, readCoordinate, providers, searchLocations } from './weather.mjs';
 
@@ -23,13 +24,6 @@ const examples = [
   { index: 28, time: 25, title: 'A quieter evening.', note: 'A low bank of cloud could hide the sun. Look for a thin strip of amber before it sets.' },
   { index: 54, time: 26, title: 'Keep an eye on the clouds.', note: 'Haze could mute the horizon. Breaks in the cloud may let some colour through.' },
 ];
-const labels = {
-  promising: 'Worth stepping out.',
-  possible: 'Some colour possible.',
-  muted: 'A quieter evening.',
-  'uncertain - check the sky': 'Keep an eye on the clouds.',
-  'mixed forecasts - worth checking': 'Mixed outlook.',
-};
 const clock = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit', hour12: true });
 const dayFormat = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short' });
 const requestMemo = new Map();
@@ -39,7 +33,11 @@ const storagePrefix = 'lastlight-forecast-';
 const locationKey = 'lastlight-location';
 const favouritesKey = 'saanjh-favourites';
 const favouriteToggle = byId('favouriteToggle');
-let { name: locationName, point } = validLocation(readStored(locationKey)) ??
+// A guide link selects its city for this visit without overwriting a preference.
+const guideCity = new URLSearchParams(globalThis.location?.search).get('city');
+const guide = guideCity ? [...document.querySelectorAll('[data-city]')].find(a => a.dataset.city === guideCity) : null;
+let { name: locationName, point } = (guide && { name: guide.textContent, point: readCoordinate(guide.dataset.point) }) ??
+  validLocation(readStored(locationKey)) ??
   { name: 'New Delhi', point: [28.614, 77.209] };
 let mode = 'live', selected = null;
 let days, shortcuts, generation = 0, displayedForecast;
@@ -188,6 +186,7 @@ function drawSample() {
   byId('saveForecast').hidden = true;
 }
 
+let adviceTimer;
 function drawForecast(result, cached = false, stale = false) {
   displayedForecast = result;
   const colour = Math.max(0, Math.min(result.index, 100)) / 100;
@@ -197,22 +196,26 @@ function drawForecast(result, cached = false, stale = false) {
   // Old cached replays could report an outage even though they never requested CAMS.
   const reasons = result.reasons.filter(r => !['Aerosol data unavailable.',
     'CAMS unavailable. Using a fixed haze allowance.'].includes(r));
-  drawScore(result.index, labels[result.verdict], reasons.slice(0, 3).join(' ')
-    || 'The available weather models show some potential for colour.');
+  const now = Date.now();
+  const summary = outingAdvice(result, now, stale, formatTime);
+  drawScore(result.index, summary.title, summary.note);
   text('haze', result.kind === 'replay' ? 'Replay uses a fixed haze allowance.'
     : Number.isFinite(result.data?.aod) ? 'CAMS aerosol optical depth at sunset (550 nm) · ' + result.data.aod.toFixed(3)
     : 'CAMS unavailable. Using a fixed haze allowance.');
   text('personal', personalMessage(result));
   const advice = [];
-  if (result.look) advice.push('Look about 45° to the ' + result.look + ' of sunset for brighter clouds.');
-  if (result.shift_sensitive) advice.push('A small shift in distant clouds could change the outlook. Check the horizon before heading out.');
+  const past = result.kind === 'replay' || now >= result.time;
+  if (result.look) advice.push(past ? 'The forecast favoured clouds to the ' + result.look + ' of sunset.'
+    : 'Look about 45° to the ' + result.look + ' of sunset for brighter clouds.');
+  if (result.shift_sensitive) advice.push('A small shift in distant clouds could change the outlook.');
   text('skyAdvice', advice.join(' '));
   text('status', result.kind === 'replay' ? 'Replay / ' + result.lead + ' min before'
     : (stale ? 'Last saved · ' : cached ? 'Cached · ' : 'Fetched · ') + formatTime(result.fetchedAt) + ' IST');
-  const strongest = result.phases.reduce((best, phase) => phase.index > best.index ? phase : best,
-    { index: -1, minutes: 0 });
-  text('windowText', strongest.index >= 36 ? 'Highest sampled score near ' +
-    formatTime(result.time + strongest.minutes * 60_000) : 'Solar times shown in IST');
+  text('windowText', summary.peak ? 'Highest sampled score near ' + formatTime(summary.peak) : 'Solar times shown in IST');
+  if (!past && typeof window !== 'undefined') {
+    const next = result.time - now > 900_000 ? result.time - 900_000 : result.time;
+    adviceTimer = setTimeout(() => drawForecast(result, cached, stale), next - now + 1);
+  }
   const modelScores = Object.entries(result.model_indices)
     .map(([name, score]) => providers[name] + ' ' + score + '/100');
   const phaseScores = result.phases.map(p => formatTime(result.time + p.minutes * 60_000) + ' ' + p.index + '/100');
@@ -228,7 +231,7 @@ function drawForecast(result, cached = false, stale = false) {
   text('details', [modelVersion, ...provenance, profiles, ...modelScores, ...phaseScores,
     'Complete side views from ' + result.wide_models + ' of ' + modelScores.length + ' models',
     ...position, 'v0.4 on the same inputs ' + result.v04_index + '/100', ...previous,
-    'v0.1 on the same inputs ' + result.legacy_index + '/100', ...result.warnings].join(' · '));
+    'v0.1 on the same inputs ' + result.legacy_index + '/100', ...reasons, ...result.warnings].join(' · '));
   byId('saveForecast').hidden = false;
 }
 
@@ -265,6 +268,7 @@ function remember(key, result) {
 }
 
 async function render({ fetchWeather = true } = {}) {
+  clearTimeout(adviceTimer);
   const current = ++generation;
   const now = Date.now();
   shortcuts = [-1, 0, 1, 2].map(offset => indiaDay(now + offset * 86_400_000));
@@ -350,6 +354,11 @@ function cancelLocationSearch() {
 }
 
 function chooseLocation(name, next) {
+  if (guide && location.search) {
+    const url = new URL(location.href);
+    url.searchParams.delete('city');
+    history.replaceState(null, '', url);
+  }
   if (next.some((value, index) => value !== point[index])) selected = null;
   point = next;
   locationName = name;

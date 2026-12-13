@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { forecast, samplePoints, sunset } from './lastlight/model.mjs';
 import { fetchForecast, readCoordinate } from './lastlight/weather.mjs';
 import { personalOutlook, retainForecast } from './lastlight/feedback.mjs';
+import { outingAdvice } from './lastlight/outlook.mjs';
 
 const fixtures = spawnSync('python', ['-B', '-c', `
 import json, random
@@ -95,6 +96,24 @@ const fixedHeights = await fetchForecast('2026-12-11', point, {
 });
 assert.equal(fixedHeights.profile_points, 0);
 assert.equal(full.version, 'india-0.5');
+const advice = (changes, stale = false, at = full.time - 3600000) =>
+  outingAdvice({ ...full, ...changes }, at, stale, ms => String((ms - full.time) / 60000));
+const bright = { index: 82, verdict: 'promising', reasons: ['High clouds could still catch light.'],
+  model_indices: { a: 84, b: 80 }, shift_sensitive: false,
+  phases: [{ minutes: -15, index: 62 }, { minutes: 0, index: 72 }, { minutes: 10, index: 88 }] };
+assert.equal(advice(bright).title, 'Worth stepping outside.');
+assert.match(advice(bright).note, /High clouds.*after sunset/);
+assert.equal(advice({ ...bright, index: 52, verdict: 'possible' }).title, 'Worth a quick look.');
+for (const changes of [{ model_indices: { a: 82 } }, { shift_sensitive: true },
+  { reasons: ['Rain is forecast around sunset.'] }, { phases: [bright.phases[1]] },
+  { model_indices: { a: 98, b: 66 } }, { verdict: 'uncertain - check the sky' }]) {
+  assert.equal(advice({ ...bright, ...changes }).title, 'Check the sky first.');
+}
+assert.match(advice(bright, true).note, /older forecast/);
+assert.doesNotMatch(advice({ ...bright, kind: 'replay' }).title, /stepping outside/);
+assert.doesNotMatch(advice(bright, false, full.time).title, /stepping outside/);
+assert.equal(advice({ ...bright, phases: [{ minutes: -15, index: 90 }, { minutes: 0, index: 47 },
+  { minutes: 10, index: 39 }] }, false, full.time - 1000).title, 'Worth a quick look.');
 assert.equal(full.v02_index, fixedHeights.v04_index);
 assert.notEqual(full.index, full.v04_index);
 assert.notEqual(full.index, full.v02_index);
@@ -121,6 +140,8 @@ const empty = scene(-1, -1);
 assert.equal(empty.index, 30);
 assert.equal(empty.v04_index, 60);
 assert.equal(empty.verdict, 'muted');
+assert.equal(advice(empty).title, 'Skip the special trip.');
+assert.equal(advice(empty).peak, null);
 assert.equal(empty.phases.every(p => p.index === 30), true);
 assert.ok(left.v04_index > left.v03_index);
 assert.ok(left.index > empty.index && left.index < left.shift_range[1]);
@@ -168,6 +189,18 @@ await assert.rejects(fetchForecast('2026-12-11', point, {
 console.log('Full, partial and rejected provider responses passed');
 
 const html = readFileSync('lastlight/index.html', 'utf8');
+const sitemap = readFileSync('lastlight/sitemap.xml', 'utf8');
+const worker = readFileSync('lastlight/sw.js', 'utf8');
+JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
+for (const city of ['delhi', 'mumbai', 'patiala']) {
+  const file = 'sunset-in-' + city + '.html';
+  const page = readFileSync('lastlight/' + file, 'utf8');
+  const url = 'https://saanjh.aayushbindal.me/' + file;
+  assert.ok(sitemap.includes('<loc>' + url + '</loc>'));
+  assert.ok(page.includes('rel="canonical" href="' + url + '"'));
+  assert.ok(page.includes('href="./?city=' + city + '"'));
+  assert.ok(html.includes(file) && worker.includes('./' + file));
+}
 assert.doesNotMatch(html.split('</header>')[0], /id="sampleMode"/);
 const element = () => ({
   textContent: '', listeners: {}, value: '', hidden: false, children: [],
@@ -481,11 +514,13 @@ await elements.shareRating.listeners.click();
 assert.equal(sharedRequests.length, 2);
 assert.deepEqual(sharedRequests[0], sharedRequests[1]);
 assert.equal(sharedRequests[0].entry.photo, null);
+assert.ok(!('photoJpeg' in sharedRequests[0]) && !('photoConsent' in sharedRequests[0]));
 assert.doesNotMatch(JSON.stringify(sharedRequests[0]), /private.jpg|warmFraction|meanSaturation/);
 assert.equal(elements.shareSaved.hidden, true);
 assert.match(elements.feedbackStatus.textContent, /shared with Saanjh/);
 let download;
 URL.createObjectURL = blob => { download = blob; return 'blob:test'; };
+const makeCanvas = document.createElement;
 document.createElement = () => ({ click() {} });
 elements.exportRatings.listeners.click();
 const downloaded = await download.text();
@@ -499,6 +534,46 @@ await flush();
 assert.equal(sharedRequests.length, 3);
 assert.equal(sharedRequests[2].id, sharedRequests[0].id);
 assert.equal(sharedRequests[2].entry.observedAt, clock);
+// A photo needs its own fresh consent. Retries retain a resized copy in memory only.
+elements.editRating.listeners.click();
+globalThis.createImageBitmap = async () => ({ width: 3000, height: 1500, close() {} });
+const canvas = makeCanvas();
+canvas.toDataURL = () => 'data:image/jpeg;base64,ZmFrZQ==';
+document.createElement = () => canvas;
+elements.skyPhoto.files = [{ name: 'private.jpg', type: 'image/jpeg', size: 200 }];
+elements.skyPhoto.listeners.change();
+assert.equal(elements.photoOption.hidden, true);
+elements.shareConsent.checked = true;
+elements.shareConsent.listeners.change();
+assert.equal(elements.photoConsent.checked, false);
+assert.equal(elements.photoOption.hidden, false);
+elements.photoConsent.checked = true;
+elements.skyPhoto.listeners.change();
+assert.equal(elements.photoConsent.checked, false);
+elements.photoConsent.checked = true;
+elements.cloudMatch.value = 'less';
+const photoRequests = [];
+globalThis.fetch = async (url, options) => {
+  assert.equal(url, '/api/ratings');
+  photoRequests.push(JSON.parse(options.body));
+  return photoRequests.length === 1 ? Response.json({ result: 'rating_only' }, { status: 503 })
+    : Response.json({ result: 'shared_with_photo' });
+};
+clock += 1000;
+await elements.feedbackForm.listeners.submit(submit);
+await flush();
+assert.equal(canvas.width, 1024);
+assert.equal(canvas.height, 512);
+assert.equal(photoRequests[0].photoConsent, true);
+assert.equal(photoRequests[0].photoJpeg, 'ZmFrZQ==');
+assert.equal(photoRequests[0].entry.cloudMatch, 'less');
+assert.doesNotMatch(JSON.stringify(localStorage), /ZmFrZQ==|private.jpg/);
+assert.match(elements.feedbackStatus.textContent, /photo upload failed/);
+assert.match(elements.shareRating.textContent, /with photo/);
+await elements.shareRating.listeners.click();
+assert.deepEqual(photoRequests[0], photoRequests[1]);
+assert.match(elements.feedbackStatus.textContent, /photo shared privately/);
+assert.equal(elements.shareSaved.hidden, true);
 elements.historyDay.value = '2026-12-09';
 elements.historyDay.listeners.change();
 assert.equal(elements.feedbackForm.hidden, false);

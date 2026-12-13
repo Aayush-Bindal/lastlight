@@ -4,17 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#fcfbf7">
-<title>Sunset Forecast for India | Saanjh</title>
-<meta name="description" content="Find sunset times and colour forecasts across India. Search by city or PIN code, check the evening outlook, and replay past forecasts with Saanjh.">
+<title>Sunset Predictor India – Today's Sunset Quality &amp; Time | Saanjh</title>
+<meta name="description" content="Will today's sunset be colourful? Find sunset time, direction and a 0–100 colour forecast for your city in India. See when it's worth stepping outside.">
 <link rel="canonical" href="https://saanjh.aayushbindal.me/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Saanjh">
-<meta property="og:title" content="Sunset Forecast for India | Saanjh">
-<meta property="og:description" content="Find sunset times and colour forecasts across India. Search by city or PIN code, check the evening outlook, and replay past forecasts with Saanjh.">
+<meta property="og:title" content="Sunset Predictor India – Today's Sunset Quality &amp; Time | Saanjh">
+<meta property="og:description" content="Check sunset time, direction and colour in your city. See if it's worth stepping outside and when to look.">
 <meta property="og:url" content="https://saanjh.aayushbindal.me/">
 <meta property="og:image" content="https://saanjh.aayushbindal.me/punjab.webp">
 <meta property="og:image:alt" content="Illustration of birds crossing an orange sky over the Punjab plains">
 <meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebSite","name":"Saanjh","url":"https://saanjh.aayushbindal.me/","inLanguage":"en-IN","description":"Sunset time, direction and colour predictions across India."}
+</script>
 <link rel="manifest" href="app.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
@@ -33,7 +36,11 @@ header{padding:1.4rem 0;border-bottom:1px solid var(--line)}
 .guide{gap:1rem;color:var(--muted);font-size:.92rem}
 .guide button{border-bottom:1px solid transparent;color:var(--muted);padding:.35rem 0}
 .guide [aria-pressed=true]{border-color:var(--orange);color:var(--ink)}
-.app-summary{max-width:65ch;margin:1rem 0 0;color:var(--muted);font-size:.95rem;line-height:1.5}
+.intro{margin:1rem 0 0}
+.intro h1{font-size:1.1rem;font-weight:600}
+.intro p{max-width:75ch;margin:.3rem 0 0;color:var(--muted);font-size:.95rem;line-height:1.5}
+.city-links{display:flex;flex-wrap:wrap;align-items:baseline;gap:.6rem 1.25rem;padding:1.25rem 0;border-bottom:1px solid var(--line);font-size:.95rem}
+.city-links a{color:var(--rust);text-underline-offset:.18em}
 [hidden]{display:none!important}
 .location-form{display:flex;gap:.55rem;align-items:center;flex-wrap:wrap;margin:0 0 1rem}
 .location-form select,.location-form input,.location-form button{font:inherit;padding:.58rem .72rem;border:1px solid var(--line);border-radius:4px;background:var(--paper);color:var(--ink)}
@@ -74,7 +81,7 @@ body[data-day="2"] img{filter:hue-rotate(-13deg) saturate(.85)}
 body[data-day="forecast"] .poster img{filter:saturate(var(--sky-saturation)) brightness(var(--sky-brightness))}
 .caption{padding:clamp(1.4rem,3.2vw,3rem)}
 h1,h2,p{margin:0}
-h1{font-weight:400;font-size:clamp(1rem,1.45vw,1.25rem);letter-spacing:-.02em}
+h1,#locationHeading{font-weight:400;font-size:clamp(1rem,1.45vw,1.25rem);letter-spacing:-.02em}
 .time{font-size:clamp(5rem,9.1vw,8.9rem);letter-spacing:-.078em;line-height:1.11;font-weight:400;margin-left:-.045em}
 .time small{font-size:.27em;letter-spacing:-.04em;margin-left:.42em}
 .report{display:grid;grid-template-columns:1fr 2.28fr 1.16fr;align-items:center;gap:4%;padding:2.15rem 0 2.45rem}
@@ -140,7 +147,7 @@ nav{align-items:flex-start;flex-direction:column;padding:1rem 0 .82rem;gap:.45re
 .rating-scale{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.55rem}
 .rating-scale label,.attach-photo{position:relative;cursor:pointer}
 .rating-scale input,.attach-photo input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer}
-.rating-scale span,.attach-photo,#skyType{border:1px solid #bfc4c3;border-radius:6px;background:transparent;color:var(--ink)}
+.rating-scale span,.attach-photo,#skyType,#cloudMatch{border:1px solid #bfc4c3;border-radius:6px;background:transparent;color:var(--ink)}
 .rating-scale span{display:grid;text-align:center;padding:.85rem 0;gap:.35rem;font-size:.86rem}
 .rating-scale b{font-size:1.35rem;font-weight:500}
 .rating-scale label:hover span,.attach-photo:hover{border-color:var(--rust)}
@@ -148,7 +155,9 @@ nav{align-items:flex-start;flex-direction:column;padding:1rem 0 .82rem;gap:.45re
 .rating-scale :focus-visible+span,.attach-photo:focus-within{outline:3px solid #147e9a;outline-offset:3px}
 .observation-fields{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
 .observation-fields>*{min-width:0}
-#skyType,.attach-photo{width:100%;height:2.85rem;padding:0 .8rem;font:inherit}
+#skyType,#cloudMatch,.attach-photo{width:100%;height:2.85rem;padding:0 .8rem;font:inherit}
+#cloudField:not([hidden]){display:block;margin-top:1rem}
+#photoOption{margin:1rem 0 0;padding:1rem;border-radius:.5rem;background:#fff0e5}
 .attach-photo{display:flex;gap:.5rem;align-items:center;overflow:hidden}
 .attach-photo span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .attach-photo svg{flex:none}
@@ -161,8 +170,8 @@ nav{align-items:flex-start;flex-direction:column;padding:1rem 0 .82rem;gap:.45re
 #feedbackStatus{color:var(--rust)}
 #shareOption,#shareSaved{border-top:1px solid var(--line);padding-top:1rem}
 #shareOption label{display:flex;align-items:flex-start;gap:.6rem;font-weight:600;line-height:1.4;cursor:pointer}
-#shareConsent{width:1.1rem;height:1.1rem;accent-color:var(--rust);margin:.13rem 0 0;flex:none}
-#feedback #shareNote{font-size:.88rem;color:var(--muted);margin-top:.4rem}
+#shareOption input{width:1.1rem;height:1.1rem;accent-color:var(--rust);margin:.13rem 0 0;flex:none}
+#feedback #shareNote,#feedback #photoShareNote{font-size:.88rem;color:var(--muted);margin:.4rem 0 0 1.7rem}
 #shareSaved{margin:1rem 0 0}
 #feedback #shareRating{color:var(--rust);font-weight:600}
 #feedbackTools{min-width:0}
@@ -183,7 +192,8 @@ nav{align-items:flex-start;flex-direction:column;padding:1rem 0 .82rem;gap:.45re
 <div class="guide"><button id="liveMode" aria-pressed="true">Forecast</button><button id="about">About</button></div>
 </header>
 <main>
-<p class="app-summary">Check sunset times and see how clouds and haze may affect evening colour across India. Search by city or PIN code, or pick a past date to replay the forecast.</p>
+<div class="intro"><h1>Sunset predictor for India</h1>
+<p>Will today’s sunset be colourful? Find your city or PIN code to see when to look and whether it’s worth stepping outside.</p></div>
 <nav aria-label="Sunset dates">
 <div class="place"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 10q0 5-8 12Q4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg><span id="placeName">New Delhi</span>
 <button type="button" id="favouriteToggle" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 3.1 6.4 7.1 1-5.1 5 1.2 7-6.3-3.3-6.3 3.3 1.2-7-5.1-5 7.1-1Z"/></svg><span id="favouriteLabel">Save</span></button>
@@ -213,7 +223,7 @@ nav{align-items:flex-start;flex-direction:column;padding:1rem 0 .82rem;gap:.45re
 <div aria-live="polite">
 <div class="poster">
 <img src="punjab.webp" alt="Illustration of birds crossing an orange sky over the Punjab plains">
-<div class="caption"><h1 id="locationHeading" tabindex="-1">Sunset in New Delhi</h1><div class="time"><span id="time">—</span><small id="meridiem"></small></div><p id="status"></p></div>
+<div class="caption"><h2 id="locationHeading" tabindex="-1">Sunset in New Delhi</h2><div class="time"><span id="time">—</span><small id="meridiem"></small></div><p id="status"></p></div>
 </div>
 <section class="report" aria-label="Sunset outlook">
 <div><span class="label">Colour score</span><div class="scoreline"><div id="score">—</div><span>/ 100</span></div><div class="meter"></div></div>
@@ -247,18 +257,24 @@ nav{align-items:flex-start;flex-direction:column;padding:1rem 0 .82rem;gap:.45re
 </div></fieldset>
 <div>
 <div class="observation-fields">
-<label><span class="field-title">What stood out?</span>
-<select id="skyType"><option value="unsure">Unsure</option><option value="clouds">Glowing clouds</option><option value="horizon">Warm horizon</option><option value="muted">Little colour</option></select></label>
+<label><span class="field-title">Where was the colour?</span>
+<select id="skyType"><option value="unsure">Unsure</option><option value="horizon">Near the horizon</option><option value="overhead">In clouds overhead</option><option value="both">Across the sky</option><option value="clouds">Glowing clouds</option><option value="muted">Little colour</option></select></label>
 <div><label for="skyPhoto" class="field-title">Sky photo (optional)</label>
 <div class="attach-photo"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 6h4l2-3h6l2 3h4v14H3z"/><circle cx="12" cy="13" r="4"/></svg><span id="photoName">Choose photo</span>
 <input id="skyPhoto" aria-describedby="photoNote" type="file" accept="image/jpeg,image/png,image/webp"></div>
 <button type="button" id="clearPhoto" class="link" hidden>Remove photo</button></div>
 </div>
-<p id="photoNote" class="photo-note">Saved on this device. We keep two colour measurements from your photo. The image stays private.</p>
+<p id="photoNote" class="photo-note">JPEG, PNG or WebP up to 15 MB. We save two colour measurements on this device. Choosing a photo doesn’t upload it.</p>
+<label id="cloudField" hidden><span class="field-title">Did the cloud cover match the forecast?</span>
+<select id="cloudMatch"><option value="unsure">Not sure</option><option value="yes">About right</option><option value="more">Cloudier than predicted</option><option value="less">Clearer than predicted</option></select></label>
 </div>
 <div id="shareOption" hidden>
 <label><input id="shareConsent" type="checkbox" autocomplete="off" aria-describedby="shareNote">Share this rating and saved forecast with Saanjh</label>
-<p id="shareNote">Help test and improve forecasts for everyone. Sharing sends this evening’s rating, sky type, exact coordinates, date, times and saved live weather forecasts to Saanjh’s private storage. Your photo and colour measurements stay on this device.</p>
+<p id="shareNote">Help us test forecasts. This shares your rating, sky and cloud answers, exact forecast coordinates, times and saved weather privately. Photo sharing is a separate choice.</p>
+<div id="photoOption" hidden>
+<label><input id="photoConsent" type="checkbox" autocomplete="off" aria-describedby="photoShareNote">Also share a private copy of this sky photo</label>
+<p id="photoShareNote">Saanjh stores a resized copy with this observation for forecast research. We remove file metadata and never publish the image. Share only your own sky photo without people or identifying details.</p>
+</div>
 </div>
 <div class="rating-actions">
 <button type="submit" id="saveRating">Save rating</button>
@@ -278,7 +294,9 @@ nav{align-items:flex-start;flex-direction:column;padding:1rem 0 .82rem;gap:.45re
 </div>
 </section>
 <details><summary>Forecast details</summary><p id="details"></p><button id="saveForecast" type="button" hidden>Download forecast data</button></details>
-<details id="help"><summary>How is the score calculated?</summary>
+<details id="help"><summary>How does the sunset predictor work?</summary>
+<h3>Is it worth going outside for sunset?</h3>
+<p>A score of 65 or more is promising when the forecasts agree. For a score from 36 to 64, try a quick look nearby. Below 36, expect subtler colour. Check the timing too. A brief window of light can be easy to miss.</p>
 <h3>Where will the light travel?</h3>
 <p>Saanjh calculates sunset time and direction for your location. It checks cloud cover overhead and 25, 75, 150, 250 and 350 km towards the setting sun. We also check two parallel paths 25 km to either side. A low cloud bank can hide the sun while higher clouds still turn pink.</p>
 <h3>Which clouds could glow?</h3>
@@ -293,10 +311,14 @@ nav{align-items:flex-start;flex-direction:column;padding:1rem 0 .82rem;gap:.45re
 <button id="sampleMode" type="button" aria-pressed="false">Try sample forecasts</button></details>
 <details><summary>How will predictions improve?</summary>
 <p>Rate the sky you saw, including ordinary and overcast evenings. Saanjh pairs your rating with forecasts saved before sunset. Missed evenings and blocked views are skipped. Your photo can help describe the colour, but your rating decides whether it was worth going out.</p>
-<p>Ratings stay in your browser by default. If you fetched a live forecast before sunset, you can share that evening’s rating and forecast to help us compare model versions and test improvements on later sunsets. Each edit needs a fresh opt-in to update the shared rating.</p>
+<p>Ratings stay in your browser by default. A live forecast saved before sunset lets you share a matching rating. To include a photo, choose it, enable rating sharing and tick the separate photo box. We store a private JPEG up to 1,024 pixels on its longest side. Editing needs fresh consent and doesn’t delete previously shared copies. Photos are for reviewing forecasts and do not change the live score.</p>
 <p>After enough rated evenings, Saanjh checks whether a personal estimate at this location would have beaten the original estimate on later dates. If so, you’ll see it alongside the colour score.</p>
 <p>We compare v0.5 and v0.4 using the same saved forecasts and shared ratings. We track how often each version misses a beautiful evening or recommends an ordinary one. We need more rated evenings to tell how well this works across regions and seasons.</p>
 <p>We will test changes on later dates and in places held out of training. With the same number of recommendations, do we catch more worthwhile evenings and send fewer people out for dull skies?</p></details>
+<div class="city-links"><strong>Sunset times by city</strong>
+<a href="sunset-in-delhi.html" data-city="delhi" data-point="28.614,77.209">New Delhi</a>
+<a href="sunset-in-mumbai.html" data-city="mumbai" data-point="19.076,72.878">Mumbai</a>
+<a href="sunset-in-patiala.html" data-city="patiala" data-point="30.34,76.387">Patiala</a></div>
 <footer><span id="dateFoot"></span><span><a href="https://open-meteo.com/">Weather by Open-Meteo</a> · ECMWF, NOAA, DWD &amp; Copernicus CAMS · <a href="https://www.geonames.org/">Locations by GeoNames</a></span></footer>
 </main>
 <script type="module" src="./app.mjs"></script>

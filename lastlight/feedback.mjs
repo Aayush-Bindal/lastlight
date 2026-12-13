@@ -109,7 +109,7 @@ export function personalMessage(result) {
   }
 }
 
-async function photoSummary(file) {
+async function preparePhoto(file, includeImage) {
   if (file.size > 15 * 1024 * 1024 || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
     throw new Error('Choose a JPEG, PNG or WebP up to 15 MB, or clear the photo to save just the rating.');
   }
@@ -129,7 +129,19 @@ async function photoSummary(file) {
       saturation += (peak - Math.min(red, green, blue)) / peak;
       if (red > green * 1.12 && red > blue * 1.08) warm++;
     }
-    return count ? { warmFraction: warm / count, meanSaturation: saturation / count } : null;
+    const summary = count ? { warmFraction: warm / count, meanSaturation: saturation / count } : null;
+    if (!includeImage) return { summary };
+    // Draw a fresh, bounded copy. Never send the source file or its name.
+    const scale = Math.min(1, 1024 / Math.max(image.width, image.height));
+    canvas.width = Math.max(1, Math.round(image.width * scale));
+    canvas.height = Math.max(1, Math.round(image.height * scale));
+    ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+    for (const quality of [.84, .65, .45]) {
+      const url = canvas.toDataURL('image/jpeg', quality);
+      const [prefix, jpeg] = url.split(',');
+      if (prefix === 'data:image/jpeg;base64' && jpeg && jpeg.length <= 1024 * 1024) return { summary, jpeg };
+    }
+    throw new Error('Could not resize this photo. Choose another or uncheck photo sharing.');
   } finally {
     image.close();
   }
@@ -141,9 +153,16 @@ export function setupFeedback(get, download) {
   const reminder = get('rateReminder');
   const ratings = form.elements.namedItem('stars');
   const consent = get('shareConsent');
+  const photoConsent = get('photoConsent');
   const shareButton = get('shareRating');
   get('shareSavedNote').textContent = get('shareNote').textContent;
   let active, timer;
+
+  function resetPhotoConsent() {
+    photoConsent.checked = false;
+    get('photoOption').hidden = get('shareOption').hidden || !consent.checked || !photo.files?.[0];
+  }
+  consent.addEventListener('change', resetPhotoConsent);
 
   function sharingOptions(current) {
     const entry = current?.entry;
@@ -151,30 +170,52 @@ export function setupFeedback(get, download) {
     const saved = form.hidden && entry?.stars;
     get('shareOption').hidden = !eligible || form.hidden;
     get('shareSaved').hidden = !eligible || !saved || current.shared;
+    resetPhotoConsent();
     shareButton.disabled = Boolean(current?.sending);
-    if (saved && current.shared) status.textContent = 'Rating and forecast shared with Saanjh.';
+    get('editRating').disabled = Boolean(current?.sending);
+    shareButton.textContent = current?.pendingPhoto ? 'Retry sharing with photo' : 'Share rating and forecast';
+    get('shareSavedNote').textContent = current?.pendingPhoto
+      ? 'Retry sends this rating, the forecast and the resized photo. Edit the observation to change your choice.'
+      : get('shareNote').textContent;
+    if (saved && current.shared) status.textContent = current.photoShared
+      ? 'Rating, forecast and photo shared privately with Saanjh.' : 'Rating and forecast shared with Saanjh.';
   }
 
   async function share(current) {
     if (!current?.entry?.stars || !current.forecasts.length || current.sending || current.shared) return;
-    const { point, day, observedAt, stars, skyType } = current.entry;
+    const { point, day, observedAt, stars, skyType, cloudMatch } = current.entry;
     current.sending = true;
-    shareButton.disabled = true;
+    sharingOptions(current);
     status.textContent = 'Saved on this device. Sharing…';
     try {
       // Keep the private retry identifier out of observation downloads.
       const id = localStorage.getItem(current.shareKey) || crypto.randomUUID().replaceAll('-', '');
       localStorage.setItem(current.shareKey, id);
       const forecasts = current.forecasts.map(snapshot => ({ ...snapshot, warnings: [] }));
-      const entry = { point, day, observedAt, stars, skyType, forecasts, photo: null };
+      const entry = { point, day, observedAt, stars, skyType, cloudMatch, forecasts, photo: null };
+      const payload = { consent: true, id, entry };
+      if (current.pendingPhoto) {
+        payload.photoConsent = true;
+        payload.photoJpeg = current.pendingPhoto;
+      }
       const response = await fetch('/api/ratings', {
         method: 'POST', credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(20000),
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ consent: true, id, entry }),
+        body: JSON.stringify(payload),
       });
-      if (!response.ok || (await response.json()).result !== 'shared') throw new Error('Upload failed');
+      const { result } = await response.json();
+      if (result === 'rating_only') {
+        if (active === current) status.textContent = 'Rating and forecast shared. The photo upload failed.';
+        return;
+      }
+      if (!response.ok || result !== (payload.photoConsent ? 'shared_with_photo' : 'shared')) {
+        throw new Error('Upload failed');
+      }
       current.shared = true;
+      current.photoShared = Boolean(current.pendingPhoto);
+      current.pendingPhoto = null;
       localStorage.setItem(current.shareKey + '/sent', String(observedAt));
+      if (current.photoShared) localStorage.setItem(current.shareKey + '/photoSent', String(observedAt));
     } catch {
       if (active === current && form.hidden) {
         status.textContent = 'Saved on this device. Sharing could not be confirmed. Try again when online.';
@@ -187,6 +228,7 @@ export function setupFeedback(get, download) {
   shareButton.addEventListener('click', () => share(active));
 
   function updatePhoto() {
+    resetPhotoConsent();
     const file = photo.files?.[0];
     get('photoName').textContent = file?.name || 'Choose photo';
     get('clearPhoto').hidden = !file;
@@ -244,8 +286,11 @@ export function setupFeedback(get, download) {
         shareableVersions.includes(item.version) && item.day === day && item.time === target &&
         item.fetchedAt < target && item.point.join(',') === point.join(','));
       active.shared = localStorage.getItem(active.shareKey + '/sent') === String(entry.observedAt);
+      active.photoShared = localStorage.getItem(active.shareKey + '/photoSent') === String(entry.observedAt);
       if (entry.stars) ratings.value = String(entry.stars);
       get('skyType').value = entry.skyType || 'unsure';
+      get('cloudField').hidden = !active.forecasts.length;
+      get('cloudMatch').value = entry.cloudMatch || 'unsure';
       const saved = Boolean(entry.observedAt);
       reminder.hidden = saved;
       reminder.textContent = 'Rate the ' + date.format(target) + ' sunset ↓';
@@ -268,25 +313,35 @@ export function setupFeedback(get, download) {
     const stars = Number(ratings.value);
     if (!current?.entry || (!skip && (!Number.isInteger(stars) || stars < 1 || stars > 5))) return;
     const entry = { ...current.entry, observedAt: Date.now(), stars: skip ? null : stars,
-      skyType: skip ? null : get('skyType').value, photo: null };
+      skyType: skip ? null : get('skyType').value, photo: null,
+      cloudMatch: skip || !current.forecasts.length ? null : get('cloudMatch').value };
     const file = photo.files?.[0];
+    const includeImage = optedIn && file && !get('photoOption').hidden && photoConsent.checked;
+    let jpeg;
     get('saveRating').disabled = get('skipRating').disabled = true;
     try {
       if (!skip && file) {
         try {
-          entry.photo = await photoSummary(file);
+          const prepared = await preparePhoto(file, includeImage);
+          entry.photo = prepared.summary;
+          jpeg = prepared.jpeg;
         } catch (error) {
           if (active === current) status.textContent = error.message || 'Unable to read this photo.';
           return;
         }
       }
-      if (active !== current) return;
+      if (active !== current || (file && file !== photo.files?.[0])) return;
       const latest = readEvening(current.point, current.day);
       if (latest.forecasts.length) entry.forecasts = latest.forecasts;
       localStorage.setItem(current.key, JSON.stringify(entry));
+      const send = optedIn && consent.checked;
+      const sendPhoto = send && includeImage && photoConsent.checked;
       active = null;
       show(current.point, current.name, current.day);
-      if (optedIn) void share(active);
+      if (send) {
+        if (sendPhoto) active.pendingPhoto = jpeg;
+        void share(active);
+      }
     } catch {
       status.textContent = 'Could not save. Check available browser storage and try again.';
     } finally {
@@ -300,6 +355,7 @@ export function setupFeedback(get, download) {
   });
   get('skipRating').addEventListener('click', () => save(true));
   get('editRating').addEventListener('click', () => {
+    active.pendingPhoto = null;
     form.hidden = false;
     consent.checked = false;
     status.textContent = '';

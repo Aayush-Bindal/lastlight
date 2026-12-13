@@ -24,7 +24,7 @@ From sunset_model run:
     python sunset.py demo
     python -m unittest
 
-The web app uses the same v0.5 weather score. Forecast details show the previous v0.4 score for comparison. After sunset you can rate the selected evening, optionally add a local photo colour summary or skip it. Sharing a rating with a saved live forecast requires opting in. Choose **Download observations for this location** for a local export. The [import and evaluation guide](README.md#evaluate-shared-observations) explains how to use it with Python. The separate forecast download is for inspection.
+The web app uses the same v0.5 weather score. Forecast details show the previous v0.4 score for comparison. After sunset you can rate the selected evening, add a local photo colour summary or skip it. Sharing a rating with its saved live forecast and exact coordinates requires opting in. A second checkbox lets you share a resized sky photo privately for forecast research. Choose **Download observations for this location** for a local export without image files. The [import and evaluation guide](README.md#evaluate-shared-observations) explains how to use it with Python. The separate forecast download is for inspection.
 
     node check_history.mjs
 

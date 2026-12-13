@@ -1,6 +1,7 @@
-const cacheName='saanjh-glow-18';
+const cacheName='saanjh-outlook-19';
 const files=['./','./index.html','./app.webmanifest','./punjab.webp','./icon-192.png','./icon-512.png',
-  './app.mjs','./model.mjs','./weather.mjs','./feedback.mjs'];
+  './app.mjs','./model.mjs','./weather.mjs','./outlook.mjs','./feedback.mjs',
+  './city.css','./city.mjs','./sunset-in-delhi.html','./sunset-in-mumbai.html','./sunset-in-patiala.html'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(cacheName).then(c=>c.addAll(files))));
 self.addEventListener('activate',e=>e.waitUntil(Promise.all([
   self.clients.claim(),
@@ -13,8 +14,11 @@ self.addEventListener('activate',e=>e.waitUntil(Promise.all([
   caches.delete('saanjh-wide-15'),
   caches.delete('saanjh-rating-date-16'),
   caches.delete('saanjh-sharing-17'),
+  caches.delete('saanjh-glow-18'),
 ])));
 self.addEventListener('fetch',e=>{
- if(e.request.method==='GET' && files.some(f=>new URL(f,self.registration.scope).href===e.request.url))
-   e.respondWith(caches.open(cacheName).then(c=>c.match(e.request)).then(r=>r||fetch(e.request)));
+ const url = new URL(e.request.url);
+ if (e.request.mode === 'navigate' && url.searchParams.has('city')) url.search = '';
+ if(e.request.method==='GET' && files.some(f=>new URL(f,self.registration.scope).href===url.href))
+   e.respondWith(caches.open(cacheName).then(c=>c.match(url.href)).then(r=>r||fetch(e.request)));
 });

@@ -24,6 +24,7 @@ def contribution(payload, now=None):
     require(re.fullmatch(r"[0-9a-f]{32}", token), "Invalid contribution ID")
     entry = payload["entry"]
     require(entry["photo"] is None and type(entry["observedAt"]) is int, "Invalid observation")
+    require(entry.get("cloudMatch") in (None, "yes", "more", "less", "unsure"), "Invalid cloud report")
     require(date.fromisoformat(entry["day"]).isoformat() == entry["day"], "Invalid date")
     snapshots = entry["forecasts"]
     require(isinstance(snapshots, list) and 1 <= len(snapshots) <= 4, "Need a saved forecast")
@@ -33,6 +34,8 @@ def contribution(payload, now=None):
     with closing(connect(":memory:")) as db:
         import_feedback(db, bundle(entry), "local", now)
         clean = {key: entry[key] for key in ("point", "day", "observedAt", "stars", "skyType")}
+        if entry.get("cloudMatch") is not None:
+            clean["cloudMatch"] = entry["cloudMatch"]
         clean.update(photo=None, forecasts=[])
         for row in db.execute("SELECT payload, asof, target FROM forecasts ORDER BY asof DESC"):
             item = json.loads(row["payload"])
@@ -49,9 +52,9 @@ def contribution(payload, now=None):
     return path, json.dumps(clean, allow_nan=False).encode()
 
 
-def store(path, body):
+def store(path, body, *, content_type="application/json"):
     from vercel.blob import sync as blob
-    blob.put_blob(path, body, access="private", content_type="application/json",
+    blob.put_blob(path, body, access="private", content_type=content_type,
                   add_random_suffix=False, allow_overwrite=True)
 
 
@@ -70,11 +73,14 @@ def shared_entries():
 def report(entries):
     with closing(connect(":memory:")) as db:
         count = 0
+        cloud_reports = {k: 0 for k in ("yes", "more", "less", "unsure")}
         for observer, entry in entries:
             import_feedback(db, bundle(entry), observer)
+            if entry.get("cloudMatch") in cloud_reports:
+                cloud_reports[entry["cloudMatch"]] += 1
             count += 1
         result = {"ratings": count, "version": VERSION, "as_of_ist": datetime.now(IST).isoformat(),
-                  "comparisons": {}}
+                  "cloud_reports": cloud_reports, "comparisons": {}}
         for lead in (None, 45, 180, 360):
             rows = dataset(db, lead, compare_haze=True, include_v04=True)
             section = {"evenings": len(rows), "dates": len({r["day"] for r in rows})}

@@ -116,7 +116,7 @@ def import_feedback(db, bundle, observer, now=None):
             stars = entry["stars"]
             require(type(stars) is int and 1 <= stars <= 5, "Expected 1-5 stars")
             sky = entry["skyType"]
-            require(sky in ("unsure", "clouds", "horizon", "muted"), "Invalid sky description")
+            require(sky in ("unsure", "clouds", "overhead", "both", "horizon", "muted"), "Invalid sky description")
             warm = saturation = None
             photo = entry["photo"]
             if photo is not None:

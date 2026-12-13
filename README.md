@@ -8,6 +8,8 @@ The date buttons cover yesterday, today, and the next two days in IST. Choosing 
 
 [Open Saanjh](https://saanjh.aayushbindal.me/)
 
+Website release v0.5.1 keeps the v0.5 colour index. The summary explains whether to step outside, what could bring colour or block the light, and when to look. It accounts for missing data, stale forecasts and disagreement between models. Past forecasts describe what was predicted. The [Delhi](https://saanjh.aayushbindal.me/sunset-in-delhi.html), [Mumbai](https://saanjh.aayushbindal.me/sunset-in-mumbai.html) and [Patiala](https://saanjh.aayushbindal.me/sunset-in-patiala.html) guides calculate seven days of sunset times and directions in the browser. Each links to the predictor for that location.
+
 The v0.5 score is a provisional 0–100 colour index. A clear horizon alone contributes up to 30 points. Higher scores need clouds that can catch low sunlight. Saanjh estimates the Sun’s angle at each cloud layer and checks whether other clouds or Earth’s shadow block the light. A high cloud can still glow when the solar disk is hidden. The weights need calibration against Indian observations.
 
 Saanjh checks up to 16 points along three paths at three times around sunset. It uses GFS cloud cover at nine pressure levels where available and broad cloud layers elsewhere. If the models agree on a brighter side, Saanjh suggests where to look. A separate check flags forecasts that change category when distant clouds shift sideways by 25 km. Forecast details include v0.4 on the same weather inputs. [Model assumptions and research](sunset_model/README.md#what-changed) · [Field-study roadmap](Lastlight-Model-Roadmap.md)
@@ -37,13 +39,15 @@ Choose an evening to rate the sunset for that date and location. The form opens 
 
 Rate ordinary and cloudy evenings too. Choose **Missed it or view blocked** if you could not see the sky. A 4 or 5 means the evening was worth going out for. Glowing clouds and a warm horizon are recorded separately. An optional JPEG, PNG or WebP contributes the fraction of warm pixels and average saturation from the upper three quarters of the frame. Camera settings, buildings and filters can distort these values. Only the human rating supplies the training label.
 
-The browser keeps up to four live forecasts per location and date, covering the latest forecast and the last available before 45, 180 and 360 minutes to sunset. Old unrated snapshots are pruned as new forecasts are saved. Clearing site storage removes local observations. Downloads contain coordinates and timestamps. Photos and their metadata are never uploaded or saved by Saanjh.
+The browser keeps up to four live forecasts per location and date, covering the latest forecast and the last available before 45, 180 and 360 minutes to sunset. Old unrated snapshots are pruned as new forecasts are saved. Clearing site storage removes local observations. Downloads contain coordinates, timestamps and any colour measurements. Local storage and downloads exclude image files.
 
 The **experimental personal outlook** uses only earlier ratings for this location, version and similar forecast lead (up to 90 minutes, over 90 minutes through 6 hours, or over 6 through 12 hours). Similar scores carry more weight. The correction starts conservatively with 12 neutral observations. After 20 eligible evenings, each subsequent prediction is checked using only ratings already available when it was fetched. The outlook appears only after at least 15 such checks with at least three examples of each outcome and a lower mean squared probability error (Brier score) than the provisional baseline. This is a screening rule. The public colour index stays unchanged.
 
 ### Evaluate shared observations
 
-On the HTTPS deployment, each rating defaults to local storage. If a matching live forecast from v0.4 or v0.5 exists, check **Share this rating and saved forecast with Saanjh** before saving or use **Share rating and forecast** after saving. Sharing sends just that evening’s rating, sky type, exact coordinates, timestamps and up to four matching live forecasts. The photo, colour summary, favourites and other evenings stay local. A failed upload leaves a retry button. Sharing an edit requires fresh consent. The latest shared revision counts once per browser and evening. Clearing browser storage also clears the private retry identifier.
+On the HTTPS deployment, each rating defaults to local storage. If a matching live forecast from v0.4 or v0.5 exists, check **Share this rating and saved forecast with Saanjh** before saving or use **Share rating and forecast** after saving. Sharing sends that evening’s rating, sky and cloud answers, exact forecast coordinates, timestamps and up to four matching live forecasts. Colour measurements, favourites and other evenings stay local. Sharing an edit requires fresh consent. The latest shared revision counts once per browser and evening. Clearing browser storage also clears the private retry identifier.
+
+To contribute an image, select your own sky photo and separately check **Also share a private copy of this sky photo** before saving. Both sharing options start off. The browser sends a JPEG up to 1024 pixels on its longest side. The server checks its dimensions and rebuilds it from pixels to remove metadata. The image is linked to the observation by identifier and revision under `photos/v1/` in the private store. Exact coordinates remain in the paired forecast. Avoid faces and identifying details. Failed photo uploads can be retried while the resized copy is in memory. After reloading, select the photo again and opt in again. Editing a rating or clearing browser storage does not delete earlier contributions. The daily evaluation reads ratings and forecasts only. Photos are for private review and do not change live scores.
 
 The write-only Python function at `/api/ratings` validates the observation and recomputes the forecast before writing it to a private Vercel Blob store. Connect a private store to production with `BLOB_READ_WRITE_TOKEN` and set a random `CRON_SECRET` for Vercel Cron. The daily job at 19:00 UTC writes a location-free report under `reports/<version>/<IST-date>.json` in the private store. Older shared revisions stay in private storage. The reports and contributions are accessible to store administrators. Browser-provided weather and ratings are self-reported, and repeated submissions from different browsers are possible.
 
@@ -81,11 +85,13 @@ node check_history.mjs
 node build_standalone.mjs --check
 ```
 
-`check_history.mjs` covers browser and Python score parity, provider errors, caching, samples, replay, local ratings, photo summaries, export, Python import and personal validation. After changing the PWA's HTML, assets, or modules, run `node build_standalone.mjs` to refresh the standalone page.
+`check_history.mjs` covers browser and Python score parity, outing advice, guide links, provider errors, caching, samples, replay, local ratings, photo consent and retries, export, Python import and personal validation. Run `uv run --no-project --python 3.12 --with-requirements requirements.txt python -B -m unittest discover -s sunset_model` to include the JPEG tests with Pillow. After changing the PWA's HTML, assets, or modules, run `node build_standalone.mjs` to refresh the standalone page.
 
 ## Deployment
 
 The production PWA is hosted on Vercel. Its [vercel.json](vercel.json) publishes `lastlight/` from the repository root with no build dependencies. The standalone HTML can also be served independently as `index.html`. Vercel's local project association lives in the ignored `.vercel/` directory.
+
+Keep each guide linked from the home page and listed in [the sitemap](lastlight/sitemap.xml) and service worker. Use [Search Console](https://search.google.com/search-console/performance/search-analytics?resource_id=https%3A%2F%2Fsaanjh.aayushbindal.me%2F) to compare clicks and impressions for “sunset predictor” and city queries separately from searches for “Saanjh”.
 
 ## History
 
