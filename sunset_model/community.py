@@ -27,7 +27,8 @@ def contribution(payload, now=None):
     require(entry.get("cloudMatch") in (None, "yes", "more", "less", "unsure"), "Invalid cloud report")
     require(date.fromisoformat(entry["day"]).isoformat() == entry["day"], "Invalid date")
     snapshots = entry["forecasts"]
-    require(isinstance(snapshots, list) and 1 <= len(snapshots) <= 4, "Need a saved forecast")
+    require(isinstance(snapshots, list) and len(snapshots) <= 4, "Invalid forecast history")
+    require(snapshots or entry.get("cloudMatch") is None, "Cloud comparison requires a forecast")
     for snapshot in snapshots:
         require(snapshot["version"] in WIDE_VERSIONS and snapshot["warnings"] == [], "Unexpected forecast")
         require(type(snapshot["fetchedAt"]) is int, "Invalid fetch time")
@@ -36,7 +37,7 @@ def contribution(payload, now=None):
         clean = {key: entry[key] for key in ("point", "day", "observedAt", "stars", "skyType")}
         if entry.get("cloudMatch") is not None:
             clean["cloudMatch"] = entry["cloudMatch"]
-        clean.update(photo=None, forecasts=[])
+        clean.update(photo=None, forecasts=[], consent=True, photoConsent=payload.get("photoConsent") is True)
         for row in db.execute("SELECT payload, asof, target FROM forecasts ORDER BY asof DESC"):
             item = json.loads(row["payload"])
             original = next(s for s in snapshots if s["version"] == item["version"]
@@ -72,14 +73,20 @@ def shared_entries():
 
 def report(entries):
     with closing(connect(":memory:")) as db:
-        count = 0
+        count = unpaired = 0
         cloud_reports = {k: 0 for k in ("yes", "more", "less", "unsure")}
         for observer, entry in entries:
+            count += 1
+            # A different visitor may have forecast the same place and date.
+            # Never join an unpaired rating to that visitor's forecast.
+            if not entry["forecasts"]:
+                unpaired += 1
+                continue
             import_feedback(db, bundle(entry), observer)
             if entry.get("cloudMatch") in cloud_reports:
                 cloud_reports[entry["cloudMatch"]] += 1
-            count += 1
-        result = {"ratings": count, "version": VERSION, "as_of_ist": datetime.now(IST).isoformat(),
+        result = {"ratings": count, "ratings_without_forecast": unpaired,
+                  "version": VERSION, "as_of_ist": datetime.now(IST).isoformat(),
                   "cloud_reports": cloud_reports, "comparisons": {}}
         for lead in (None, 45, 180, 360):
             rows = dataset(db, lead, compare_haze=True, include_v04=True)

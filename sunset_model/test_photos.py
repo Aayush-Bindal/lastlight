@@ -34,6 +34,22 @@ def photo(size=(48, 32), fmt="JPEG"):
 
 
 class PrivatePhotos(unittest.TestCase):
+    @unittest.skipUnless(Image, "Install requirements.txt for JPEG tests")
+    @patch.object(ratings, "store")
+    def test_unpaired_submission(self, store):
+        payload = observation(2)
+        payload["entry"]["forecasts"] = []
+        self.assertEqual(submit(dict(payload, consent=False))[0], 400)
+        store.assert_not_called()
+        self.assertEqual(submit(payload), (200, "shared"))
+        self.assertEqual(store.call_count, 1)
+        self.assertEqual(submit(dict(payload, photoConsent=True, photoJpeg=photo())), (200, "shared_with_photo"))
+        self.assertEqual(store.call_count, 3)
+        saved = json.loads(store.call_args_list[1].args[1])
+        self.assertEqual(saved["forecasts"], [])
+        self.assertTrue(saved["photoConsent"])
+        self.assertEqual(store.call_args.kwargs["content_type"], "image/jpeg")
+
     @patch.object(ratings, "store")
     def test_distinct_consent(self, store):
         sample = observation(3)

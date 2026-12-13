@@ -211,7 +211,7 @@ for (const [file, page] of pages) {
 assert.doesNotMatch(html.split('</header>')[0], /id="sampleMode"/);
 const element = () => ({
   textContent: '', listeners: {}, value: '', hidden: false, children: [],
-  setAttribute() {}, focus() {},
+  setAttribute() {}, focus() {}, reportValidity() { this.validationShown = true; },
   append(child) { this.children.push(child); },
   replaceChildren() { this.children = []; },
   addEventListener(type, handler) { this.listeners[type] = handler; },
@@ -407,13 +407,15 @@ await flush();
 assert.equal(elements.score.textContent, '—');
 assert.match(elements.details.textContent, /rate limit/);
 localStorage.setItem('lastlight-location', JSON.stringify({ name: 'Invalid', point: [52.5, 13.4] }));
+assert.equal(elements.saveRating.textContent, 'Save on this device');
+globalThis.location = { protocol: 'https:' };
 await import('./lastlight/app.mjs?reload=invalid');
+assert.equal(elements.saveRating.textContent, 'Submit rating');
 assert.equal(elements.locationHeading.textContent, 'Sunset in New Delhi');
 assert.equal(elements.locationQuery.value, 'New Delhi');
 console.log('Location search, favourites, reload, samples and forecast cache flows passed');
 
 const archivedCalls = [];
-globalThis.location = { protocol: 'https:' };
 globalThis.fetch=async url=>{
  const parsed=new URL(url);
  assert.equal(parsed.hostname,'single-runs-api.open-meteo.com');
@@ -429,7 +431,8 @@ await flush();
 assert.match(elements.status.textContent,/Replay/);
 assert.equal(elements.historyDay.value,'2026-12-10');
 assert.match(elements.feedbackTitle.textContent, /10 Dec/);
-assert.equal(elements.shareOption.hidden, true);
+assert.equal(elements.shareOption.hidden, false);
+assert.match(elements.forecastNotice.textContent, /No pre-sunset/);
 assert.equal(elements.feedbackForm.hidden, false);
 assert.equal(elements.rateReminder.hidden, false);
 elements.historyDay.validity = { valid: true };
@@ -443,7 +446,8 @@ const beforeDateChange = archivedCalls.length;
 elements.historyDay.listeners.change();
 assert.match(elements.feedbackTitle.textContent, /9 Dec/);
 assert.equal(elements.feedbackForm.hidden, false);
-assert.equal(elements.shareOption.hidden, true);
+assert.equal(elements.shareOption.hidden, false);
+assert.equal(elements.shareConsent.required, true);
 assert.equal(elements.shareConsent.checked, false);
 assert.match(elements.title.textContent, /Ready to replay/);
 assert.equal(archivedCalls.length, beforeDateChange);
@@ -504,6 +508,10 @@ document.createElement = () => ({ getContext: () => ({
 }) });
 elements.skyPhoto.files = [{ name: 'private.jpg', type: 'image/jpeg', size: 100 }];
 await elements.feedbackForm.listeners.submit(submit);
+assert.equal(elements.shareConsent.validationShown, true);
+assert.equal(sharedRequests.length, 0);
+assert.equal(readRating().stars, null);
+await elements.localRating.listeners.click();
 assert.ok(closed);
 assert.equal(readRating().stars, 4);
 assert.equal(readRating().observedAt, sunset('2026-12-11', ...point).time);
@@ -517,6 +525,9 @@ assert.equal(elements.feedbackForm.hidden, true);
 assert.equal(sharedRequests.length, 0);
 assert.equal(elements.shareSaved.hidden, false);
 await elements.shareRating.listeners.click();
+assert.equal(sharedRequests.length, 0);
+elements.shareConsent.checked = true;
+await elements.shareRating.listeners.click();
 assert.equal(readRating().stars, 4);
 assert.match(elements.feedbackStatus.textContent, /could not be confirmed/);
 assert.equal(elements.shareRating.disabled, false);
@@ -527,7 +538,7 @@ assert.equal(sharedRequests[0].entry.photo, null);
 assert.ok(!('photoJpeg' in sharedRequests[0]) && !('photoConsent' in sharedRequests[0]));
 assert.doesNotMatch(JSON.stringify(sharedRequests[0]), /private.jpg|warmFraction|meanSaturation/);
 assert.equal(elements.shareSaved.hidden, true);
-assert.match(elements.feedbackStatus.textContent, /shared with Saanjh/);
+assert.match(elements.feedbackStatus.textContent, /received by Saanjh/);
 let download;
 URL.createObjectURL = blob => { download = blob; return 'blob:test'; };
 const makeCanvas = document.createElement;
@@ -582,13 +593,28 @@ assert.match(elements.feedbackStatus.textContent, /photo upload failed/);
 assert.match(elements.shareRating.textContent, /with photo/);
 await elements.shareRating.listeners.click();
 assert.deepEqual(photoRequests[0], photoRequests[1]);
-assert.match(elements.feedbackStatus.textContent, /photo shared privately/);
+assert.match(elements.feedbackStatus.textContent, /Private photo received/);
 assert.equal(elements.shareSaved.hidden, true);
 elements.historyDay.value = '2026-12-09';
 elements.historyDay.listeners.change();
 assert.equal(elements.feedbackForm.hidden, false);
 ratings.value = '2';
+assert.equal(elements.shareConsent.checked, false);
+assert.equal(elements.cloudField.hidden, true);
+const unpaired = [];
+globalThis.fetch = async (url, options) => {
+  assert.equal(url, '/api/ratings');
+  unpaired.push(JSON.parse(options.body));
+  return Response.json({result:'shared'});
+};
+elements.shareConsent.checked = true;
 await elements.feedbackForm.listeners.submit(submit);
+assert.equal(unpaired.length, 1);
+assert.deepEqual(unpaired[0].entry.forecasts, []);
+assert.equal(unpaired[0].entry.cloudMatch, null);
+assert.equal(unpaired[0].consent, true);
+assert.equal(unpaired[0].photoJpeg, undefined);
+assert.equal(elements.feedbackStatus.textContent, 'Rating received by Saanjh.');
 assert.match(elements.feedbackTitle.textContent, /9 Dec/);
 assert.equal(JSON.parse(localStorage.getItem(observationKey.replace('12-11', '12-09'))).stars, 2);
 assert.equal(readRating().stars, 4);
@@ -621,7 +647,7 @@ def submit(data):
     ratings.app(env, lambda code, headers: result.append(code))
     return result[0]
 with patch.object(ratings, "store") as write:
-    for edit in ({"consent":False}, {"entry":dict(payload["entry"],forecasts=[])},
+    for edit in ({"consent":False}, {"entry":dict(payload["entry"],forecasts=None)},
                  {"entry":dict(payload["entry"],photo={"warmFraction":1})}):
         assert submit(dict(payload, **edit)).startswith("400")
     bad = copy.deepcopy(payload)

@@ -26,6 +26,23 @@ def observation(number):
 
 
 class Community(unittest.TestCase):
+    def test_observation_without_forecast_cannot_change_another_visitors_comparison(self):
+        payload = observation(1)
+        paired = json.loads(contribution(payload)[1])
+        payload["entry"].update(forecasts=[], stars=1)
+        unpaired = json.loads(contribution(payload)[1])
+        self.assertTrue(unpaired["consent"])
+        self.assertFalse(unpaired["photoConsent"])
+        records = [("first", paired), ("other", unpaired)]
+        summary = report(records)
+        self.assertEqual(summary["ratings"], 2)
+        self.assertEqual(summary["ratings_without_forecast"], 1)
+        self.assertEqual(summary["comparisons"], report(records[:1])["comparisons"])
+        self.assertEqual(report(records[1:])["comparisons"]["latest"]["evenings"], 0)
+        payload["entry"]["cloudMatch"] = "more"
+        with self.assertRaises(ValueError):
+            contribution(payload)
+
     def test_date_split_and_paired_comparisons(self):
         records = []
         for n in range(10):

@@ -155,44 +155,56 @@ export function setupFeedback(get, download) {
   const consent = get('shareConsent');
   const photoConsent = get('photoConsent');
   const shareButton = get('shareRating');
-  get('shareSavedNote').textContent = get('shareNote').textContent;
+  const canSubmit = globalThis.location?.protocol === 'https:';
+  const submitButton = get('saveRating'), localButton = get('localRating');
+  submitButton.textContent = canSubmit ? 'Submit rating' : 'Save on this device';
   let active, timer;
 
   function resetPhotoConsent() {
     photoConsent.checked = false;
-    get('photoOption').hidden = get('shareOption').hidden || !consent.checked || !photo.files?.[0];
+    get('photoOption').hidden = form.hidden || get('shareOption').hidden || !consent.checked || !photo.files?.[0];
+    localButton.hidden = !canSubmit || consent.checked;
   }
   consent.addEventListener('change', resetPhotoConsent);
 
   function sharingOptions(current) {
     const entry = current?.entry;
-    const eligible = entry && current.forecasts.length && globalThis.location?.protocol === 'https:';
-    const saved = form.hidden && entry?.stars;
-    get('shareOption').hidden = !eligible || form.hidden;
-    get('shareSaved').hidden = !eligible || !saved || current.shared;
+    const saved = form.hidden && !!entry?.stars;
+    const offer = canSubmit && saved && !current.shared && !current.sending;
+    get('ratingActions').hidden = form.hidden;
+    get('shareOption').hidden = !canSubmit || (form.hidden && (!offer || !!current.retry));
+    consent.required = !get('shareOption').hidden;
+    get('forecastNotice').textContent = current?.forecasts.length
+      ? 'Your saved forecast and cloud comparison will also be sent.'
+      : 'No pre-sunset forecast was saved. This rating won’t count towards accuracy tests.';
+    get('shareSaved').hidden = !offer;
     resetPhotoConsent();
     shareButton.disabled = Boolean(current?.sending);
     get('editRating').disabled = Boolean(current?.sending);
-    shareButton.textContent = current?.pendingPhoto ? 'Retry sharing with photo' : 'Share rating and forecast';
+    shareButton.textContent = current?.pendingPhoto ? 'Retry with photo'
+      : current?.retry ? 'Retry submission' : 'Submit saved rating';
     get('shareSavedNote').textContent = current?.pendingPhoto
-      ? 'Retry sends this rating, the forecast and the resized photo. Edit the observation to change your choice.'
-      : get('shareNote').textContent;
-    if (saved && current.shared) status.textContent = current.photoShared
-      ? 'Rating, forecast and photo shared privately with Saanjh.' : 'Rating and forecast shared with Saanjh.';
+      ? 'Retry sends the same observation and resized photo. Edit to change your choice.' : '';
+    if (saved && current.shared) {
+      const sent = current.forecasts.length ? 'Rating and forecast' : 'Rating';
+      status.textContent = sent + ' received by Saanjh.' + (current.photoShared ? ' Private photo received too.'
+        : current.photoFailed ? ' The photo upload failed. Edit to select it again.' : '');
+    }
   }
 
   async function share(current) {
-    if (!current?.entry?.stars || !current.forecasts.length || current.sending || current.shared) return;
+    if (!canSubmit || !current?.entry?.stars || !current.authorized || current.sending || current.shared) return;
     const { point, day, observedAt, stars, skyType, cloudMatch } = current.entry;
     current.sending = true;
     sharingOptions(current);
-    status.textContent = 'Saved on this device. Sharing…';
+    status.textContent = 'Saved on this device. Sending to Saanjh…';
     try {
       // Keep the private retry identifier out of observation downloads.
       const id = localStorage.getItem(current.shareKey) || crypto.randomUUID().replaceAll('-', '');
       localStorage.setItem(current.shareKey, id);
       const forecasts = current.forecasts.map(snapshot => ({ ...snapshot, warnings: [] }));
-      const entry = { point, day, observedAt, stars, skyType, cloudMatch, forecasts, photo: null };
+      const entry = { point, day, observedAt, stars, skyType, forecasts, photo: null,
+        cloudMatch: forecasts.length ? cloudMatch : null };
       const payload = { consent: true, id, entry };
       if (current.pendingPhoto) {
         payload.photoConsent = true;
@@ -204,28 +216,38 @@ export function setupFeedback(get, download) {
         body: JSON.stringify(payload),
       });
       const { result } = await response.json();
-      if (result === 'rating_only') {
-        if (active === current) status.textContent = 'Rating and forecast shared. The photo upload failed.';
+      if (result === 'rating_only' && current.pendingPhoto) {
+        current.retry = true;
+        localStorage.setItem(current.shareKey + '/sent', String(observedAt));
+        localStorage.setItem(current.shareKey + '/photoFailed', String(observedAt));
+        if (active === current) status.textContent = 'Saanjh received your rating. The photo upload failed.';
         return;
       }
       if (!response.ok || result !== (payload.photoConsent ? 'shared_with_photo' : 'shared')) {
         throw new Error('Upload failed');
       }
       current.shared = true;
+      current.retry = false;
       current.photoShared = Boolean(current.pendingPhoto);
       current.pendingPhoto = null;
       localStorage.setItem(current.shareKey + '/sent', String(observedAt));
       if (current.photoShared) localStorage.setItem(current.shareKey + '/photoSent', String(observedAt));
     } catch {
+      current.retry = !current.shared;
       if (active === current && form.hidden) {
-        status.textContent = 'Saved on this device. Sharing could not be confirmed. Try again when online.';
+        status.textContent = 'Saved on this device. Delivery to Saanjh could not be confirmed. Try again when online.';
       }
     } finally {
       current.sending = false;
       if (active === current) sharingOptions(current);
     }
   }
-  shareButton.addEventListener('click', () => share(active));
+  shareButton.addEventListener('click', () => {
+    if (get('shareSaved').hidden || !active) return;
+    if (!active.retry && !consent.checked) return consent.reportValidity();
+    active.authorized = true;
+    return share(active);
+  });
 
   function updatePhoto() {
     resetPhotoConsent();
@@ -287,6 +309,7 @@ export function setupFeedback(get, download) {
         item.fetchedAt < target && item.point.join(',') === point.join(','));
       active.shared = localStorage.getItem(active.shareKey + '/sent') === String(entry.observedAt);
       active.photoShared = localStorage.getItem(active.shareKey + '/photoSent') === String(entry.observedAt);
+      active.photoFailed = localStorage.getItem(active.shareKey + '/photoFailed') === String(entry.observedAt);
       if (entry.stars) ratings.value = String(entry.stars);
       get('skyType').value = entry.skyType || 'unsure';
       get('cloudField').hidden = !active.forecasts.length;
@@ -300,25 +323,28 @@ export function setupFeedback(get, download) {
       get('exportRatings').hidden = get('exportNotice').hidden = !observations(point).length;
       get('feedbackHint').textContent = saved
         ? (entry.stars ? 'Saved on this device · ' + entry.stars + '/5' : 'Skipped this evening.')
-        : 'Choose 4 or 5 if it was worth stepping outside. ' + (entry.forecasts.length
+        : 'Choose 4 or 5 if it was worth stepping outside. ' + (active.forecasts.length
           ? 'We’ll pair your rating with the saved forecast.' : 'Cloudy evenings count too.');
     } catch {
       status.textContent = 'Enable browser storage to save observations.';
     }
   }
 
-  async function save(skip) {
+  async function save(action) {
     const current = active;
-    const optedIn = !skip && !get('shareOption').hidden && consent.checked;
+    if (!current?.entry || form.hidden || submitButton.disabled) return;
+    const skip = action === 'skip';
+    const send = action === 'submit' && canSubmit;
+    if (send && !consent.checked) return consent.reportValidity();
     const stars = Number(ratings.value);
-    if (!current?.entry || (!skip && (!Number.isInteger(stars) || stars < 1 || stars > 5))) return;
+    if (!skip && (!Number.isInteger(stars) || stars < 1 || stars > 5)) return ratings[0].reportValidity();
     const entry = { ...current.entry, observedAt: Date.now(), stars: skip ? null : stars,
       skyType: skip ? null : get('skyType').value, photo: null,
       cloudMatch: skip || !current.forecasts.length ? null : get('cloudMatch').value };
     const file = photo.files?.[0];
-    const includeImage = optedIn && file && !get('photoOption').hidden && photoConsent.checked;
+    const includeImage = send && file && !get('photoOption').hidden && photoConsent.checked;
     let jpeg;
-    get('saveRating').disabled = get('skipRating').disabled = true;
+    submitButton.disabled = localButton.disabled = get('skipRating').disabled = true;
     try {
       if (!skip && file) {
         try {
@@ -330,32 +356,36 @@ export function setupFeedback(get, download) {
           return;
         }
       }
-      if (active !== current || (file && file !== photo.files?.[0])) return;
+      if (active !== current || file !== photo.files?.[0] || (send && !consent.checked)) return;
       const latest = readEvening(current.point, current.day);
       if (latest.forecasts.length) entry.forecasts = latest.forecasts;
       localStorage.setItem(current.key, JSON.stringify(entry));
-      const send = optedIn && consent.checked;
-      const sendPhoto = send && includeImage && photoConsent.checked;
+      const sendPhoto = includeImage && photoConsent.checked;
       active = null;
       show(current.point, current.name, current.day);
       if (send) {
+        active.authorized = true;
         if (sendPhoto) active.pendingPhoto = jpeg;
-        void share(active);
+        return share(active);
+      } else if (!skip) {
+        status.textContent = 'Saved only on this device. Nothing was sent to Saanjh.';
       }
     } catch {
       status.textContent = 'Could not save. Check available browser storage and try again.';
     } finally {
-      get('saveRating').disabled = get('skipRating').disabled = false;
+      submitButton.disabled = localButton.disabled = get('skipRating').disabled = false;
     }
   }
 
   form.addEventListener('submit', event => {
     event.preventDefault();
-    return save(false);
+    return save('submit');
   });
-  get('skipRating').addEventListener('click', () => save(true));
+  localButton.addEventListener('click', () => save('local'));
+  get('skipRating').addEventListener('click', () => save('skip'));
   get('editRating').addEventListener('click', () => {
     active.pendingPhoto = null;
+    active.retry = active.authorized = false;
     form.hidden = false;
     consent.checked = false;
     status.textContent = '';

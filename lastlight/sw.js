@@ -1,4 +1,4 @@
-const cacheName='saanjh-forecast-20';
+const cacheName='saanjh-feedback-21';
 const files=['./','./index.html','./app.webmanifest','./punjab.webp','./icon-192.png','./icon-512.png',
   './app.mjs','./model.mjs','./weather.mjs','./outlook.mjs','./feedback.mjs',
   './sunset-in-delhi.html','./sunset-in-mumbai.html','./sunset-in-bengaluru.html'];
