@@ -32,7 +32,7 @@ for point in SITES.values():
       data=dict(models=models,windows=windows,aod=None if j==3 else random.uniform(0,2),points=points)
       result=forecast(data,t,b,180)
       rows.append(dict(day=day.isoformat(),time=round(t.timestamp()*1000),bearing=b,data=data,
-        result={k:result[k] for k in ("index","verdict","legacy_index","model_indices","phases","mode","v02_index","v03_index","profile_points","wide_models","look","shift_range","shift_sensitive")}))
+        result={k:result[k] for k in ("index","verdict","legacy_index","model_indices","phases","mode","v02_index","v03_index","v04_index","profile_points","wide_models","look","shift_range","shift_sensitive")}))
 print(json.dumps(rows))
 `], { cwd: 'sunset_model', encoding: 'utf8', maxBuffer: 1024 * 1024 * 30 });
 assert.equal(fixtures.status, 0, fixtures.stderr);
@@ -94,7 +94,9 @@ const fixedHeights = await fetchForecast('2026-12-11', point, {
   fetchData: url => providerResponse(url, { heights: false }), clock: fixedClock,
 });
 assert.equal(fixedHeights.profile_points, 0);
-assert.equal(full.v02_index, fixedHeights.index);
+assert.equal(full.version, 'india-0.5');
+assert.equal(full.v02_index, fixedHeights.v04_index);
+assert.notEqual(full.index, full.v04_index);
 assert.notEqual(full.index, full.v02_index);
 assert.equal(Object.keys(full.model_indices).length, 3);
 assert.ok(full.index >= 65);
@@ -115,12 +117,20 @@ const left = scene(6, 6), right = scene(11, 11);
 assert.equal(left.look, 'left');
 assert.equal(right.look, 'right');
 assert.equal(left.index, right.index);
-assert.ok(left.index > left.v03_index && left.index < left.shift_range[1]);
+const empty = scene(-1, -1);
+assert.equal(empty.index, 30);
+assert.equal(empty.v04_index, 60);
+assert.equal(empty.verdict, 'muted');
+assert.equal(empty.phases.every(p => p.index === 30), true);
+assert.ok(left.v04_index > left.v03_index);
+assert.ok(left.index > empty.index && left.index < left.shift_range[1]);
+assert.ok(scene(0, 0).index > left.index);
+assert.ok(scene(0, 0).reasons.some(reason => reason.includes('High clouds')));
 assert.equal(left.shift_sensitive, true);
 assert.equal(scene(6).look, null);
 assert.equal(scene(6, 11).look, null);
 assert.equal(scene(6, 11, 11).look, 'right');
-assert.equal(scene(-1, -1).shift_sensitive, false);
+assert.equal(empty.shift_sensitive, false);
 const central = await fetchForecast('2026-12-11', point, {
   clock: fixedClock, fetchData: async url => {
     const response = providerResponse(url);
@@ -142,6 +152,7 @@ const iconOnly = await fetchForecast('2026-12-11', point, {
   },
 });
 assert.equal(iconOnly.v03_index, null);
+assert.ok(Number.isFinite(iconOnly.v04_index));
 assert.equal(iconOnly.look, null);
 assert.ok(Number.isFinite(iconOnly.index));
 const partial = await fetchForecast('2026-12-11', point, {
@@ -218,6 +229,11 @@ function search(query) {
 }
 await import('./lastlight/app.mjs');
 await flush();
+const olderSunset = sunset('2026-12-08', ...point).time;
+localStorage.setItem('lastlight-forecast-india-0.4/2026-12-08/30.34/76.387', JSON.stringify({
+  ...full, version: 'india-0.4', day: '2026-12-08', time: olderSunset,
+  index: full.v04_index, fetchedAt: olderSunset - 180 * 60000,
+}));
 assert.equal(calls, 0);
 assert.equal(elements.locationHeading.textContent, 'Sunset in New Delhi');
 assert.match(elements.time.textContent, /^\d/);
@@ -304,6 +320,8 @@ assert.match(elements.haze.textContent, /CAMS.*0\.300/);
 assert.match(elements.details.textContent, /GFS cloud profiles at sunset for 16 of 16/);
 assert.match(elements.details.textContent, /DWD ICON/);
 assert.match(elements.details.textContent, /Cloud position test/);
+assert.match(elements.details.textContent, /india-0\.5/);
+assert.ok(elements.details.textContent.includes('v0.4 on the same inputs ' + full.v04_index));
 assert.equal(calls, 8);
 elements.locationForm.listeners.submit(submit);
 await flush();
@@ -372,11 +390,18 @@ assert.equal(elements.shareOption.hidden, true);
 assert.equal(elements.feedbackForm.hidden, false);
 assert.equal(elements.rateReminder.hidden, false);
 elements.historyDay.validity = { valid: true };
+elements.historyDay.value = '2026-12-08';
+elements.historyDay.listeners.change();
+assert.match(elements.feedbackTitle.textContent, /8 Dec/);
+assert.equal(elements.shareOption.hidden, false);
+assert.equal(elements.shareConsent.checked, false);
 elements.historyDay.value = '2026-12-09';
 const beforeDateChange = archivedCalls.length;
 elements.historyDay.listeners.change();
 assert.match(elements.feedbackTitle.textContent, /9 Dec/);
 assert.equal(elements.feedbackForm.hidden, false);
+assert.equal(elements.shareOption.hidden, true);
+assert.equal(elements.shareConsent.checked, false);
 assert.match(elements.title.textContent, /Ready to replay/);
 assert.equal(archivedCalls.length, beforeDateChange);
 for(const [date,lead,expected,count] of [
@@ -526,6 +551,7 @@ with patch.object(ratings, "store") as write:
     summary = report([("observer",entry)])
     assert summary["ratings"] == 1
     assert summary["comparisons"]["180"]["paired"]["overall"]["events"] == 1
+    assert "brier_reduction_v04_to_v05" in summary["comparisons"]["180"]
     assert "training_pending" in summary["comparisons"]["latest"]
     assert "76.387" not in json.dumps(summary)
     write.side_effect = OSError()
@@ -575,6 +601,9 @@ try:
 except ValueError:
     pass
 assert load(bundle) == (1, 1) and load(bundle) == (0, 0)
+old = copy.deepcopy(bundle)
+old["entries"][0]["forecasts"][0].update(version="india-0.4", index=profiled["v04_index"])
+assert load(old) == (0, 1)
 for version, fixture, key in (("india-0.2", previous, "v02_index"), ("india-0.3", profiled, "v03_index")):
     old = copy.deepcopy(bundle)
     snap = old["entries"][0]["forecasts"][0]
@@ -594,7 +623,7 @@ assert len(rows)==1 and rows[0]["y"]==1 and "photo" not in rows[0]["f"]
 assert not dataset(db, 45) and not dataset(db, 180, "replay")
 audit = audit_scores(rows)
 assert audit["icon_and_side_views"]["events"] == 1
-assert {"v01", "v02", "v03", "centre", "v04"} <= audit["overall"].keys()
+assert {"v01", "v02", "v03", "centre", "v04", "v05"} <= audit["overall"].keys()
 aerosol = audit["aerosol"]
 assert aerosol["paired_events"]==1 and aerosol["cams"]["brier"] != aerosol["fixed"]["brier"]
 assert tuple(db.execute("SELECT sky,warm_fraction,saturation FROM observation_details").fetchone())==("clouds",1,1)

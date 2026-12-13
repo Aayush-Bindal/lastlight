@@ -227,16 +227,16 @@ function drawForecast(result, cached = false, stale = false) {
     'v0.3 central path ' + result.v03_index + '/100', 'v0.2 with fixed heights ' + result.v02_index + '/100'];
   text('details', [modelVersion, ...provenance, profiles, ...modelScores, ...phaseScores,
     'Complete side views from ' + result.wide_models + ' of ' + modelScores.length + ' models',
-    ...position, ...previous,
+    ...position, 'v0.4 on the same inputs ' + result.v04_index + '/100', ...previous,
     'v0.1 on the same inputs ' + result.legacy_index + '/100', ...result.warnings].join(' · '));
   byId('saveForecast').hidden = false;
 }
 
-function savedForecast(key) {
+function savedForecast(key, { forCleanup = false } = {}) {
   if (requestMemo.has(key)) return requestMemo.get(key);
   try {
     const data = JSON.parse(localStorage.getItem(key));
-    if (data?.version === modelVersion && Number.isFinite(data.fetchedAt)
+    if ((data?.version === modelVersion || (forCleanup && data?.kind === 'live')) && Number.isFinite(data.fetchedAt)
       && Number.isFinite(data.index) && Array.isArray(data.phases)) return data;
   } catch {
     // Storage can be unavailable in private browsing.
@@ -255,7 +255,8 @@ function remember(key, result) {
     localStorage.setItem(key, JSON.stringify(result));
     for (const oldKey of Object.keys(localStorage)) {
       if (!oldKey.startsWith(storagePrefix) || oldKey === key) continue;
-      const old = savedForecast(oldKey);
+      // Earlier live forecasts are still eligible for the rating form.
+      const old = savedForecast(oldKey, { forCleanup: true });
       if (!old || Date.now() - old.fetchedAt > 4 * 86_400_000) localStorage.removeItem(oldKey);
     }
   } catch {

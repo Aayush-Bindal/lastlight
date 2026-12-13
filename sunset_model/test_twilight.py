@@ -42,7 +42,8 @@ class Twilight(unittest.TestCase):
         result = forecast(data, TARGET, BEARING, 180)
         self.assertEqual(result["look"], "left")
         self.assertTrue(result["shift_sensitive"])
-        self.assertGreater(result["index"], result["v03_index"])
+        self.assertGreater(result["v04_index"], result["v03_index"])
+        self.assertGreater(result["index"], result["shift_range"][0])
         self.assertLess(result["index"], result["shift_range"][1])
         del data["windows"]["ecmwf_ifs"]["10"]
         partial = forecast(data, TARGET, BEARING, 180)
@@ -54,7 +55,7 @@ class Twilight(unittest.TestCase):
         data = dict(models={"ecmwf_ifs":cells}, aod=.35, points=sample_points(*POINTS[0], BEARING, wide=True),
                     windows={"ecmwf_ifs":{"-15":cells, "10":cells}})
         result = forecast(data, TARGET, BEARING, 180)
-        self.assertEqual(result["index"], result["v03_index"])
+        self.assertEqual(result["v04_index"], result["v03_index"])
         self.assertEqual(result["shift_range"], [result["index"]] * 2)
         self.assertFalse(result["shift_sensitive"])
 
@@ -73,8 +74,38 @@ class Twilight(unittest.TestCase):
         m = scene(sample(0,.85,0),sample(1,0,0))
         result = forecast(m,TARGET,BEARING,180)
         self.assertLess(result["legacy_index"],10)
-        self.assertTrue(36 < result["index"] < 65)
+        self.assertTrue(36 < result["v04_index"] < 65)
+        self.assertGreater(result["index"], 36)
+        unobstructed = scene(sample(0,.85,0),sample(0,0,0))
+        self.assertLess(result["index"], forecast(unobstructed,TARGET,BEARING,180)["index"])
         self.assertIn("uncertain",result["verdict"])
+
+    def test_cloud_colour_needs_illuminated_cloud(self):
+        clear = sample(0,0,0)
+        plain = forecast(scene(clear,clear),TARGET,BEARING,180)
+        self.assertEqual((plain["v04_index"], plain["index"]), (60,30))
+        self.assertEqual(plain["verdict"], "muted")
+        mid = sample(0,0,.55)
+        self.assertGreater(forecast(scene(mid,clear),TARGET,BEARING,180)["index"], plain["index"])
+        self.assertLess(forecast(scene(sample(1,0,0),clear),TARGET,BEARING,180)["index"], plain["index"])
+        # Same cloud cover. The lit side is less favourable before sunset,
+        # the base is lit at sunset, then Earth's shadow takes it away.
+        cells = [mid]+[clear]*5
+        peak = frame(cells,-.833,.1)
+        self.assertGreater(peak["mid_glow"], frame(cells,2,.1)["mid_glow"])
+        self.assertEqual(frame(cells,-3,.1)["mid_glow"], 0)
+        self.assertGreater(frame([sample(0,.7,0)]+[clear]*5,-3,.1)["high_glow"], 0)
+        self.assertGreater(frame([sample(.25,0,0)]+[clear]*5,-.833,.1)["low_glow"], 0)
+
+    def test_stacked_cloud_exposes_the_lower_base_first(self):
+        # At -2.3 degrees the lower level is in shadow. A higher level
+        # directly above it should count only where it extends beyond it.
+        def glow(base):
+            local = dict(sample(0,0,.8), ground=.2, profile=[[3.5,base],[7.,.8]])
+            return frame([local]+[sample(0,0,0)]*5,-2.3,.2)["mid_glow"]
+        self.assertEqual(glow(.8), 0)
+        self.assertGreater(glow(0), glow(.4))
+        self.assertAlmostEqual(glow(0)/2, glow(.4))
 
     def test_distant_low_cloud_does_not_stop_high_ray(self):
         p = [sample(0,0,0)]*6
@@ -112,7 +143,14 @@ class Twilight(unittest.TestCase):
                 response[4]["hourly"]["cloud_cover_high"][0] = None
             return response
         result = forecast(retrieve(POINTS,TARGET,fetch=broken),TARGET,BEARING,180)
-        self.assertEqual(result["index"],result["legacy_index"])
+        self.assertEqual(result["v04_index"],result["legacy_index"])
+        self.assertEqual(result["mode"], "sunset only")
+        self.assertEqual([p["minutes"] for p in result["phases"]], [0])
+        self.assertEqual(result["phases"][0]["index"], result["index"])
+        self.assertTrue(result["features"]["missing_window"])
+        data = scene(sample(0,0,0), sample(0,0,0))
+        data["models"]["x"] = data["models"]["x"][:4]
+        self.assertEqual(forecast(data,TARGET,BEARING,180)["index"], 30)
 
     def test_archive_single_fallback(self):
         def single(url,params):

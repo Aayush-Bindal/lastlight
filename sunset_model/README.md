@@ -1,4 +1,4 @@
-# Sunset India 0.4
+# Sunset India 0.5
 
 A local research model for the question “Is this sunset worth going out for?” It runs on Python 3.10+ using the standard library. Tested with Python 3.12 on Windows. No GPU, payment, trial, account, camera or OpenAI API required.
 
@@ -35,16 +35,25 @@ The existing training command learns score corrections from pre-sunset weather a
 
 ## Upgrading and checking 9 December
 
-Copy the new Python files into a fresh folder. To keep earlier observations, copy your existing evenings.sqlite3 there after closing the old app. Keep your CSV separately. Older snapshots stay in the database under their original version. The new weather geometry needs extra inputs, so replay an old evening again to compare versions. Old JSON weights are incompatible. Refit using v0.4 observations. Browser observation imports retain v0.2 and v0.3 snapshots under their original versions.
+Keep your existing evenings.sqlite3 and CSV files private. Browser imports verify the original score for each release from v0.2 through v0.5. The audit can re-score v0.4 weather in memory without changing the saved forecast. Older versions lack the wider grid. Old JSON weights are incompatible. Refit local candidates using v0.5 observations.
 
     python sunset.py replay patiala 2026-12-09 --lead 180
     python sunset.py demo
     python check_scenarios.py
     python sunset.py audit --kind replay --lead 180
 
-Replay prints both indices computed on the same archived cycle. The first command needs internet. Demo and the 384-case scenario sweep are offline. Audit needs rated evenings and no ML fitting. It skips incomplete weather windows, counts worthwhile sunsets scoring below 36 and ordinary sunsets scoring 65 or above, and compares recall at the same outing budget. These counts use numeric thresholds even if the text warns about uncertainty. Test future evenings too.
+Replay prints the indices computed on the same archived cycle. The first command needs internet. Demo and the 384-case scenario sweep are offline. Audit needs rated evenings and no ML fitting. It skips incomplete weather windows, counts worthwhile sunsets scoring below 36 and ordinary sunsets scoring 65 or above, and compares recall at the same outing budget. These counts use numeric thresholds even if the text warns about uncertainty. Test future evenings too.
 
 ## What changed
+
+**Version 0.5** separates a warm horizon from cloud colour. When the Sun is low, a cloud base can light up while the ground is in shadow. Its height, the Sun’s angle and clouds along the ray all matter. See the [WMO International Cloud Atlas](https://cloudatlas.wmo.int/en/appearance-of-clouds-colour.html) and [Simulating colors of clear and partly cloudy skies](https://doi.org/10.1364/AO.44.005723). These sources motivate the geometry. The following scoring choices are provisional and require field tests.
+
+- For each cloud height, shift solar elevation by the sunward distance divided by Earth’s radius in radians. Keep the existing shadow and obstruction tests. For a sun above the cloud’s local horizontal, gradually reduce the light factor to 55% over one horizon dip at that height, allowing for illuminated edges. This approximates how the underside becomes exposed as the sun drops. We do not measure the slope of individual clouds.
+- Within each layer, count the lowest occupied pressure level first. A higher level contributes only the extra area beyond the maximum cover below it. This assumes maximum overlap within a layer. When levels are unavailable, use 1 and 2 km for low clouds, 4 and 6 km for middle clouds and 9 and 11 km for high clouds.
+- Scale each layer’s light by the square root of its cover and a weight of 0.65, 0.93 or 1 from low to high. Low cloud limits visibility and middle cloud reduces the visible high layer. Combine the three signals with diminishing returns, using one minus the product of the remaining fractions. Compare overhead and nearby clouds within each view.
+- A clear horizon contributes up to 30 points, scaled by the open light path and local visibility. Cloud glow fills a fraction of the remaining visible range. A completely clear sky can still be beautiful. This heuristic prioritises lit clouds and may underrate vivid clear evenings or overrate thick cloud decks.
+
+**Comparing releases.** The audit runs v0.4 and v0.5 on the same weather and reports false positives, missed good evenings, Brier score, precision and recall. The `saved_v05` subset excludes retrospective v0.4 inputs. With ICON alone, the v0.4 and v0.5 comparison remains possible. Use `with_ecmwf_or_gfs` when the overall sample includes some ICON-only evenings and earlier scores need a matched subset.
 
 Version 0.4 adds [DWD ICON Global](https://open-meteo.com/en/docs/dwd-api) alongside ECMWF IFS and NOAA GFS. For each model we batch the observer and five distances (25, 75, 150, 250 and 350 km) along each of three paths. The two side paths run approximately parallel, offset 25 km to the left and right. The nearest side clouds are about 45° away from the sunset bearing. Sunlight still comes from the sunset direction. All views share the local weather, overhead illumination and central horizon. Each phase weights the central view 50% and each side 25%. If a side is missing the phase falls back to the central view. When the archive requires individual point requests we limit them to the central path.
 
@@ -54,11 +63,11 @@ A viewing suggestion needs at least two models and a majority of available model
 
 **Testing on real evenings.** In the audit, compare `v03` (original sources) with `centre` (includes ICON), then `centre` with `v04` (adds the side views). Use `icon_and_side_views` to restrict this comparison to complete inputs. `cloud_position` separates sensitive and stable cases to check whether the warning detects more errors. Compare matched evenings at the same lead, especially through changes in season. A forecast based on ICON alone has no v0.3 counterpart.
 
-Since v0.3 the model requests [GFS cloud fractions and geopotential heights](https://open-meteo.com/en/docs/gfs-api) at 925, 850, 700, 600, 500, 400, 300, 250 and 200 hPa. Heights are relative to local ground. The score weights illumination by cloud fraction at levels 3 to 8 km and above 8 km over the observer and 25 km sunward. Where two levels bracket the light ray, obstruction blends the interpolated estimate and broad cloud layers equally. For missing profiles, ECMWF, ICON and offline samples, the v0.2 method uses broad layers and nominal heights of 4, 6, 9 and 11 km.
+Since v0.3 the model requests [GFS cloud fractions and geopotential heights](https://open-meteo.com/en/docs/gfs-api) at 925, 850, 700, 600, 500, 400, 300, 250 and 200 hPa. Heights are relative to local ground. The layer boundaries are 3 and 8 km over the observer and 25 km sunward. Where two levels bracket the light ray, obstruction blends the interpolated estimate and broad cloud layers equally.
 
 The model traces straight rays on a spherical Earth out to 350 km. A ray passing through Earth gets no direct light. It adjusts for differences in ground elevation between profiled points. It cannot resolve ridgelines or measure satellite cloud tops or optical thickness. All phases use the sunset bearing and a local approximation to the Sun's rotation.
 
-The three phases are 15 minutes before, at sunset and 10 minutes after. Weather between hourly values is interpolated. These are hypotheses using a common forecast, not independent observations or minute-accurate timing. The new component weights the phase mean 60% and the best phase 40%. The displayed index blends 65% new component with 35% of v0.1. A large difference between them triggers a warning. Phase indices also retain a fixed 35% v0.1 anchor. If distant samples are missing the older method is used, and missing phases are left out. All weights are provisional. A weaker low-cloud penalty can introduce false positives as well as prevent misses.
+The three phases are 15 minutes before, at sunset and 10 minutes after. Weather between hourly values is interpolated. Each phase samples the same forecast. The phase mean gets 60% weight and the best phase gets 40%. Version 0.5 retires the 35% v0.1 blend that could penalise a lit cloud twice. A large disagreement with v0.1 still triggers a warning. Missing phases are left out. With only four samples, v0.5 checks sunset alone on the shorter path and warns about the missing data.
 
 The offline demo holds the local weather constant across phases. The scenario sweep spans 12 sites on four dates with eight artificial cloud arrangements each. It checks for modelling mistakes, not accuracy. No trial, paid endpoint or generated training label is used.
 
@@ -126,7 +135,7 @@ The last 20% of unique dates, rounded up, are reserved for evaluation. An option
 | overhead_only | How far can local cloud layers alone get us? |
 | without_path | How did v0.1 score local weather and haze alone? |
 | v01 | How did v0.1 score the first three sunward samples? |
-| prior | How does v0.4 compare with v0.1? |
+| prior | How does v0.5 compare with v0.1? |
 | candidate | Does the learned correction improve the full baseline? |
 
 Recall measures the share of worthwhile sunsets caught when recommending the highest-ranked third of evenings. Precision measures the share of those outings that were worthwhile. Ties receive proportional credit. Brier score measures squared error on the binary target, lower is better. The heuristic uses a provisional logistic mapping for this comparison. Treat small or single-class tests as diagnostics only.

@@ -40,12 +40,46 @@ class Community(unittest.TestCase):
         self.assertEqual(result["ratings"], 11)
         section = result["comparisons"]["180"]
         self.assertEqual(section["paired"]["overall"]["events"], 10)
+        self.assertEqual(section["paired"]["saved_v05"]["events"], 10)
+        self.assertIn("brier_reduction_v04_to_v05", section)
         self.assertEqual(section["later_dates"]["train"], 8)
         self.assertEqual(section["later_dates"]["test"], 2)
         self.assertEqual(section["later_dates"]["test_from"], "2025-12-09")
         self.assertIn("brier_reduction_candidate", section)
         self.assertEqual(result["comparisons"]["45"]["evenings"], 0)
         self.assertNotIn("28.614", json.dumps(result))
+
+    def test_previous_release_keeps_its_original_score(self):
+        payload = observation(2)
+        snapshot = payload["entry"]["forecasts"][0]
+        target, bearing = sunset(date.fromisoformat(snapshot["day"]), *snapshot["point"])
+        scores = forecast(snapshot["data"], target, bearing, 180)
+        snapshot["version"] = "india-0.4"
+        self.assertNotEqual(snapshot["index"], scores["v04_index"])
+        with self.assertRaises(ValueError):
+            contribution(payload)
+        snapshot["index"] = scores["v04_index"]
+        _, body = contribution(payload)
+        old = json.loads(body)
+        self.assertEqual(old["forecasts"][0]["index"], scores["v04_index"])
+        section = report([("history", old)])["comparisons"]["180"]
+        self.assertEqual(section["paired"]["overall"]["rescored_v04"], 1)
+        self.assertIsNone(section["paired"]["saved_v05"])
+        self.assertIn("brier_reduction_v04_to_v05", section)
+        # Tied times favour the current version and still count only once.
+        section = report([("history",old),("current",observation(2)["entry"])])["comparisons"]["180"]
+        self.assertEqual(section["paired"]["overall"]["events"], 1)
+        self.assertEqual(section["paired"]["saved_v05"]["events"], 1)
+
+    def test_icon_only_still_compares_v04_with_v05(self):
+        payload = observation(2)
+        data = payload["entry"]["forecasts"][0]["data"]
+        for field in ("windows", "models"):
+            data[field]["icon_global"] = data[field].pop("ecmwf_ifs")
+        _, body = contribution(payload)
+        section = report([("icon",json.loads(body))])["comparisons"]["180"]
+        self.assertIn("brier_reduction_v04_to_v05", section)
+        self.assertNotIn("brier_reduction_v03_to_v04", section)
 
     def test_only_validated_data_survives(self):
         payload = observation(0)

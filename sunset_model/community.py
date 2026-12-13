@@ -8,7 +8,7 @@ import re
 from feedback import import_feedback, require
 from learn import audit_scores, compare
 from records import connect, dataset
-from sky import IST, VERSION
+from sky import IST, VERSION, WIDE_VERSIONS
 
 PREFIX = "ratings/v1/"
 
@@ -28,7 +28,7 @@ def contribution(payload, now=None):
     snapshots = entry["forecasts"]
     require(isinstance(snapshots, list) and 1 <= len(snapshots) <= 4, "Need a saved forecast")
     for snapshot in snapshots:
-        require(snapshot["version"] == VERSION and snapshot["warnings"] == [], "Unexpected forecast")
+        require(snapshot["version"] in WIDE_VERSIONS and snapshot["warnings"] == [], "Unexpected forecast")
         require(type(snapshot["fetchedAt"]) is int, "Invalid fetch time")
     with closing(connect(":memory:")) as db:
         import_feedback(db, bundle(entry), "local", now)
@@ -36,7 +36,8 @@ def contribution(payload, now=None):
         clean.update(photo=None, forecasts=[])
         for row in db.execute("SELECT payload, asof, target FROM forecasts ORDER BY asof DESC"):
             item = json.loads(row["payload"])
-            original = next(s for s in snapshots if (s["fetchedAt"] + 999)//1000 == row["asof"])
+            original = next(s for s in snapshots if s["version"] == item["version"]
+                            and (s["fetchedAt"] + 999)//1000 == row["asof"])
             clean["forecasts"].append(dict(
                 version=item["version"], kind="live", point=entry["point"], day=entry["day"],
                 time=row["target"]*1000, fetchedAt=original["fetchedAt"],
@@ -75,7 +76,7 @@ def report(entries):
         result = {"ratings": count, "version": VERSION, "as_of_ist": datetime.now(IST).isoformat(),
                   "comparisons": {}}
         for lead in (None, 45, 180, 360):
-            rows = dataset(db, lead, compare_haze=True)
+            rows = dataset(db, lead, compare_haze=True, include_v04=True)
             section = {"evenings": len(rows), "dates": len({r["day"] for r in rows})}
             result["comparisons"][str(lead or "latest")] = section
             try:
@@ -83,8 +84,12 @@ def report(entries):
                 audit.pop("sites")  # Keep location-level information out of the report.
                 section["paired"] = audit
                 paired = audit["overall"]
-                section["brier_reduction_v03_to_v04"] = round(
-                    paired["v03"]["brier"] - paired["v04"]["brier"], 5)
+                section["brier_reduction_v04_to_v05"] = round(
+                    paired["v04"]["brier"] - paired["v05"]["brier"], 5)
+                previous = audit["with_ecmwf_or_gfs"] or paired
+                if "v03" in previous:
+                    section["brier_reduction_v03_to_v04"] = round(
+                        previous["v03"]["brier"] - previous["v04"]["brier"], 5)
             except ValueError as error:
                 section["paired_pending"] = str(error)
             try:

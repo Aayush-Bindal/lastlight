@@ -5,7 +5,7 @@ from sky import VERSION
 
 FEATURES = ("low", "mid", "high", "gap", "rain", "moist", "haze", "no_aod",
             "glow", "clear", "spread", "single", "season_sin", "season_cos", "lead",
-            "legacy","timing_range","high_glow","mid_glow","missing_window","ifs_delta","later_change")
+            "legacy","timing_range","high_glow","mid_glow","low_glow","missing_window","ifs_delta","later_change")
 
 
 def prior(f):
@@ -100,16 +100,16 @@ def audit_scores(rows):
     """Compare paired scores on exactly the same evenings without fitting anything."""
     full = [r for r in rows if r["mode"]=="multi-height" and not r["f"]["missing_window"]]
     if not full:
-        raise ValueError("Need a full v0.4 forecast and a rating at the selected lead and source")
-
-    # Keep the comparison paired. A forecast relying on ICON alone has no v0.3 counterpart.
-    full = [r for r in full if r["f"]["v03"] is not None]
-    if not full:
-        raise ValueError("Need at least one comparable ECMWF or GFS forecast")
+        raise ValueError("Need a full v0.4 or v0.5 forecast and a rating at the selected lead and source")
 
     def summary(group):
-        counts = dict(events=len(group), worthwhile=sum(r["y"] for r in group))
-        for name, key in [("v01","legacy"),("v02","v02"),("v03","v03"),("centre","centre"),("v04","base")]:
+        counts = dict(events=len(group), worthwhile=sum(r["y"] for r in group),
+                      rescored_v04=sum(r.get("saved_version") == "india-0.4" for r in group))
+        scores = [("v01","legacy"),("centre","centre"),("v04","v04"),("v05","base")]
+        # ICON-only evenings have no v0.2 or v0.3 counterpart.
+        if all(r["f"]["v03"] is not None for r in group):
+            scores.extend([("v02","v02"),("v03","v03")])
+        for name, key in scores:
             stats = evaluate(group,lambda f: sigmoid(4*(f[key]-.5)))
             stats["low_scored_good"] = sum(r["y"] and round(r["f"][key]*100,1)<36 for r in group)
             stats["high_scored_ordinary"] = sum(not r["y"] and round(r["f"][key]*100,1)>=65 for r in group)
@@ -124,13 +124,17 @@ def audit_scores(rows):
         haze["cams"] = evaluate(paired, predict)
         haze["fixed"] = evaluate([dict(r, f=r["fixed_haze"]) for r in paired], predict)
     # Separate cases where both new inputs were present from fallback forecasts.
-    complete = [r for r in full if r["f"]["icon"] and r["f"]["shift_tested"]]
+    comparable = [r for r in full if r["f"]["v03"] is not None]
+    complete = [r for r in comparable if r["f"]["icon"] and r["f"]["shift_tested"]]
+    current = [r for r in full if r.get("saved_version") == VERSION]
     by_shift = {}
     for flag, label in ((True, "sensitive"), (False, "stable")):
         group = [r for r in complete if r["f"]["shift_sensitive"] == flag]
         if group:
             by_shift[label] = summary(group)
     return dict(excluded_partial=len(rows)-len(full), overall=summary(full), aerosol=haze,
+                saved_v05=summary(current) if current else None,
+                with_ecmwf_or_gfs=summary(comparable) if 0 < len(comparable) < len(full) else None,
                 icon_and_side_views=summary(complete) if complete else None, cloud_position=by_shift,
                 sites={s:summary([r for r in full if r["site"]==s])
                        for s in sorted({r["site"] for r in full})})

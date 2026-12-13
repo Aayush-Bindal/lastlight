@@ -34,7 +34,7 @@ def checks():
                 data = dict(points=points,models={"fixture":cells},aod=aod,
                             windows={"fixture":{"-15":cells,"10":cells}})
                 result = forecast(data,target,bearing,180)
-                old,new = result["legacy_index"], result["index"]
+                old,new = result["v04_index"], result["index"]
                 assert 0<=new<=100 and all(0<=p["index"]<=100 for p in result["phases"])
                 scores[name] = new
                 runs[name].append((old,new))
@@ -42,13 +42,16 @@ def checks():
             assert scores["High with heavy aerosol"] < scores["High with open path"]
             assert scores["High with layered bank"] < scores["High behind low bank"]
             assert scores["Rain and thick low cloud"] < scores["Clear"]
+            assert scores["Clear behind low bank"] < scores["Clear"] <= 30
+            assert scores["Middle cloud"] > scores["Clear"]
+            assert scores["High with open path"] > scores["Clear"]
     return runs
 
 
 if __name__=="__main__":
     runs=checks()
     print("Synthetic cases only. No observed sunset ratings.")
-    print("Scenario                       count    old mean    new mean    new range")
+    print("Scenario                       count   v0.4 mean   v0.5 mean   v0.5 range")
     for name,values in runs.items():
         old,new=zip(*values)
         print(f"{name:30} {len(old):4}    {mean(old):7.1f}     {mean(new):7.1f}    {min(new):4.1f} - {max(new):4.1f}")

@@ -6,13 +6,13 @@
 <meta name="theme-color" content="#fcfbf7">
 <title>Sunset Forecast for India | Saanjh</title>
 <meta name="description" content="Find sunset times and colour forecasts across India. Search by city or PIN code, check the evening outlook, and replay past forecasts with Saanjh.">
-<link rel="canonical" href="https://lastlight.aayushbindal.me/">
+<link rel="canonical" href="https://saanjh.aayushbindal.me/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Saanjh">
 <meta property="og:title" content="Sunset Forecast for India | Saanjh">
 <meta property="og:description" content="Find sunset times and colour forecasts across India. Search by city or PIN code, check the evening outlook, and replay past forecasts with Saanjh.">
-<meta property="og:url" content="https://lastlight.aayushbindal.me/">
-<meta property="og:image" content="https://lastlight.aayushbindal.me/punjab.webp">
+<meta property="og:url" content="https://saanjh.aayushbindal.me/">
+<meta property="og:image" content="https://saanjh.aayushbindal.me/punjab.webp">
 <meta property="og:image:alt" content="Illustration of birds crossing an orange sky over the Punjab plains">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="manifest" href="app.webmanifest">
@@ -282,9 +282,10 @@ nav{align-items:flex-start;flex-direction:column;padding:1rem 0 .82rem;gap:.45re
 <h3>Where will the light travel?</h3>
 <p>Saanjh calculates sunset time and direction for your location. It checks cloud cover overhead and 25, 75, 150, 250 and 350 km towards the setting sun. We also check two parallel paths 25 km to either side. A low cloud bank can hide the sun while higher clouds still turn pink.</p>
 <h3>Which clouds could glow?</h3>
-<p>We trace sunlight through the forecast cloud layers, accounting for Earth’s curvature. GFS gives cloud cover and altitude at up to nine pressure levels. We use them to estimate which clouds can glow and where light may be blocked. For layers without a usable profile, we test 4 and 6 km for middle clouds and 9 and 11 km for high clouds. Rain, humidity and haze can reduce colour.</p>
+<p>As the sun dips below the horizon, it can still light the undersides of clouds. Saanjh v0.5 checks the sun’s angle at each cloud layer, whether light can reach it and when it enters Earth’s shadow. GFS provides up to nine levels. Where those are missing, we try two typical heights per layer. Rain, humidity and haze can reduce colour.</p>
 <h3>How do those estimates become one number?</h3>
-<p>We sample 15 minutes before sunset, at sunset and 10 minutes after. The average counts for 60% and the best moment for 40%. The central view gets half the weight and each side gets a quarter when available. We blend that estimate (65%) with a simpler check of the horizon (35%), then average the available ECMWF, GFS and DWD ICON scores. Missing distant data triggers the simpler calculation.</p>
+<p>A clear horizon can give a warm band of colour worth up to 30 points. Higher scores need clouds that could catch the light. This is a rule of thumb. We can’t see the exact cloud shapes or thickness.</p>
+<p>We sample 15 minutes before sunset, at sunset and 10 minutes after. The average counts for 60% and the best moment for 40%. The central view gets half the weight and each side gets a quarter when available. We average the available ECMWF, GFS and DWD ICON scores. With a short cloud path we check sunset only.</p>
 <p>Below 36 suggests muted colour, 36 to 64 suggests some potential and 65 or more looks promising. Large differences between estimates prompt a warning. A score of 70 describes colour potential on a 100-point scale. The chance of seeing a great sunset still needs calibration.</p>
 <h3>Where should I look?</h3>
 <p>The compass points to sunset. When at least two models agree that one side could glow more strongly, we suggest looking there too. We also test what happens if distant clouds sit 25 km left or right of their predicted position. The range in Forecast details shows how much the score changes in these scenarios. It is not a probability or a confidence interval.</p>
@@ -294,7 +295,7 @@ nav{align-items:flex-start;flex-direction:column;padding:1rem 0 .82rem;gap:.45re
 <p>Rate the sky you saw, including ordinary and overcast evenings. Saanjh pairs your rating with forecasts saved before sunset. Missed evenings and blocked views are skipped. Your photo can help describe the colour, but your rating decides whether it was worth going out.</p>
 <p>Ratings stay in your browser by default. If you fetched a live forecast before sunset, you can share that evening’s rating and forecast to help us compare model versions and test improvements on later sunsets. Each edit needs a fresh opt-in to update the shared rating.</p>
 <p>After enough rated evenings, Saanjh checks whether a personal estimate at this location would have beaten the original estimate on later dates. If so, you’ll see it alongside the colour score.</p>
-<p>We compare the central view with the wider view on the same rated evenings. We also plan to test whether recent satellite cloud observations improve the last 45 minutes. A small model could then learn which weather patterns matter most across regions and seasons.</p>
+<p>We compare v0.5 and v0.4 using the same saved forecasts and shared ratings. We track how often each version misses a beautiful evening or recommends an ordinary one. We need more rated evenings to tell how well this works across regions and seasons.</p>
 <p>We will test changes on later dates and in places held out of training. With the same number of recommendations, do we catch more worthwhile evenings and send fewer people out for dull skies?</p></details>
 <footer><span id="dateFoot"></span><span><a href="https://open-meteo.com/">Weather by Open-Meteo</a> · ECMWF, NOAA, DWD &amp; Copernicus CAMS · <a href="https://www.geonames.org/">Locations by GeoNames</a></span></footer>
 </main>

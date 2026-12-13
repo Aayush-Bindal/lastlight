@@ -1,5 +1,5 @@
 // Browser implementation of sunset_model/sky.py and twilight.py.
-export const modelVersion = 'india-0.4';
+export const modelVersion = 'india-0.5';
 const distances = [0, 25, 75, 150, 250, 350];
 export const offsets = [-15, 0, 10];
 const { sin, cos, tan, asin, acos, atan2, sqrt, min, max, PI } = Math;
@@ -102,40 +102,60 @@ function lightPath(cells, height, angle, start = 0) {
   return 1 - .60 * max(...blocks) - .40 * mean(blocks);
 }
 
-function frame(cells, angle, aod, wide) {
+// A horizontal cloud base can catch direct light from below until it enters
+// Earth's shadow. Above the local horizon, taper to an allowance for lit edges
+// over one horizon dip at this height. This is a proxy for unresolved shapes.
+function cloudLight(path, height, angle, i) {
+  const sun = angle + degrees(distances[i] / earth);
+  const dip = degrees(atan2(sqrt(height * (2 * earth + height)), earth));
+  return lightPath(path, height, angle, i) * (1 - .45 * clamp(sun / dip));
+}
+
+function frame(cells, angle, aod, wide, colour) {
   const centre = cells.slice(0, 6);
   const local = cells[0];
   const { visible } = localFactors(local, aod);
   const gap = lightPath(centre, .05, max(0, angle));
-  const clear = .60 * gap * visible * (1 - .45 * max(local.mid, local.high));
+  const clear = colour ? .30 * gap * visible : .60 * gap * visible * (1 - .45 * max(local.mid, local.high));
   function illumination(path, i) {
     const cell = path[i];
     const visibility = i === 0 ? visible : visible * .86 * (1 - .60 * cell.low);
+    const light = colour ? cloudLight : lightPath;
     function layerLight(lower, upper, fallback) {
       let total = 0, lit = 0;
       for (const [height, cover] of cell.profile ?? []) {
-        if (height < lower || height >= upper || !cover) continue;
-        lit += cover * lightPath(path, height, angle, i);
-        total += cover;
+        if (height <= 0 || height < lower || height >= upper || !cover) continue;
+        // Maximum overlap within a layer. Only newly exposed area at the
+        // next level adds a visible underside to the lowest cloudy level.
+        const weight = colour ? max(0, cover - total) : cover;
+        lit += weight * light(path, height, angle, i);
+        total += weight;
       }
-      return total ? lit / total : mean(fallback.map(h => lightPath(path, h, angle, i)));
+      return total ? lit / total : mean(fallback.map(h => light(path, h, angle, i)));
     }
-    const midLight = layerLight(3, 8, [4, 6]);
-    const highLight = layerLight(8, Infinity, [9, 11]);
-    return [.93 * sqrt(cell.mid) * midLight * visibility,
-      sqrt(cell.high) * highLight * visibility * (1 - .54 * cell.mid)];
+    const midLight = cell.mid ? layerLight(3, 8, [4, 6]) : 0;
+    const highLight = cell.high ? layerLight(8, Infinity, [9, 11]) : 0;
+    const mid = .93 * sqrt(cell.mid) * midLight * visibility;
+    const high = sqrt(cell.high) * highLight * visibility * (1 - .54 * cell.mid);
+    if (!colour) return { mid, high, low: 0, glow: max(mid, high) };
+    const low = cell.low ? .65 * sqrt(cell.low) * layerLight(0, 3, [1, 2]) * visibility : 0;
+    // Combine layers with diminishing returns, separately at each location.
+    const glow = visible * (1 - (1 - low / visible) * (1 - mid / visible) * (1 - high / visible));
+    return { mid, high, low, glow };
   }
   const overhead = illumination(centre, 0);
   const paths = [centre];
   if (wide && cells.length === 16) {
     for (const start of [6, 11]) paths.push([local, ...cells.slice(start, start + 5)]);
   }
-  const layers = paths.map(path => illumination(path, 1).map((v, i) => max(v, overhead[i])));
-  const views = layers.map(pair => max(...pair, clear));
+  const nearby = paths.map(path => illumination(path, 1));
+  const strongest = key => nearby.map(cloud => max(cloud[key], overhead[key]));
+  const glow = strongest('glow');
+  const views = glow.map(value => colour ? clear + (visible - clear) * value / visible : max(value, clear));
   // Half the weight stays on the solar bearing. Never select the brightest lane alone.
   const blend = values => values.length === 1 ? values[0] : .5 * values[0] + .25 * (values[1] + values[2]);
-  return { base: blend(views), views, clear, gap, glow: blend(layers.map(pair => max(...pair))),
-    midGlow: blend(layers.map(pair => pair[0])), highGlow: blend(layers.map(pair => pair[1])) };
+  return { base: blend(views), views, clear, gap, glow: blend(glow), lowGlow: blend(strongest('low')),
+    midGlow: blend(strongest('mid')), highGlow: blend(strongest('high')) };
 }
 
 function verdict(index, values) {
@@ -146,7 +166,7 @@ function verdict(index, values) {
 }
 
 export function forecast(data, bearing) {
-  const result = scoreForecast(data, bearing, true, true);
+  const result = scoreForecast(data, bearing, { colour: true });
   // Hold the observer and CAMS fixed. Shift all distant weather coherently
   // rather than cherry-picking the clearest cell at each distance.
   result.shift_range = null;
@@ -159,23 +179,23 @@ export function forecast(data, bearing) {
         models[name] = lane(cells);
         windows[name] = { '-15': lane(data.windows[name][-15]), 10: lane(data.windows[name][10]) };
       }
-      return scoreForecast({ ...data, models, windows }, bearing, true, false).index;
+      return scoreForecast({ ...data, models, windows }, bearing, { wide: false, colour: true }).index;
     });
     const lo = min(...trials), hi = max(...trials);
     result.shift_range = [lo, hi];
     result.shift_sensitive = hi - lo >= 10 && [36, 65].some(cut => lo < cut && hi >= cut);
   }
-  const count = result.mode === 'multi-height' ?
-    data.models.gfs_global?.filter(cell => cell.profile).length ?? 0 : 0;
+  const count = data.models.gfs_global?.filter(cell => cell.profile).length ?? 0;
   const previous = { ...data, models: { ...data.models } };
   delete previous.models.icon_global;
   const comparable = Object.keys(previous.models).length > 0;
   return { ...result, profile_points: count,
-    v03_index: comparable ? scoreForecast(previous, bearing, true, false).index : null,
-    v02_index: comparable ? scoreForecast(previous, bearing, false, false).index : null };
+    v04_index: scoreForecast(data, bearing).index,
+    v03_index: comparable ? scoreForecast(previous, bearing, { wide: false }).index : null,
+    v02_index: comparable ? scoreForecast(previous, bearing, { wide: false, useProfile: false }).index : null };
 }
 
-function scoreForecast(data, bearing, useProfile, wide) {
+function scoreForecast(data, bearing, { useProfile = true, wide = true, colour = false } = {}) {
   const { models, windows = {}, aod, points } = data;
   const names = Object.keys(models);
   if (!names.length || names.some(name => models[name].length < 4)) {
@@ -184,11 +204,11 @@ function scoreForecast(data, bearing, useProfile, wide) {
   const legacy = names.map(name => legacyForecast(models[name], aod));
   const legacyMean = mean(legacy.map(x => x.base));
   const full = names.every(name => [6, 16].includes(models[name].length));
-  const times = full ? offsets.filter(t => t === 0 || names.every(name => windows[name]?.[t])) : [];
+  const times = full ? offsets.filter(t => t === 0 || names.every(name => windows[name]?.[t])) : (colour ? [0] : []);
   const angles = times.map(t => elevation(points[0][0], bearing, t));
   const results = names.map(name => times.map((t, i) => {
     const cells = t === 0 ? models[name] : windows[name][t];
-    return frame(useProfile ? cells : cells.map(({ profile, ...cell }) => cell), angles[i], aod, wide);
+    return frame(useProfile ? cells : cells.map(({ profile, ...cell }) => cell), angles[i], aod, wide, colour);
   }));
   const views = results.filter(rows => rows.length === 3 && rows.every(row => row.views.length === 3))
     .map(rows => [0, 1, 2].map(i => mean(rows.map(row => row.views[i]))));
@@ -199,34 +219,36 @@ function scoreForecast(data, bearing, useProfile, wide) {
   const raw = results.map(rows => rows.length
     ? .6 * mean(rows.map(x => x.base)) + .4 * max(...rows.map(x => x.base)) : null);
   const values = raw.map((value, i) => value === null ? legacy[i].base
-    : .65 * value + .35 * score(legacy[i].base) / 100);
+    : colour ? value : .65 * value + .35 * score(legacy[i].base) / 100);
+  const phaseWeight = colour ? 1 : .65;
   const phases = times.map((minutes, i) => ({
     minutes, elevation: Math.round(angles[i] * 100) / 100,
-    index: score(.65 * mean(results.map(rows => rows[i].base)) + .35 * legacyMean),
+    index: score(phaseWeight * mean(results.map(rows => rows[i].base)) + (1 - phaseWeight) * legacyMean),
   }));
   const index = score(mean(values));
   const local = names.map(name => models[name][0]);
-  const frames = full ? results.flat() : legacy;
+  const frames = times.length ? results.flat() : legacy;
   const average = key => mean(frames.map(x => x[key]));
   const reasons = [];
   const sensitive = full && Math.abs(mean(raw) - legacyMean) >= .35;
   const spread = max(...values) - min(...values);
   let outlook = verdict(index, values);
   if (sensitive) {
-    reasons.push('The outlook depends strongly on cloud height.');
+    reasons.push('The horizon and cloud estimates disagree. Check the sky.');
     if (outlook !== 'mixed forecasts - worth checking') outlook = 'uncertain - check the sky';
   }
   if (spread >= .25) reasons.push('Weather models differ by at least 25 points.');
   if (values.length === 1) reasons.push('Only one weather model is available.');
-  if (!full) reasons.push('The extended cloud path is unavailable. Using the sunset-only baseline.');
+  if (!full) reasons.push('The extended cloud path is unavailable. Checking sunset only.');
   else if (phases.length !== 3) reasons.push('Some times around sunset are missing.');
   if (phases.length && max(...phases.map(x => x.index)) - min(...phases.map(x => x.index)) >= 20) {
     reasons.push('Colour potential changes sharply around sunset.');
   }
   if (average('gap') < .55) reasons.push('A cloud bank could hide the solar disk.');
   if (mean(local.map(x => x.low)) > .60) reasons.push('Extensive low cloud is forecast overhead.');
-  if (full && average('glow') > .42 && average('glow') > average('clear')) {
-    const layer = average('highGlow') > average('midGlow') ? 'High' : 'Middle';
+  if (times.length && average('glow') > .32 && average('glow') > average('clear')) {
+    const strengths = ['lowGlow', 'midGlow', 'highGlow'].map(average);
+    const layer = ['Low', 'Middle', 'High'][strengths.indexOf(max(...strengths))];
     reasons.push(layer + ' clouds could still catch light.');
   }
   if (average('clear') > average('glow')) reasons.push('A warm horizon is more likely than colourful clouds.');
@@ -237,6 +259,6 @@ function scoreForecast(data, bearing, useProfile, wide) {
     index, legacy_index: score(legacyMean), verdict: outlook, phases, reasons,
     wide_models: views.length, look,
     model_indices: Object.fromEntries(names.map((name, i) => [name, score(values[i])])),
-    mode: full ? 'multi-height' : 'single-time baseline',
+    mode: full ? 'multi-height' : 'sunset only',
   };
 }

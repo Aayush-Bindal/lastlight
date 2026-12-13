@@ -43,6 +43,8 @@ def display(site, item, cached, model):
         if "profile_points" in item:
             print(f"GFS cloud profiles at sunset | {item['profile_points']} points | "
                   f"Complete side views from {item['wide_models']} models")
+            if "v04_index" in item:
+                print(f"v0.4 on the same inputs {item['v04_index']}/100")
             if item.get("v03_index") is not None:
                 print(f"v0.3 central path {item['v03_index']}/100 | v0.2 fixed heights {item['v02_index']}/100")
             if item.get("look"):
@@ -169,7 +171,7 @@ def main():
             from learn import audit_scores
             if not 1 <= args.lead <= 1440:
                 raise ValueError("Lead must be 1-1440 minutes")
-            report = audit_scores(dataset(db,args.lead,args.kind,compare_haze=True))
+            report = audit_scores(dataset(db,args.lead,args.kind,compare_haze=True,include_v04=True))
             print(json.dumps(report,indent=2))
             print("Descriptive comparison only. Test a frozen version on later dates before deciding.")
         elif cmd == "train":

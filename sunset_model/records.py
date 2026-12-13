@@ -142,7 +142,7 @@ def backfill(db, lead, limit, get=retrieve):
     return added, failures
 
 
-def dataset(db, lead=180, kind="live", *, compare_haze=False):
+def dataset(db, lead=180, kind="live", *, compare_haze=False, include_v04=False):
     # For a T-3h decision choose the most recent snapshot already available at T-3h.
     # Ignore stale (>3h earlier) snapshots, exact ties among people and unobserved days.
     # The community overview also includes forecasts outside the fixed lead windows.
@@ -155,13 +155,18 @@ def dataset(db, lead=180, kind="live", *, compare_haze=False):
         if not v["vote"]:
             continue
         snap = db.execute("""SELECT payload FROM forecasts WHERE site=? AND day=?
-            AND version=? AND kind=? AND target-asof BETWEEN ? AND ?
-            ORDER BY asof DESC LIMIT 1""",
-            (v["site"], v["day"], VERSION, kind, earliest, latest)).fetchone()
+            AND version IN (?, ?) AND kind=? AND target-asof BETWEEN ? AND ?
+            ORDER BY asof DESC, version DESC LIMIT 1""",
+            (v["site"], v["day"], VERSION, "india-0.4" if include_v04 else VERSION,
+             kind, earliest, latest)).fetchone()
         if snap:
             item = json.loads(snap["payload"])
-            row = dict(site=v["site"], day=v["day"], f=item["features"], mode=item["mode"],
-                       y=int(v["vote"]>0))
+            # Re-score the same pre-sunset inputs in memory. Never overwrite
+            # the saved forecast or count two versions as two evenings.
+            score = item if item["version"] == VERSION else forecast(
+                item["data"], datetime.fromisoformat(item["sunset"]), item["bearing"], item["lead_minutes"])
+            row = dict(site=v["site"], day=v["day"], f=score["features"], mode=score["mode"],
+                       saved_version=item["version"], y=int(v["vote"]>0))
             if compare_haze and kind == "live" and item["data"].get("aod") is not None:
                 fixed = forecast(dict(item["data"], aod=None), datetime.fromisoformat(item["sunset"]),
                                  item["bearing"], item["lead_minutes"])

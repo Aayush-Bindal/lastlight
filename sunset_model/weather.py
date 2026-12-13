@@ -22,7 +22,7 @@ ERRORS = (OSError, HTTPException, ValueError, KeyError, TypeError, IndexError, A
 
 
 def download(url, params):
-    request = Request(url + "?" + urlencode(params), headers={"User-Agent": "SunsetIndiaResearch/0.4"})
+    request = Request(url + "?" + urlencode(params), headers={"User-Agent": "SunsetIndiaResearch/0.5"})
     try:
         with urlopen(request, timeout=40) as response:
             return json.load(response)

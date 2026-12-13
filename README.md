@@ -6,9 +6,11 @@ Location suggestions appear after three characters. Choose **Save** beside the c
 
 The date buttons cover yesterday, today, and the next two days in IST. Choosing a sunset that has already passed opens its archived forecast. Use **Past dates** for older evenings.
 
-[Open Saanjh](https://lastlight.aayushbindal.me/)
+[Open Saanjh](https://saanjh.aayushbindal.me/)
 
-The v0.4 score is a provisional 0–100 colour index. It checks 16 points along three paths. If the models agree on a brighter side, Saanjh suggests where to look. A separate check flags forecasts that change category when distant clouds shift sideways by 25 km. It uses GFS cloud cover at nine pressure levels to estimate which clouds catch or block sunlight across three twilight phases. Where profiles are unavailable it uses broad cloud layers and fixed heights. It has yet to be calibrated against Indian field observations. [Python model notes](sunset_model/README.md) · [Field-study roadmap](Lastlight-Model-Roadmap.md)
+The v0.5 score is a provisional 0–100 colour index. A clear horizon alone contributes up to 30 points. Higher scores need clouds that can catch low sunlight. Saanjh estimates the Sun’s angle at each cloud layer and checks whether other clouds or Earth’s shadow block the light. A high cloud can still glow when the solar disk is hidden. The weights need calibration against Indian observations.
+
+Saanjh checks up to 16 points along three paths at three times around sunset. It uses GFS cloud cover at nine pressure levels where available and broad cloud layers elsewhere. If the models agree on a brighter side, Saanjh suggests where to look. A separate check flags forecasts that change category when distant clouds shift sideways by 25 km. Forecast details include v0.4 on the same weather inputs. [Model assumptions and research](sunset_model/README.md#what-changed) · [Field-study roadmap](Lastlight-Model-Roadmap.md)
 
 ## Run locally
 
@@ -41,7 +43,7 @@ The **experimental personal outlook** uses only earlier ratings for this locatio
 
 ### Evaluate shared observations
 
-On the HTTPS deployment, each rating defaults to local storage. If a matching live forecast from the current version exists, check **Share this rating and saved forecast with Saanjh** before saving or use **Share rating and forecast** after saving. Sharing sends just that evening’s rating, sky type, exact coordinates, timestamps and up to four matching live forecasts. The photo, colour summary, favourites and other evenings stay local. A failed upload leaves a retry button. Sharing an edit requires fresh consent. The latest shared revision counts once per browser and evening. Clearing browser storage also clears the private retry identifier.
+On the HTTPS deployment, each rating defaults to local storage. If a matching live forecast from v0.4 or v0.5 exists, check **Share this rating and saved forecast with Saanjh** before saving or use **Share rating and forecast** after saving. Sharing sends just that evening’s rating, sky type, exact coordinates, timestamps and up to four matching live forecasts. The photo, colour summary, favourites and other evenings stay local. A failed upload leaves a retry button. Sharing an edit requires fresh consent. The latest shared revision counts once per browser and evening. Clearing browser storage also clears the private retry identifier.
 
 The write-only Python function at `/api/ratings` validates the observation and recomputes the forecast before writing it to a private Vercel Blob store. Connect a private store to production with `BLOB_READ_WRITE_TOKEN` and set a random `CRON_SECRET` for Vercel Cron. The daily job at 19:00 UTC writes a location-free report under `reports/<version>/<IST-date>.json` in the private store. Older shared revisions stay in private storage. The reports and contributions are accessible to store administrators. Browser-provided weather and ratings are self-reported, and repeated submissions from different browsers are possible.
 
@@ -51,7 +53,7 @@ To compute the report on demand from the linked repository, use the Vercel CLI a
 vercel env run -e production -- uv run --no-project --python 3.12 --with-requirements requirements.txt python -B sunset_model/community.py
 ```
 
-Each location and date gets one majority vote. Ties are excluded. The report uses the latest eligible forecast and separate 45, 180 and 360 minute lead windows. It compares v0.3 and v0.4 on the same complete forecasts. A candidate learns from earlier dates and is evaluated on the most recent 20% of dates. Positive Brier reductions indicate lower squared probability error on that sample, using provisional mappings from colour scores to probabilities. Check sample counts, class balance, precision and recall before drawing conclusions. A retrospective split can include ratings submitted after the sunset being scored. Verify any improvement prospectively before releasing new weights. Public scores change only through a reviewed model release.
+Each location and date gets one majority vote. Ties are excluded. The report uses the latest eligible forecast and separate 45, 180 and 360 minute lead windows. It compares v0.4 and v0.5 on identical pre-sunset weather. The `saved_v05` section isolates forecasts originally issued by v0.5. The `rescored_v04` count identifies retrospective comparisons. A candidate learns from earlier dates and is evaluated on the most recent 20% of dates. Positive Brier reductions indicate lower squared probability error on that sample, using provisional mappings from colour scores to probabilities. Check sample counts, class balance, precision and recall before drawing conclusions. A retrospective split can include ratings submitted after the sunset being scored. Verify any improvement prospectively before releasing new weights. Public scores change only through a reviewed model release.
 
 ### Manual observation imports
 
@@ -66,7 +68,7 @@ python -B sunset_model/sunset.py --db local-data/evenings.sqlite3 train --kind l
 
 Repeat imports are safe. Conflicting votes for the same observer and evening stop the import for review. The importer checks weather ranges, geometry, forecast times and score consistency. It cannot authenticate a user's clock or verify the view. Ratings without a saved live forecast are available for separate archive studies. Photo summaries and sky descriptions stay out of the weather features.
 
-Start with forecasts fetched three to six hours before sunset. Repeat separately for 45 and 360 minutes. The audit compares the same rated evenings with and without ICON, with and without side views, and with CAMS or fixed haze. Inspect the matched subset with both ICON and side data and compare errors on evenings flagged as sensitive to cloud position. Train fits a candidate on earlier dates and tests on the latest 20% of dates. Use `--holdout kochi` to test transfer once there are enough ratings there. Compare against the training frequency and v0.4 using lower Brier error and higher precision and recall at the same number of outings. Freeze a candidate and confirm gains on new evenings across regions and seasons before changing the public model. See the [model guide](sunset_model/README.md) for using candidate weights.
+Start with forecasts fetched three to six hours before sunset. Repeat separately for 45 and 360 minutes. The audit compares the same rated evenings with and without ICON, with and without side views, and with CAMS or fixed haze. Inspect the matched subset with both ICON and side data and compare errors on evenings flagged as sensitive to cloud position. Train fits a candidate on earlier dates and tests on the latest 20% of dates. Use `--holdout kochi` to test transfer once there are enough ratings there. Compare against the training frequency and v0.5 using lower Brier error and higher precision and recall at the same number of outings. Freeze a candidate and confirm gains on new evenings across regions and seasons before changing the public model. See the [model guide](sunset_model/README.md) for using candidate weights.
 
 ## Verify changes
 

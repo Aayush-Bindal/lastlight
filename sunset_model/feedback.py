@@ -4,7 +4,7 @@ import json
 from math import ceil
 
 from records import site_key
-from sky import IST, VERSION, sample_points, sunset
+from sky import IST, WIDE_VERSIONS, sample_points, sunset
 from twilight import forecast
 
 
@@ -51,7 +51,7 @@ def checked_weather(snapshot, points):
     models, windows = {}, {}
     require(isinstance(raw["models"], dict) and isinstance(raw["windows"], dict) and
             raw["models"] and set(raw["models"]) == set(raw["windows"]), "Incomplete weather")
-    wide = snapshot["version"] == VERSION
+    wide = snapshot["version"] in WIDE_VERSIONS
     providers = ("ecmwf_ifs", "gfs_global", "icon_global") if wide else ("ecmwf_ifs", "gfs_global")
     sizes = (6, 16) if wide else (6,)
     for name, cells in raw["models"].items():
@@ -72,7 +72,7 @@ def checked_weather(snapshot, points):
 def save_forecast(db, snapshot, site, day, point, target, bearing):
     stamp = int(target.timestamp())
     version = snapshot["version"]
-    require(version in ("india-0.2", "india-0.3", VERSION) and snapshot["kind"] == "live" and
+    require(version in ("india-0.2", "india-0.3", *WIDE_VERSIONS) and snapshot["kind"] == "live" and
             snapshot.get("run") is None and snapshot["day"] == day and
             snapshot["point"] == point and snapshot["time"] == stamp * 1000,
             "Expected a matching live forecast")
@@ -80,9 +80,9 @@ def save_forecast(db, snapshot, site, day, point, target, bearing):
     # Round forward so a late response never qualifies for an earlier decision.
     asof = ceil(fetched / 1000)
     when = datetime.fromtimestamp(asof, IST).isoformat()
-    data = checked_weather(snapshot, sample_points(*point, bearing, wide=version == VERSION))
+    data = checked_weather(snapshot, sample_points(*point, bearing, wide=version in WIDE_VERSIONS))
     lead = (stamp - asof) / 60
-    score = forecast(data, target, bearing, lead)
+    score = forecast(data, target, bearing, lead, version=version)
     require(abs(score["index"] - bounded(snapshot["index"], 0, 100)) <= .101,
             "Saved score does not match the weather inputs")
     item = dict(version=version, kind="live", site=site, day=day, source="browser",
