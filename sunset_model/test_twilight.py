@@ -177,3 +177,9 @@ class Twilight(unittest.TestCase):
         report=audit_scores(dataset(db,180,"replay"))
         self.assertEqual(report["overall"]["events"],1)
         self.assertEqual(report["overall"]["worthwhile"],1)
+        from benchmark import benchmark
+        self.assertFalse(dataset(db,180,"live",diagnose=True))
+        rows = dataset(db,180,"replay",diagnose=True)
+        self.assertEqual(benchmark(rows)["matched_evenings"], 1)
+        self.assertFalse(rows[0]["diagnostics"]["has_cams_aod"])
+        self.assertTrue(rows[0]["diagnostics"]["run_utc"])

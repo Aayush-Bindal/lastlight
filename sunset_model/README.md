@@ -4,6 +4,21 @@ A local research model for the question “Is this sunset worth going out for?�
 
 The hand-designed weather score is ready for experiments. The optional logistic model has no published fitted Indian weights yet. Tests use offline weather fixtures. No India-wide accuracy result is available. See [browser feedback and evaluation](../README.md#learn-from-real-sunsets) to import shared observations and compare CAMS with fixed haze.
 
+## Benchmark the forecast
+
+Use a local database with [consented observations](../README.md#evaluate-shared-observations). From the repository root, run a separate report for each decision time (45, 180 or 360 minutes before sunset). The command reads saved forecasts and makes no network requests. Choose a new filename for each private HTML report.
+
+```sh
+python -B sunset_model/sunset.py --db local-data/evenings.sqlite3 benchmark --kind live --lead 180 --html local-data/live-180.html
+python -B sunset_model/sunset.py --db local-data/evenings.sqlite3 benchmark --kind replay --lead 180 --html local-data/replay-180.html
+```
+
+The JSON summary omits dates and sites. The optional HTML and `--details` output contain private locations and dates. Each location and date counts once at the chosen lead. Tied human votes are omitted. A majority of 4–5 stars means worthwhile. An evening without an eligible forecast is absent. Replays use archived model runs and fixed haze. Keep them separate from live forecasts and never pool leads as independent evenings.
+
+The first table compares v0.4, v0.5 and v0.5 computed separately with IFS, GFS or ICON on the same evenings with all three providers and three phases. The JSON field `all_v05` also includes evenings with partial coverage. Below 36 on a worthwhile evening is a miss. At least 65 on an ordinary evening is a false alarm. The middle band represents an uncertain outing. These are score bands, not the exact wording of the advice. Ranking AUC gives half credit for ties and stays undefined if either outcome is absent.
+
+One diagnostic counts how often the providers differ by at least 25 percentage points in low, middle or high cloud cover overhead at sunset when v0.5 scores below 36. Check both good and ordinary evenings caught by the flag. The threshold is exploratory. Collect ordinary, dull and beautiful days on a regular schedule. Use selected historical misses for debugging. Freeze a proposed change before evaluating it on later live evenings and held-out locations with the existing equal-outing-budget audit.
+
 ## Inspect clouds and rated photographs
 
 Run these optional research commands from the repository root. Install Pillow in your Python environment for reading pixels. The regular forecast and HTML review use the standard library.

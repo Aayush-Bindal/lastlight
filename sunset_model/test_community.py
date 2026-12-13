@@ -56,6 +56,9 @@ class Community(unittest.TestCase):
         result = report(records)
         self.assertEqual(result["ratings"], 11)
         section = result["comparisons"]["180"]
+        self.assertEqual(section["benchmark"]["evenings"], 10)
+        self.assertEqual(section["benchmark"]["matched_evenings"], 0)
+        self.assertNotIn("cases", section["benchmark"])
         self.assertEqual(section["paired"]["overall"]["events"], 10)
         self.assertEqual(section["paired"]["saved_v05"]["events"], 10)
         self.assertIn("brier_reduction_v04_to_v05", section)

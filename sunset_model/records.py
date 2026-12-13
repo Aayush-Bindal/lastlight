@@ -7,6 +7,7 @@ from datetime import date, datetime, timedelta
 from sky import IST, VERSION, coordinates, sunset, sample_points
 from twilight import forecast
 from weather import retrieve
+from benchmark import diagnostics
 
 
 def connect(path):
@@ -142,7 +143,7 @@ def backfill(db, lead, limit, get=retrieve):
     return added, failures
 
 
-def dataset(db, lead=180, kind="live", *, compare_haze=False, include_v04=False):
+def dataset(db, lead=180, kind="live", *, compare_haze=False, include_v04=False, diagnose=False):
     # For a T-3h decision choose the most recent snapshot already available at T-3h.
     # Ignore stale (>3h earlier) snapshots, exact ties among people and unobserved days.
     # The community overview also includes forecasts outside the fixed lead windows.
@@ -167,6 +168,8 @@ def dataset(db, lead=180, kind="live", *, compare_haze=False, include_v04=False)
                 item["data"], datetime.fromisoformat(item["sunset"]), item["bearing"], item["lead_minutes"])
             row = dict(site=v["site"], day=v["day"], f=score["features"], mode=score["mode"],
                        saved_version=item["version"], y=int(v["vote"]>0))
+            if diagnose:
+                row["diagnostics"] = diagnostics(score, item["data"])
             if compare_haze and kind == "live" and item["data"].get("aod") is not None:
                 fixed = forecast(dict(item["data"], aod=None), datetime.fromisoformat(item["sunset"]),
                                  item["bearing"], item["lead_minutes"])

@@ -82,6 +82,11 @@ def main():
     audit = sub.add_parser("audit",help="compare both indices on rated dates, no fitted model needed")
     audit.add_argument("--kind",choices=["live","replay"],default="live")
     audit.add_argument("--lead",type=int,default=180)
+    bench = sub.add_parser("benchmark", help="count misses and compare providers on matching rated evenings")
+    bench.add_argument("--kind", choices=["live", "replay"], default="live")
+    bench.add_argument("--lead", type=int, choices=[45, 180, 360], default=180)
+    bench.add_argument("--details", action="store_true", help="include private dates and coordinates")
+    bench.add_argument("--html", type=Path, help="write a new private report including dates and coordinates")
     sub.add_parser("status", help="count saved events and ratings")
     sub.add_parser("import-ratings",help="validate a local CSV and import ratings").add_argument("file",type=Path)
     feedback = sub.add_parser("import-feedback", help="import a consenting observer's Saanjh download")
@@ -167,6 +172,17 @@ def main():
                 count = db.execute("SELECT count(*) FROM forecasts WHERE kind=?", (kind,)).fetchone()[0]
                 print(kind, count, "snapshots |", len(dataset(db,kind=kind)), "rated T-3h events")
             print(db.execute("SELECT count(*) FROM ratings").fetchone()[0], "ratings")
+        elif cmd == "benchmark":
+            from benchmark import benchmark, review_page
+            rows = dataset(db, args.lead, args.kind, include_v04=True, diagnose=True)
+            report = dict(source=args.kind, lead_minutes=args.lead,
+                          **benchmark(rows, details=args.details or args.html is not None))
+            if args.html:
+                with args.html.open("x", encoding="utf8") as output:
+                    output.write(review_page(report))
+                if not args.details:
+                    report.pop("cases")
+            print(json.dumps(report, indent=2))
         elif cmd == "audit":
             from learn import audit_scores
             if not 1 <= args.lead <= 1440:

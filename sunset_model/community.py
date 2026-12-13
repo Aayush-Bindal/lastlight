@@ -6,6 +6,7 @@ import json
 import re
 
 from feedback import import_feedback, require
+from benchmark import benchmark
 from learn import audit_scores, compare
 from records import connect, dataset
 from sky import IST, VERSION, WIDE_VERSIONS
@@ -89,8 +90,9 @@ def report(entries):
                   "version": VERSION, "as_of_ist": datetime.now(IST).isoformat(),
                   "cloud_reports": cloud_reports, "comparisons": {}}
         for lead in (None, 45, 180, 360):
-            rows = dataset(db, lead, compare_haze=True, include_v04=True)
+            rows = dataset(db, lead, compare_haze=True, include_v04=True, diagnose=True)
             section = {"evenings": len(rows), "dates": len({r["day"] for r in rows})}
+            section["benchmark"] = benchmark(rows)
             result["comparisons"][str(lead or "latest")] = section
             try:
                 audit = audit_scores(rows)
