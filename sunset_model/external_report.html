@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Saanjh · Sunset benchmark</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:940px;padding:2rem 5% 4rem;background:#fcfbf7;color:#19252b;font:16px/1.55 system-ui}
+header,.row{display:flex;align-items:center;justify-content:space-between;gap:.6rem;flex-wrap:wrap}
+header{padding-bottom:1rem;border-bottom:1px solid #d6d8d4;color:#536066;font-size:.9rem}
+header b{font-size:1.45rem;letter-spacing:-.065em;color:#19252b}svg{width:1.9rem;vertical-align:middle;margin-right:.48rem}
+h1,h2{line-height:1.15;letter-spacing:-.045em}h1{font-size:clamp(1.9rem,5vw,3rem);max-width:22ch;margin:1em 0 .45em}
+h2{font-size:1.48rem;margin:0}p{max-width:75ch;color:#465159;margin:.7rem 0}
+section{border-top:1px solid #d6d8d4;margin:2rem 0;padding-top:1.6rem}
+select,summary{cursor:pointer;font:inherit;font-weight:600}select{border:1px solid #aeb6b4;color:inherit;border-radius:.3rem;background:transparent;padding:.48rem}
+.scroll{overflow-x:auto}table{width:100%;font-variant-numeric:tabular-nums;border-collapse:collapse;margin:.65rem 0}
+th,td{text-align:right;border-bottom:1px solid #d6d8d4;padding:.65rem .4rem;white-space:nowrap}
+th{font-size:.88rem;font-weight:600}th:first-child{text-align:left}
+#models tr:first-child{background:#ffeadb}#models tr:nth-child(3){color:#983412}
+summary,a{color:#963d19}summary{padding:.6em 0}small,.note{font-size:.88rem;color:#536066}
+.call{padding:.9rem 1rem;background:#e7eee8;color:#214434;border-radius:.4rem;margin:1.1rem 0}
+.meter{display:grid;grid-template-columns:7rem 1fr 4.5rem;align-items:center;gap:.45rem;margin:.85rem 0}
+.meter span{text-align:right;font-variant-numeric:tabular-nums}.meter i{height:.9rem;background:#e4e5df;border-radius:.16rem}
+.meter b{display:block;height:100%;background:#d75022;border-radius:.16rem}
+@media(max-width:620px){body{padding:1rem}th,td{font-size:.82rem}.meter{grid-template-columns:5.5rem 1fr 3.7rem}header{font-size:.78rem}}
+</style>
+<header><b><svg viewBox="0 0 42 32" aria-hidden="true"><path d="M2 21a19 19 0 0 1 38 0ZM0 24h42v3H0zm6 6h30v2H6z" fill="#f35b27"/></svg>Saanjh</b>Offline research · December 2026</header>
+<h1>What happens when we give clear skies more credit?</h1>
+<p>We raised the maximum clear-horizon contribution from 30 to 45 points in one offline experiment. All other v0.5 rules stayed fixed.</p>
+<p class="call" id="decision"></p>
+<section>
+<div class="row"><h2>Stanford · US sunset evenings</h2>
+<select id="range" aria-label="Date group"><option value="later">Final 20% of dates</option><option value="earlier">Earlier 80% of dates</option><option value="all_dates">All dates</option></select></div>
+<p id="coverage" aria-live="polite"></p>
+<p>The study identifies unusually popular sunsets from Instagram activity. We checked how the scores ranked those evenings using historical ERA5 weather at sunset. This cannot measure advance forecast accuracy in India.</p>
+<div class="scroll"><table><thead><tr><th>Rule</th><th>Rank AUC</th><th>Precision</th><th>Recall</th><th>Misses</th><th>False alarms</th></tr></thead><tbody id="models"></tbody></table></div>
+<p id="denom" class="note"></p>
+<details><summary>What the numbers mean</summary>
+<p><b>Rank AUC</b> measures how often a positive evening scores higher than a negative one in the same city. Ties earn half credit. Random ranking averages 0.5.</p>
+<p><b>Precision</b> is the share of recommended evenings with a positive label. <b>Recall</b> is the share of positives we catch. Each rule recommends the highest-scoring 15% in each city with fractional credit at the cutoff. Each city has equal weight.</p>
+<p><b>Misses</b> are positives below 36. <b>False alarms</b> are negatives at 65 or above. These counts use fixed score bands. A negative means outside Stanford’s top tier, so it may still have been a pleasant evening. The cloud-only rule has no outing thresholds.</p>
+<p id="blocks"></p></details>
+<details id="breakdown"><summary>Compare city rankings</summary>
+<div class="scroll"><table><thead><tr><th>City</th><th>Positive / all</th><th>v0.5</th><th>v0.4</th><th>45-point test</th><th>Less cloud</th></tr></thead><tbody id="cities"></tbody></table></div>
+<p class="note">Values are rank AUC. A dash means the city had just one class in this period. Small samples can give extreme results.</p></details></section>
+<section><h2>Brown · What looked beautiful?</h2>
+<p id="camera"></p><div id="attributes"></div>
+<p class="note">How often did the image rated higher on each attribute also score higher on beauty? Each camera has equal weight. These are human judgments on the whole scene, including both sunrises and sunsets.</p>
+<p id="pilot"></p></section>
+<section><h2>Evidence needed before release</h2>
+<p>Check a frozen rule on later Indian forecasts saved before sunset. Require better ranking and more worthwhile evenings at the same outing budget, while monitoring false alarms. Keep the current v0.5 score until those tests support a change.</p>
+<small>Sources · <a href="https://cs.stanford.edu/~emmap1/sunset_paper.pdf">Pierson, Stanford</a> · <a href="https://open-meteo.com/en/docs/historical-weather-api">ERA5 via Open-Meteo</a> · <a href="http://transattr.cs.brown.edu/">Laffont et al., Brown Transient Attributes</a> · Derived analyses, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></small></section>
+<script>
+const data=/*results*/null;
+const {stanford:s,brown:b}=data, el=id=>document.getElementById(id);
+const rules={v05:'Saanjh v0.5',v04:'Saanjh v0.4',clear45:'45-point test',less_cloud:'Less cloud'};
+const pct=x=>x==null?'—':(100*x).toFixed(1)+'%', auc=x=>x==null?'—':x.toFixed(3);
+function table(id,rows){
+ const body=el(id);body.replaceChildren();
+ for(const row of rows){
+  const tr=body.insertRow();
+  row.forEach((value,i)=>{const cell=document.createElement(i?'td':'th');cell.textContent=value??'—';tr.append(cell)});
+ }
+}
+function show(){
+ const r=s[el('range').value],m=r.macro;
+ el('coverage').textContent=r.n+' city-days · '+r.dates+' dates · '+r.positives+' positives ('+pct(r.positives/r.n)+')';
+ table('models',Object.entries(rules).map(([key,name])=>{
+  const v=m[key];return [name,auc(v.auc),pct(v.precision),pct(v.recall),v.below36_positive,v.above65_negative];
+ }));
+ el('denom').textContent='Rank AUC and recall cover '+m.v05.auc_cities+' cities. Precision covers '+m.v05.precision_cities+'. Counts include all city-days in the selected group.';
+ table('cities',Object.entries(r.cities).map(([name,v])=>[name.replaceAll('_',' '),v.positives+' / '+v.n,...Object.keys(rules).map(k=>auc(v[k].auc))]));
+}
+el('range').onchange=show;show();
+const a=s.later.macro.v05,c=s.later.macro.clear45,d=s.clear45_minus_v05;
+el('decision').textContent='Keep v0.5. On the final '+s.later.n+' city-days the experiment reduced misses from '+a.below36_positive+' to '+c.below36_positive+', but false alarms rose from '+a.above65_negative+' to '+c.above65_negative+'.';
+el('blocks').textContent='On the final dates, the experimental precision change ranged from '+pct(d.precision[0])+' to '+pct(d.precision[1])+' of the outing budget across the middle 95% of '+d.draws+' paired weekly resamples. Only '+d.blocks+' time blocks were available.';
+el('camera').textContent='Of '+b.images.toLocaleString('en-US')+' images, '+b.common_images+' had strong sunrise/sunset labels and reliable votes on every attribute studied. We compared '+b.human_attributes.pairs.toLocaleString('en-US')+' pairs within '+b.human_attributes.cameras+' fixed viewpoints.';
+for(const [key,v] of Object.entries(b.human_attributes.agreement)){
+ const row=document.createElement('div');row.className='meter';row.innerHTML='<div></div><i><b></b></i><span></span>';
+ row.firstChild.textContent=key;row.querySelector('b').style.width=pct(v);row.lastChild.textContent=pct(v);el('attributes').append(row);
+}
+const p=b.pixel_pilot;
+if(p)el('pilot').textContent='The preview gallery supplied '+p.previews+' sampled images. Only '+p.pairs+' pairs had usable colour measurements and distinct beauty labels. This is too small to validate automated photo scoring.';
+</script></html>

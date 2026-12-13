@@ -19,6 +19,10 @@ The first table compares v0.4, v0.5 and v0.5 computed separately with IFS, GFS o
 
 One diagnostic counts how often the providers differ by at least 25 percentage points in low, middle or high cloud cover overhead at sunset when v0.5 scores below 36. Check both good and ordinary evenings caught by the flag. The threshold is exploratory. Collect ordinary, dull and beautiful days on a regular schedule. Use selected historical misses for debugging. Freeze a proposed change before evaluating it on later live evenings and held-out locations with the existing equal-outing-budget audit.
 
+## External research
+
+The [Stanford and Brown benchmark](EXTERNAL_BENCHMARK.md) tests scoring assumptions with independent US social activity and same-camera scene labels. It runs separately from the Indian live and replay reports. No external labels are imported into the training database.
+
 ## Inspect clouds and rated photographs
 
 Run these optional research commands from the repository root. Install Pillow in your Python environment for reading pixels. The regular forecast and HTML review use the standard library.
