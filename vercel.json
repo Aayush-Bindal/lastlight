@@ -1,5 +1,9 @@
 {
   "outputDirectory": "lastlight",
+  "buildCommand": "node build_standalone.mjs",
+  "redirects": [
+    { "source": "/sunset-in-patiala.html", "destination": "/", "permanent": true }
+  ],
   "crons": [
     { "path": "/api/evaluate", "schedule": "0 19 * * *" }
   ]

@@ -1,4 +1,5 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { cityPages } from './city_pages.mjs';
 
 const pwa = new URL('./lastlight/', import.meta.url);
 const output = new URL('./Lastlight-Forecast.html', import.meta.url);
@@ -15,7 +16,19 @@ const modules = ['model.mjs', 'weather.mjs', 'outlook.mjs', 'feedback.mjs', 'app
     .replace(/^if \('serviceWorker' in navigator[^\n]*\n[^\n]*\n}\n/m, ''),
 );
 
-const html = readText(new URL('index.html', pwa))
+const home = readText(new URL('index.html', pwa));
+for (const [file, page] of cityPages(home)) {
+  const path = new URL(file, pwa);
+  if (process.argv.includes('--check')) {
+    if (existsSync(path) && readText(path) !== page) {
+      throw new Error(file + ' is stale. Run node build_standalone.mjs.');
+    }
+  } else {
+    writeFileSync(path, page);
+  }
+}
+const html = home
+  .replace('href="./"', 'href="#"')
   .replaceAll('href="sunset-in-', 'href="https://saanjh.aayushbindal.me/sunset-in-')
   .replace('<link rel="manifest" href="app.webmanifest">\n', '')
   .replaceAll('href="icon-192.png"', `href="${asset('icon-192.png', 'image/png')}"`)

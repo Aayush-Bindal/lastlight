@@ -1,4 +1,6 @@
 /.vercel/
+# City forecasts are built from the main predictor during deployment.
+/lastlight/sunset-in-*.html
 
 # Keep the original extracts available locally.
 /Sunset-India-0.1/

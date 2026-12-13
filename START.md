@@ -10,6 +10,7 @@ Deploy from the repository root for the PWA, rating functions and scheduled eval
 
 From the extracted folder run:
 
+    node build_standalone.mjs
     python -m http.server 8241 --bind 127.0.0.1 --directory lastlight
 
 Open http://127.0.0.1:8241/ in a compatible browser. The browser's install control appears if its criteria are met. The standalone HTML is for direct use. The lastlight directory includes the service worker and web manifest for localhost or static HTTPS hosting. Stop the server with Ctrl+C.

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { cityPages } from './city_pages.mjs';
 import { spawnSync } from 'node:child_process';
 import { forecast, samplePoints, sunset } from './lastlight/model.mjs';
 import { fetchForecast, readCoordinate } from './lastlight/weather.mjs';
@@ -192,13 +193,19 @@ const html = readFileSync('lastlight/index.html', 'utf8');
 const sitemap = readFileSync('lastlight/sitemap.xml', 'utf8');
 const worker = readFileSync('lastlight/sw.js', 'utf8');
 JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
-for (const city of ['delhi', 'mumbai', 'patiala']) {
-  const file = 'sunset-in-' + city + '.html';
-  const page = readFileSync('lastlight/' + file, 'utf8');
+const pages = new Map(cityPages(html));
+assert.deepEqual([...pages.keys()], ['sunset-in-delhi.html', 'sunset-in-mumbai.html', 'sunset-in-bengaluru.html']);
+const header = source => source.match(/<header>[\s\S]*?<\/header>/)[0];
+assert.doesNotMatch(html + sitemap + worker, /sunset-in-patiala|city\.css|city\.mjs/);
+for (const [file, page] of pages) {
   const url = 'https://saanjh.aayushbindal.me/' + file;
   assert.ok(sitemap.includes('<loc>' + url + '</loc>'));
   assert.ok(page.includes('rel="canonical" href="' + url + '"'));
-  assert.ok(page.includes('href="./?city=' + city + '"'));
+  assert.ok(page.includes('property="og:url" content="' + url + '"'));
+  assert.equal(header(page), header(html));
+  assert.ok(page.includes('aria-current="page" href="' + file + '"'));
+  assert.ok(page.includes('id="locationForm"') && page.includes('src="./app.mjs"'));
+  assert.ok(page.includes('data-point="28.614,77.209" data-default>New Delhi</a>'));
   assert.ok(html.includes(file) && worker.includes('./' + file));
 }
 assert.doesNotMatch(html.split('</header>')[0], /id="sampleMode"/);
@@ -218,8 +225,11 @@ elements.feedbackForm.reset = () => {
   elements.skyPhoto.files = [];
 };
 const buttons = Array.from({ length: 4 }, element);
+const cityLinks = [...html.matchAll(/<a href="(sunset-in-[^"]+)" data-point="([^"]+)"[^>]*>([^<]+)<\/a>/g)]
+  .map(([link, file, point, name]) => ({ textContent: name, dataset: { point },
+    getAttribute: key => key === 'href' ? file : null, hasAttribute: key => link.includes(key) }));
 const document = {
-  getElementById: id => elements[id], querySelectorAll: () => buttons, createElement: element,
+  getElementById: id => elements[id], querySelectorAll: selector => selector === '.city-links a' ? cityLinks : buttons, createElement: element,
   body: { dataset: {}, style: { setProperty() {} } },
 };
 let calls = 0, rateLimited = false;

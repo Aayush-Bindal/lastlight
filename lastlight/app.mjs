@@ -33,12 +33,14 @@ const storagePrefix = 'lastlight-forecast-';
 const locationKey = 'lastlight-location';
 const favouritesKey = 'saanjh-favourites';
 const favouriteToggle = byId('favouriteToggle');
-// A guide link selects its city for this visit without overwriting a preference.
-const guideCity = new URLSearchParams(globalThis.location?.search).get('city');
-const guide = guideCity ? [...document.querySelectorAll('[data-city]')].find(a => a.dataset.city === guideCity) : null;
-let { name: locationName, point } = (guide && { name: guide.textContent, point: readCoordinate(guide.dataset.point) }) ??
-  validLocation(readStored(locationKey)) ??
-  { name: 'New Delhi', point: [28.614, 77.209] };
+// City links apply to this visit. Only an explicit selection changes the saved location.
+const cities = [...document.querySelectorAll('.city-links a')];
+const legacyCity = new URLSearchParams(globalThis.location?.search).get('city');
+let city = cities.find(link => link.getAttribute('aria-current') === 'page')
+  ?? (legacyCity && cities.find(link => link.getAttribute('href') === 'sunset-in-' + legacyCity + '.html'));
+const cityPlace = link => ({ name: link.textContent, point: readCoordinate(link.dataset.point) });
+let { name: locationName, point } = city ? cityPlace(city)
+  : validLocation(readStored(locationKey)) ?? cityPlace(cities.find(link => link.hasAttribute('data-default')));
 let mode = 'live', selected = null;
 let days, shortcuts, generation = 0, displayedForecast;
 let searchGeneration = 0, searchTimer;
@@ -149,6 +151,13 @@ function drawScore(index, title, note) {
 }
 
 function drawHeader() {
+  const inCity = city && mode !== 'sample';
+  text('region', inCity ? city.textContent : 'India');
+  const tip = byId('cityTip');
+  if (tip) {
+    tip.hidden = !inCity;
+    byId('introText').hidden = !!inCity;
+  }
   live.setAttribute('aria-pressed', mode === 'live');
   sample.setAttribute('aria-pressed', mode === 'sample');
   locationForm.hidden = mode === 'sample';
@@ -354,10 +363,15 @@ function cancelLocationSearch() {
 }
 
 function chooseLocation(name, next) {
-  if (guide && location.search) {
+  if (city) {
+    city.removeAttribute('aria-current');
+    city = null;
     const url = new URL(location.href);
+    if (url.protocol !== 'file:') url.pathname = new URL('./', url).pathname;
     url.searchParams.delete('city');
     history.replaceState(null, '', url);
+    document.title = document.body.dataset.homeTitle || document.title;
+    document.querySelector('link[rel="canonical"]').href = 'https://saanjh.aayushbindal.me/';
   }
   if (next.some((value, index) => value !== point[index])) selected = null;
   point = next;
@@ -513,4 +527,4 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
   navigator.serviceWorker.register('./sw.js').catch(console.warn);
 }
 locationQuery.value = locationLabel(locationName, point);
-render({ fetchWeather: false });
+render({ fetchWeather: Boolean(city && navigator.onLine) });

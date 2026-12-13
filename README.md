@@ -8,7 +8,7 @@ The date buttons cover yesterday, today, and the next two days in IST. Choosing 
 
 [Open Saanjh](https://saanjh.aayushbindal.me/)
 
-Website release v0.5.1 keeps the v0.5 colour index. The summary explains whether to step outside, what could bring colour or block the light, and when to look. It accounts for missing data, stale forecasts and disagreement between models. Past forecasts describe what was predicted. The [Delhi](https://saanjh.aayushbindal.me/sunset-in-delhi.html), [Mumbai](https://saanjh.aayushbindal.me/sunset-in-mumbai.html) and [Patiala](https://saanjh.aayushbindal.me/sunset-in-patiala.html) guides calculate seven days of sunset times and directions in the browser. Each links to the predictor for that location.
+Website release v0.5.1 keeps the v0.5 colour index. The summary explains whether to step outside, what could bring colour or block the light, and when to look. It accounts for missing data, stale forecasts and disagreement between models. Past forecasts describe what was predicted. The [Delhi](https://saanjh.aayushbindal.me/sunset-in-delhi.html), [Mumbai](https://saanjh.aayushbindal.me/sunset-in-mumbai.html) and [Bengaluru](https://saanjh.aayushbindal.me/sunset-in-bengaluru.html) links open the predictor for that city and fetch the next forecast when online. Visiting a city URL leaves your saved location unchanged.
 
 The v0.5 score is a provisional 0–100 colour index. A clear horizon alone contributes up to 30 points. Higher scores need clouds that can catch low sunlight. Saanjh estimates the Sun’s angle at each cloud layer and checks whether other clouds or Earth’s shadow block the light. A high cloud can still glow when the solar disk is hidden. The weights need calibration against Indian observations.
 
@@ -16,9 +16,10 @@ Saanjh checks up to 16 points along three paths at three times around sunset. It
 
 ## Run locally
 
-Open [Lastlight-Forecast.html](Lastlight-Forecast.html) directly in a browser for the self-contained version. For the installable progressive web app (PWA), run this from the repository root with Python 3.10 or newer.
+Open [Lastlight-Forecast.html](Lastlight-Forecast.html) directly in a browser for the self-contained version. For the installable progressive web app (PWA), run these commands from the repository root with Node.js 22+ and Python 3.10+.
 
 ```sh
+node build_standalone.mjs
 python -m http.server 8241 --bind 127.0.0.1 --directory lastlight
 ```
 
@@ -89,9 +90,9 @@ node build_standalone.mjs --check
 
 ## Deployment
 
-The production PWA is hosted on Vercel. Its [vercel.json](vercel.json) publishes `lastlight/` from the repository root with no build dependencies. The standalone HTML can also be served independently as `index.html`. Vercel's local project association lives in the ignored `.vercel/` directory.
+Vercel runs `node build_standalone.mjs` and publishes `lastlight/`. The build generates each city forecast from the same `index.html`, including the shared header, logo and controls. Generated city HTML is ignored by Git. The standalone file stays checked in. Vercel's local project association lives in the ignored `.vercel/` directory.
 
-Keep each guide linked from the home page and listed in [the sitemap](lastlight/sitemap.xml) and service worker. Use [Search Console](https://search.google.com/search-console/performance/search-analytics?resource_id=https%3A%2F%2Fsaanjh.aayushbindal.me%2F) to compare clicks and impressions for “sunset predictor” and city queries separately from searches for “Saanjh”.
+Keep city links and coordinates in the home page footer, location tips in `city_pages.mjs` and URLs in [the sitemap](lastlight/sitemap.xml) and service worker. Use [Search Console](https://search.google.com/search-console/performance/search-analytics?resource_id=https%3A%2F%2Fsaanjh.aayushbindal.me%2F) to compare clicks and impressions for “sunset predictor” and city queries separately from searches for “Saanjh”.
 
 ## History
 
