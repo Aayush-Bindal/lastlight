@@ -4,6 +4,45 @@
 
 [Image model and source](phase-2-images/README.md) · [Camera study and volunteer instructions](phase-3-cameras/README.md) · [Earlier weather benchmark](EXPERIMENTS.md)
 
+## Standalone photo ratings across different viewpoints
+
+The new photo judge estimates a 0–100 whole-scene rating and flags likely extremes. We kept the previous CLIP ranker for fixed-camera sequences. It won 73.0% of same-camera comparisons against 69.6% for the new model. Neither photo score enters the weather forecast.
+
+We evaluated 440 Brown twilight photos from 75 cameras, including cameras with just one twilight photo. Each test camera was excluded from both training and score calibration. This is a development comparison. We explored multiple models on these folds and have already inspected the competition benchmarks. The final design still needs validation on fresh evenings.
+
+| Across cameras | Previous CLIP with a fitted scale | New photo judge |
+|---|---:|---:|
+| Mean absolute error on a 100-point scale | 18.97 | 17.36 |
+| Spearman rank correlation | 0.475 | 0.585 |
+| Very poor vs other photos, ROC AUC | 0.714 | 0.757 |
+| Exceptional vs other photos, ROC AUC | 0.806 | 0.828 |
+| Very poor, average precision | 0.306 | 0.360 |
+| Exceptional, average precision | 0.427 | 0.414 |
+
+A paired bootstrap resampling entire cameras 2,000 times estimated a reduction in mean absolute error of 0.42–2.83 points at 95% confidence, conditional on fixed predictions. This interval omits model selection uncertainty. Average precision for exceptional images fell slightly, so the highest-scoring picks remain a weakness.
+
+| Predicted band | Photos | Average human rating | Humans rated 20 or lower | Humans rated 80 or higher |
+|---|---:|---:|---:|---:|
+| Very poor | 28 | 23.0 | 14 | 0 |
+| Muted | 79 | 33.3 | 22 | 0 |
+| Ordinary | 203 | 48.3 | 30 | 22 |
+| Beautiful | 68 | 61.6 | 3 | 14 |
+| Exceptional | 62 | 75.0 | 0 | 27 |
+
+Using 20 and 80 as hard cutoffs on predicted means caught just 3 of the 69 lowest-rated and 2 of the 63 highest-rated photos. The [separate estimates for each extreme](phase-2-images/README.md#reading-a-single-photograph) found 14 and 27 respectively, at the cost of 14 and 35 false flags. The bands are for screening. They refer to Brown's mixed sunrise and sunset scenes.
+
+### Competition checks
+
+Neither contest contributed training examples. We used the same normalized CLIP features and JPEG preprocessing for both judges. The results show agreement on unequal human-score pairs. Each pair contributes equally within a row.
+
+| Photo selection | Pairs | Previous CLIP | New photo judge |
+|---|---:|---:|---:|
+| 39 likely sunsets identified by title | 741 | 65.6% | 68.4% |
+| 165 matched sunrise or sunset entries, including those 39 | 13,528 | 65.3% | 67.6% |
+| 103 city twilight thumbnails | 3,520 | 62.0% | 64.0% |
+
+The first two rows use [DPChallenge 959](https://www.dpchallenge.com/challenge_results.php?CHALLENGE_ID=959) and [AVA](https://huggingface.co/datasets/TPagent/AVA). The sunset subset received 6,193 votes. The new judge recovered three of the five lowest-rated sunsets but none of the voters' five favorites. Of these 39, it flagged 27 as exceptional and 14 predictions exceeded the range seen during calibration. Polished competition photos can score much higher than webcam scenes. Avoid interpreting these flags as contest placements. The [Wikimedia results](https://commons.wikimedia.org/wiki/Commons:Photo_challenge/2021_-_December_-_Cities_at_dusk_and_dawn/Voting/Result) listed 104 supported entries from 145 submissions. One thumbnail was too small. We compared star points without the support tie-break.
+
 ## Phase 2 · Human preferences on unseen cameras
 
 We matched all 8,571 annotations to original images in [Brown's Transient Attributes dataset](http://transattr.cs.brown.edu/). We removed 29 images with insufficient confident beauty votes and eight repeated fingerprints. We used 8,534 frames from 101 cameras. For each test camera, we excluded its entire sequence when fitting the judges. We cannot verify whether pretrained models had seen these images.

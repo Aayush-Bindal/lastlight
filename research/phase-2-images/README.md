@@ -24,11 +24,23 @@ curl.exe -fsSL -o local-data/image-study/nima.onnx https://huggingface.co/cromsc
 & $python -B research/phase-2-images/vision.py
 & $python -B research/phase-2-images/references.py
 & $python -B research/phase-2-images/judge.py --references
+& $python -B research/phase-2-images/range_judge.py
 ```
 
 Inspect `local-data/image-study/` for coverage, features, held-out scores, metrics and the final fitted bundle. Load only trusted, locally generated models.
 
-Use `judge.py --score photo.jpg --references` to score one or more local JPEGs with the fitted judge, LAION and NIMA. Omit `--references` for the fitted judge alone. A higher relative score indicates a preference among images from the same viewpoint. The score has no fixed 0–100 scale.
+Use `judge.py --score photo.jpg --range --references` to score one or more local JPEGs. Omit `--references` to skip LAION and NIMA. The optional `--range` switch requires the separate scale. The CLI automatically includes that scale when `range.joblib` exists. Retrain it after changing features or data.
+
+## Reading a single photograph
+
+- `relative_score` uses the original ranking method. Compare these values within one viewpoint. Phase 3 keeps using this ranker.
+- `photo_rating` estimates Brown's whole-scene beauty attribute on a 0–100 scale. It uses only pixels at inference. It assumes a twilight photo and cannot verify the time, editing or subject.
+- `poor_estimate` and `exceptional_estimate` estimate the chance of a Brown score at or below 20 and at or above 80 respectively. These are experimental estimates for similar cameras. Check `extrapolated` before interpreting them. A true value means the raw prediction falls outside the minimum and maximum recorded on held-out Brown twilight frames. Other forms of distribution shift can go undetected.
+- `band` is a screening decision. Scores below 40 start as muted, scores from 40 to below 60 are ordinary and higher scores start as beautiful. At the low and high ends we flag very poor or exceptional when the corresponding estimate reaches one third. This exploratory choice values catching a rare example twice as much as avoiding a false flag. It does not imply a majority of raters would agree.
+
+The standalone model combines two parts ridge regression on whole-scene ratings and one part of the camera-centered model described below. The latter is shifted to match the weighted training mean. Both use identical training weights and the frozen CLIP encoder. Separate increasing logistic curves estimate the mean rating and the high-end probability. The low-end curve uses the negated raw score. The fitted curves use predictions on unseen cameras within each training set. Each of the five outer folds is excluded from both fitting steps during evaluation. The final scale uses out-of-fold predictions for all 440 Brown twilight frames. No contest images or ratings enter fitting.
+
+See `range-held-out.csv` and `range-metrics.json` under `local-data/image-study/` for the separate photo evaluation. The reference ranker receives the same calibration procedure for a fair comparison.
 
 During training, `--vision` adds the CLIP judge to the original baselines and skips the external comparisons. Running the training command with no arguments reproduces the earlier crop models and replaces the local bundle. Each downloaded model file is checked against a pinned SHA-256 before inference.
 

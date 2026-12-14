@@ -7,10 +7,68 @@ import pandas as pd
 from images import describe, pixels
 from judge import METHODS, compare, fit, fold, predict, sensitivity
 from PIL import Image
+from range_judge import band, calibrate, rating, score, train
 from vision import ENCODER_SHA, embeddings, fit_ranker, prepare
 
 
 class JudgeTests(unittest.TestCase):
+    def test_scale_is_independent_of_other_photos(self):
+        curve = calibrate([1, 2, 3, 4], [0, 0.3, 0.7, 1])
+        values = rating(curve, np.arange(-3, 9))
+        self.assertTrue((np.diff(values) > 0).all())
+        self.assertTrue((values > 0).all() and (values < 100).all())
+        self.assertEqual(
+            [
+                band(0, 0.8, 0),
+                band(30, 0.25, 0.01),
+                band(40, 0.1, 0.1),
+                band(60, 0.01, 0.2),
+                band(78, 0, 0.4),
+                band(100, 0, 1),
+            ],
+            [
+                "very poor",
+                "muted",
+                "ordinary",
+                "beautiful",
+                "exceptional",
+                "exceptional",
+            ],
+        )
+        for invalid in [[1, 1], [1, np.nan]]:
+            with self.assertRaises(ValueError):
+                calibrate(invalid, [0, 1])
+
+    def test_outer_labels_do_not_change_reference(self):
+        rng = np.random.default_rng(12)
+        x = rng.normal(size=(32, 4))
+        rows = pd.DataFrame(
+            {
+                "name": range(32),
+                "camera": np.arange(32) // 4,
+                "fold": np.arange(32) // 8,
+                "twilight": 0.9,
+                "beauty": rng.random(32),
+            }
+        )
+        held, bundle = train(rows, x)
+        other = rows.copy()
+        other.loc[other.fold == 0, "beauty"] = 0
+        changed, _ = train(other, x)
+        for k in [
+            "vision",
+            "scene",
+            "scene_rating",
+            "vision_rating",
+            "poor_estimate",
+            "exceptional_estimate",
+        ]:
+            np.testing.assert_allclose(held[k][:8], changed[k][:8])
+        np.testing.assert_allclose(score(bundle, x)[1][:1], score(bundle, x[:1])[1])
+        other.loc[0, "fold"] = 2
+        with self.assertRaises(ValueError):
+            train(other, x)
+
     def test_embedding_cache_aligns_frames_and_rejects_mismatches(self):
         cache = BytesIO()
         features = np.eye(2, 512)

@@ -82,14 +82,23 @@ def predict(models, x, vectors=None):
 class ImageJudge:
     """Score JPEGs with the same preprocessing used for the camera pilot."""
 
-    def __init__(self, references=False):
+    def __init__(self, references=False, standalone=False):
         from vision import Encoder
 
         path = OUT / "judge.joblib"
         self.bundle = joblib.load(path)
         self.digest = sha256(path.read_bytes()).hexdigest()
         self.method = "vision" if "vision" in self.bundle else "rank"
-        self.encoder = Encoder() if self.method == "vision" or references else None
+        self.standalone = None
+        if standalone:
+            from range_judge import PATH
+
+            if not PATH.exists():
+                raise ValueError("Train the photo scale with range_judge.py first")
+            self.standalone = joblib.load(PATH)
+        self.encoder = (
+            Encoder() if self.method == "vision" or references or standalone else None
+        )
         self.nima = None
         if references:
             from references import Nima
@@ -100,6 +109,18 @@ class ImageJudge:
         rows = pd.DataFrame([describe(pixels(raw)) for raw in images])
         vectors = self.encoder.encode(images) if self.encoder else None
         scores = predict(self.bundle, rows, vectors)
+        if self.standalone is not None:
+            from range_judge import band, score, tails
+
+            scores["scene"], scores["photo_rating"] = score(self.standalone, vectors)
+            risks = tails(self.standalone["tails"], scores["scene"])
+            scores["poor_estimate"], scores["exceptional_estimate"] = risks.T
+            scores["band"] = [
+                band(r, p, e)
+                for r, (p, e) in zip(scores["photo_rating"], risks, strict=True)
+            ]
+            low, high = self.standalone["limits"]
+            scores["extrapolated"] = (scores["scene"] < low) | (scores["scene"] > high)
         if self.nima:
             from references import laion_scores
 
@@ -244,9 +265,16 @@ if __name__ == "__main__":
         action="store_true",
         help="Compare CLIP judge to frozen LAION and NIMA",
     )
+    parser.add_argument(
+        "--range", action="store_true", help="Require a fitted standalone photo scale"
+    )
     args = parser.parse_args()
+    if args.range and not args.score:
+        parser.error("Use --range with --score. Train with range_judge.py.")
     if args.score:
-        judge = ImageJudge(args.references)
+        from range_judge import PATH
+
+        judge = ImageJudge(args.references, standalone=args.range or PATH.exists())
         if args.vision and judge.method != "vision":
             parser.error("Train the vision judge first")
         for path in args.score:
@@ -256,6 +284,14 @@ if __name__ == "__main__":
                 "method": judge.method,
                 "relative_score": float(row[judge.method]),
             }
+            if judge.standalone is not None:
+                result.update(
+                    photo_rating=float(row.photo_rating),
+                    band=row.band,
+                    poor_estimate=float(row.poor_estimate),
+                    exceptional_estimate=float(row.exceptional_estimate),
+                    extrapolated=bool(row.extrapolated),
+                )
             if args.references:
                 result.update(laion=float(row.laion), nima=float(row.nima))
             print(json.dumps(result, allow_nan=False))
