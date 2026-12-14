@@ -1,10 +1,34 @@
-// Presentation only. The model's index, verdict and cached inputs stay intact.
-export function outingAdvice(result, now, stale, formatTime) {
-  const { index, verdict, time, phases, reasons, model_indices, shift_sensitive } = result;
+function weatherUncertainty(result) {
+  const { model_indices, verdict, phases } = result;
   const scores = Object.values(model_indices);
   const spread = Math.max(...scores) - Math.min(...scores);
   const mixed = spread >= 25 || verdict.startsWith('mixed');
   const limited = scores.length < 2 || phases.length < 3;
+  return { scores, mixed, limited };
+}
+
+// Estimate confidence from the forecast as fetched. Waiting does not make
+// an old prediction equivalent to a fresh forecast closer to sunset.
+export function forecastConfidence(result, now, stale) {
+  if (result.kind !== 'live' || now >= result.time) return null;
+  const lead = (result.time - result.fetchedAt) / 3_600_000;
+  const { mixed, limited, scores } = weatherUncertainty(result);
+  if (stale) return { level: 'Low', reason: 'The latest refresh failed. This is an older forecast.' };
+  if (lead >= 36) return { level: 'Low', reason: 'This forecast was fetched at least 36 hours before sunset.' };
+  if (limited) return { level: 'Low', reason: scores.length < 2
+    ? 'Fewer than two weather models were available.' : 'Part of the forecast window is missing.' };
+  if (mixed) return { level: 'Low', reason: 'The weather models disagree on the colour score.' };
+  if (result.shift_sensitive || result.verdict.startsWith('uncertain')) {
+    return { level: 'Moderate', reason: 'Small differences in cloud forecasts could change the outlook.' };
+  }
+  return lead <= 6
+    ? { level: 'Higher', reason: 'Fetched within six hours of sunset, with similar scores from the weather models.' }
+    : { level: 'Moderate', reason: 'Fetched more than six hours before sunset.' };
+}
+
+export function outingAdvice(result, now, stale, formatTime) {
+  const { index, verdict, time, phases, reasons, shift_sensitive } = result;
+  const { scores, mixed, limited } = weatherUncertainty(result);
   const uncertain = mixed || limited || shift_sensitive || verdict.startsWith('uncertain');
   const replay = result.kind === 'replay';
   const passed = now >= time;

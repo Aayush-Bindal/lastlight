@@ -1,5 +1,5 @@
 import { modelVersion, sunset } from './model.mjs';
-import { outingAdvice } from './outlook.mjs';
+import { forecastConfidence, outingAdvice } from './outlook.mjs';
 import { setupFeedback, retainForecast, personalMessage } from './feedback.mjs';
 import { fetchForecast, indiaDay, readCoordinate, providers, searchLocations } from './weather.mjs';
 
@@ -148,6 +148,7 @@ function drawScore(index, title, note) {
   text('title', title);
   text('copy', note);
   document.body.style.setProperty('--value', (index ?? 0) + '%');
+  byId('confidence').hidden = true;
 }
 
 function drawHeader() {
@@ -208,6 +209,13 @@ function drawForecast(result, cached = false, stale = false) {
   const now = Date.now();
   const summary = outingAdvice(result, now, stale, formatTime);
   drawScore(result.index, summary.title, summary.note);
+  const confidence = forecastConfidence(result, now, stale);
+  if (confidence) {
+    const label = byId('confidence');
+    label.hidden = false;
+    label.dataset.level = confidence.level;
+    text('confidence', confidence.level + ' confidence');
+  }
   text('haze', result.kind === 'replay' ? 'Replay uses a fixed haze allowance.'
     : Number.isFinite(result.data?.aod) ? 'CAMS aerosol optical depth at sunset (550 nm) · ' + result.data.aod.toFixed(3)
     : 'CAMS unavailable. Using a fixed haze allowance.');
@@ -229,6 +237,7 @@ function drawForecast(result, cached = false, stale = false) {
     .map(([name, score]) => providers[name] + ' ' + score + '/100');
   const phaseScores = result.phases.map(p => formatTime(result.time + p.minutes * 60_000) + ' ' + p.index + '/100');
   const provenance = result.run ? ['Forecast cycle ' + result.run.replace('T',' ') + ' UTC', 'Fixed haze allowance'] : [];
+  if (confidence) provenance.push(confidence.level + ' confidence. ' + confidence.reason);
   const profiles = result.profile_points
     ? 'GFS cloud profiles at sunset for ' + result.profile_points + ' of ' + result.data.models.gfs_global.length + ' points'
     : 'No GFS profiles used at sunset · Standard cloud layers only';

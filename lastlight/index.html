@@ -90,6 +90,9 @@ h1,#locationHeading{font-weight:400;font-size:clamp(1rem,1.45vw,1.25rem);letter-
 .scoreline{gap:.45rem;margin-top:.2rem;font-size:clamp(3.7rem,5.1vw,5.1rem);letter-spacing:-.075em;line-height:1}
 .scoreline span{font-size:1.12rem;letter-spacing:-.025em;color:var(--muted);align-self:flex-end;padding-bottom:.35em}
 .meter{width:92%;max-width:185px;height:.65rem;margin-top:.85rem;background:linear-gradient(to right,var(--orange) var(--value,0%),#d8d9d6 0);mask:repeating-linear-gradient(90deg,#000 0 3px,transparent 3px 6px);-webkit-mask:repeating-linear-gradient(90deg,#000 0 3px,transparent 3px 6px)}
+#confidence{display:inline-flex;margin-top:.75rem;padding:.28rem .52rem;border-radius:.32rem;background:#ededeb;color:#354147;font-size:.82rem;line-height:1.3;font-weight:600}
+#confidence[data-level="Higher"]{background:#e8f0e9;color:#284c36}
+#confidence[data-level="Low"]{background:#fff0e5;color:#873617}
 h2{font-size:clamp(1.85rem,3.1vw,2.85rem);font-weight:500;letter-spacing:-.055em;line-height:1.12}
 p{font-size:clamp(1rem,1.38vw,1.15rem);line-height:1.47;color:#465159;max-width:49ch;letter-spacing:-.014em;margin-top:.55rem;text-wrap:pretty}
 .look{gap:1.2rem;justify-content:flex-end}
@@ -229,7 +232,7 @@ nav{align-items:flex-start;flex-direction:column;padding:1rem 0 .82rem;gap:.45re
 <div class="caption"><h2 id="locationHeading" tabindex="-1">Sunset in New Delhi</h2><div class="time"><span id="time">—</span><small id="meridiem"></small></div><p id="status"></p></div>
 </div>
 <section class="report" aria-label="Sunset outlook">
-<div><span class="label">Colour score</span><div class="scoreline"><div id="score">—</div><span>/ 100</span></div><div class="meter"></div></div>
+<div><span class="label">Colour score</span><div class="scoreline"><div id="score">—</div><span>/ 100</span></div><div class="meter"></div><span id="confidence" hidden></span></div>
 <div class="summary"><h2 id="title">Forecast ready to request.</h2><p id="skyAdvice"></p><p id="copy"></p><p id="haze"></p><p id="personal"></p></div>
 <div class="look"><svg viewBox="0 0 100 100" fill="none" aria-hidden="true">
 <circle cx="50" cy="50" r="42" stroke="#bcc0bc" stroke-dasharray="1.2 2.465"/>
@@ -301,6 +304,7 @@ nav{align-items:flex-start;flex-direction:column;padding:1rem 0 .82rem;gap:.45re
 </section>
 <details><summary>Forecast details</summary><p id="details"></p><button id="saveForecast" type="button" hidden>Download forecast data</button></details>
 <details id="help"><summary>How does the sunset predictor work?</summary>
+<p>Forecast confidence is a guide based on how far ahead the forecast was fetched, how much weather data is available and how closely the weather models agree. It’s separate from the colour score. Check Forecast details for the reason.</p>
 <h3>Is it worth going outside for sunset?</h3>
 <p>A score of 65 or more is promising when the forecasts agree. For a score from 36 to 64, try a quick look nearby. Below 36, expect subtler colour. Check the timing too. A brief window of light can be easy to miss.</p>
 <h3>Where will the light travel?</h3>

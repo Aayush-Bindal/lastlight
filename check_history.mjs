@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { forecast, samplePoints, sunset } from './lastlight/model.mjs';
 import { fetchForecast, readCoordinate } from './lastlight/weather.mjs';
 import { personalOutlook, retainForecast } from './lastlight/feedback.mjs';
-import { outingAdvice } from './lastlight/outlook.mjs';
+import { forecastConfidence, outingAdvice } from './lastlight/outlook.mjs';
 
 const fixtures = spawnSync('python', ['-B', '-c', `
 import json, random
@@ -102,6 +102,17 @@ const advice = (changes, stale = false, at = full.time - 3600000) =>
 const bright = { index: 82, verdict: 'promising', reasons: ['High clouds could still catch light.'],
   model_indices: { a: 84, b: 80 }, shift_sensitive: false,
   phases: [{ minutes: -15, index: 62 }, { minutes: 0, index: 72 }, { minutes: 10, index: 88 }] };
+const confidenceFor = (hours, changes = {}, stale = false) => forecastConfidence({
+  ...bright, kind: 'live', time: full.time, fetchedAt: full.time - hours * 3600_000, ...changes,
+}, full.time - 45 * 60_000, stale);
+assert.equal(confidenceFor(.75).level, 'Higher');
+assert.equal(confidenceFor(20).level, 'Moderate');
+assert.equal(confidenceFor(48).level, 'Low'); // Still low when viewing it 45 minutes before sunset.
+assert.equal(confidenceFor(.75, { model_indices: { a: 96, b: 61 } }).level, 'Low');
+assert.equal(confidenceFor(.75, { phases: bright.phases.slice(0, 1) }).level, 'Low');
+assert.equal(confidenceFor(.75, { shift_sensitive: true }).level, 'Moderate');
+assert.equal(confidenceFor(.75, {}, true).level, 'Low');
+assert.equal(confidenceFor(.75, { kind: 'replay' }), null);
 assert.equal(advice(bright).title, 'Worth stepping outside.');
 assert.match(advice(bright).note, /High clouds.*after sunset/);
 assert.equal(advice({ ...bright, index: 52, verdict: 'possible' }).title, 'Worth a quick look.');
@@ -210,7 +221,7 @@ for (const [file, page] of pages) {
 }
 assert.doesNotMatch(html.split('</header>')[0], /id="sampleMode"/);
 const element = () => ({
-  textContent: '', listeners: {}, value: '', hidden: false, children: [],
+  textContent: '', listeners: {}, value: '', hidden: false, children: [], dataset: {},
   setAttribute() {}, focus() {}, reportValidity() { this.validationShown = true; },
   append(child) { this.children.push(child); },
   replaceChildren() { this.children = []; },
@@ -377,6 +388,7 @@ assert.equal(elements.help.open, false);
 assert.equal(elements.locationPicker.hidden, true);
 assert.equal(elements.score.textContent, 78);
 assert.equal(elements.status.textContent, 'Sample data');
+assert.equal(elements.confidence.hidden, true);
 assert.equal(elements.feedback.hidden, true);
 assert.equal(elements.haze.textContent, '');
 assert.equal(localStorage.getItem('lastlight-location'), savedPatiala);
@@ -392,6 +404,8 @@ rateLimited = true;
 elements.locationForm.listeners.submit(submit);
 await flush();
 assert.match(elements.status.textContent, /^Last saved/);
+assert.equal(elements.confidence.hidden, false);
+assert.equal(elements.confidence.textContent, 'Low confidence');
 await search('Jaipur');
 assert.equal(elements.locationResults.hidden, true);
 assert.match(elements.searchStatus.textContent, /unavailable.*coordinates/);
@@ -405,6 +419,7 @@ assert.equal(locationQueries.length, beforeCoordinates);
 elements.locationForm.listeners.submit(submit);
 await flush();
 assert.equal(elements.score.textContent, '—');
+assert.equal(elements.confidence.hidden, true);
 assert.match(elements.details.textContent, /rate limit/);
 localStorage.setItem('lastlight-location', JSON.stringify({ name: 'Invalid', point: [52.5, 13.4] }));
 assert.equal(elements.saveRating.textContent, 'Save on this device');
@@ -429,6 +444,7 @@ await search('30.340, 76.387');
 buttons[0].listeners.click();
 await flush();
 assert.match(elements.status.textContent,/Replay/);
+assert.equal(elements.confidence.hidden, true);
 assert.equal(elements.historyDay.value,'2026-12-10');
 assert.match(elements.feedbackTitle.textContent, /10 Dec/);
 assert.equal(elements.shareOption.hidden, false);
