@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self' file:; script-src 'unsafe-inline'">
+<title>Saanjh · Blind sky review</title>
+<style>
+*{box-sizing:border-box}body{max-width:1350px;margin:40px auto;padding:0 4%;background:#191d28;color:#fff9ec;font:16px/1.5 system-ui}
+header{display:flex;justify-content:space-between;gap:1em;color:#ffca97;letter-spacing:.07em;font-size:14px}
+h1{font:clamp(26px,4vw,44px) Georgia;margin-bottom:4px}
+p,small{color:#c6cad7}main{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-block:24px}
+img{width:100%;border-radius:5px;display:block;aspect-ratio:4/3;object-fit:contain;background:#10131a}
+button{font:inherit;background:#292f41;color:inherit;border:1px solid #576074;border-radius:10px;margin:4px 6px 4px 0;padding:12px 18px;cursor:pointer}
+button:focus-visible,button:hover{color:#191d28;background:#ffd6ac}button:disabled{opacity:.45;pointer-events:none}
+@media(max-width:650px){main{grid-template-columns:1fr}img{max-height:32vh}body{margin:16px auto}}
+</style>
+<header><strong>SAANJH &nbsp; / &nbsp; FIELD STUDY</strong><span id="count"></span></header>
+<h1>Was this sky worth going outside for?</h1>
+<p>These frames show one evening in order. Judge the best colour and glow in the sky. Ignore the landscape. Skip if the view is blocked or you cannot tell.</p>
+<main id="frames"></main>
+<div id="actions"></div>
+<p id="note" role="status"></p>
+<small>US National Park Service Air Quality Web Cameras · Private research review. No network requests or automatic uploads. Closing the page discards unfinished ratings.</small>
+<script>
+const trials=/*TRIALS*/[], answers=[];
+const session=crypto.randomUUID();
+const byId=id=>document.getElementById(id);
+function button(text,fn){
+  const b=document.createElement('button');b.textContent=text;b.onclick=fn;byId('actions').append(b);return b;
+}
+function show(){
+  const i=answers.length, trial=trials[i];
+  byId('actions').replaceChildren(); byId('frames').replaceChildren(); byId('note').textContent='';
+  byId('count').textContent=trial?(i+1)+' / '+trials.length:'Complete';
+  if(!trial){
+    byId('note').textContent='Save the anonymous ratings file locally. It contains only trial codes and ratings. Share it with the study organizer only if you agree.';
+    button('Save ratings',()=>{
+      const a=document.createElement('a');
+      a.href=URL.createObjectURL(new Blob([JSON.stringify({session,answers})],{type:'application/json'}));
+      a.download='saanjh-observations-review-'+session+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+    });
+  }else{
+    const choices=['1 · Dull','2 · Ordinary','3 · Pleasant','4 · Worth it','5 · Exceptional','Skip'];
+    const buttons=choices.map((label,index)=>button(label,()=>{
+      answers.push({code:trial.code,rating:index===5?null:index+1});show();
+    }));
+    buttons.slice(0,5).forEach(b=>b.disabled=true);
+    let ready=0;
+    trial.paths.forEach((path,j)=>{
+      const img=new Image();img.alt='Sky view '+(j+1);
+      img.onload=()=>{if(++ready===3)buttons.forEach(b=>b.disabled=false)};
+      img.onerror=()=>{if(byId('frames').contains(img))byId('note').textContent='Image missing. Skip this evening.'};
+      img.src=path;byId('frames').append(img);
+    });
+  }
+  if(i)button('Back',()=>{answers.pop();show()});
+}
+show();
+</script>
+</html>

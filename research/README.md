@@ -5,7 +5,10 @@ Experiments run offline after data collection. Each study has its own inputs and
 | Start here | What it covers |
 | --- | --- |
 | [Phase 1 weather models](phase-1-weather/README.md) | Train and verify models using Stanford city-days and historical weather |
-| [Experiment results](EXPERIMENTS.md) | Later dates, unseen cities, cloud comparisons and limitations |
+| [Phase 2 image judge](phase-2-images/README.md) | Learn preferences from Brown photographs and test on unseen cameras |
+| [Phase 3 paired cameras](phase-3-cameras/README.md) | Compare frozen forecasts with independent sky sequences and conduct a blind review |
+| [Weather results](EXPERIMENTS.md) | Later dates, unseen cities, cloud comparisons and limitations |
+| [Image and camera results](CAMERA_RESULTS.md) | Brown beauty rankings and the paired Yosemite and Sequoia pilot |
 | [Research decisions](DECISIONS.md) | The next image, camera and Indian validation studies |
 | [External benchmarks](benchmarks/README.md) | Stanford data preparation, the earlier rule comparison and Brown camera labels |
 | [Progress log](PROGRESS.md) | Checkpoints from the weather study |
