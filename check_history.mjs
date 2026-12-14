@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { cityPages } from './city_pages.mjs';
+import { cityPages } from './tools/city_pages.mjs';
 import { spawnSync } from 'node:child_process';
 import { forecast, samplePoints, sunset } from './lastlight/model.mjs';
 import { fetchForecast, readCoordinate } from './lastlight/weather.mjs';

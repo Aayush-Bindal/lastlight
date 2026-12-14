@@ -4,7 +4,7 @@ from datetime import timedelta
 from io import BytesIO
 from unittest.mock import patch
 from urllib.error import HTTPError
-from test_model import POINTS, TARGET, BEARING, mock_api, sample, DAY
+from .test_model import POINTS, TARGET, BEARING, mock_api, sample, DAY
 from weather import retrieve, download
 from sky import sample_points
 from twilight import altitude, elevation, light_path, forecast, frame

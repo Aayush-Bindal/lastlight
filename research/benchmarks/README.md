@@ -7,14 +7,14 @@
 Run from the repository root with Python 3.12 and uv. On Windows, tzdata supplies the US time zones. Only the commands with `--fetch` download research data. All downloaded material, dated scores and generated reports stay in ignored `local-data/` directories. The web app, weights, ratings store and scheduled report do not depend on this code.
 
 ```sh
-uv run --no-project --python 3.12 --with tzdata python -B sunset_model/stanford_data.py --fetch
-uv run --no-project --python 3.12 --with tzdata python -B sunset_model/stanford_benchmark.py
-python -B sunset_model/brown_study.py --fetch
-uv run --no-project --python 3.12 --with-requirements requirements.txt python -B sunset_model/brown_study.py --pixels
-python -B sunset_model/external_report.py
+uv run --no-project --python 3.12 --with tzdata python -B -m research.benchmarks.stanford_data --fetch
+uv run --no-project --python 3.12 --with tzdata python -B -m research.benchmarks.stanford_benchmark
+python -B -m research.benchmarks.brown_study --fetch
+uv run --no-project --python 3.12 --with-requirements requirements.txt python -B -m research.benchmarks.brown_study --pixels
+python -B -m research.benchmarks.external_report
 ```
 
-Open `local-data/research-report.html` to switch periods and expand city-level rankings. For row-level inspection use `local-data/stanford/scores.csv`. The Stanford and Brown folders each contain an aggregate `results.json`. Re-running the scoring steps needs only the cache and installed dependencies. To use Brown labels alone, place the original `annotations.tar` in `local-data/brown/` and run `python -B sunset_model/brown_study.py`.
+Open `local-data/research-report.html` to switch periods and expand city-level rankings. For row-level inspection use `local-data/stanford/scores.csv`. The Stanford and Brown folders each contain an aggregate `results.json`. Re-running the scoring steps needs only the cache and installed dependencies. To use Brown labels alone, place the original `annotations.tar` in `local-data/brown/` and run `python -B -m research.benchmarks.brown_study`.
 
 ## Stanford city-day benchmark
 

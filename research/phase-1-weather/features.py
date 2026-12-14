@@ -12,8 +12,8 @@ import pandas as pd
 from archive import FIELDS, OUT, ROOT
 from scipy.io import netcdf_file
 
-sys.path.insert(0, str(ROOT.parent / "sunset_model"))
-from stanford_data import batches, cache_path, geometry, grid, labels, validate
+sys.path.insert(0, str(ROOT.parent))
+from research.benchmarks.stanford_data import batches, cache_path, geometry, grid, labels, validate
 from weather import at
 
 LAYERS = ["total", "low", "mid", "high"]

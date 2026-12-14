@@ -3,10 +3,10 @@ from datetime import date, datetime, timedelta
 import unittest
 from zoneinfo import ZoneInfoNotFoundError
 
-from brown_study import agreement, sample, select
+from research.benchmarks.brown_study import agreement, sample, select
 from sky import UTC, sample_points
-from stanford_benchmark import CUTOFF, hours, paired_blocks, score_evening, shadow, stats, summarize
-from stanford_data import HOURLY, geometry, grid, validate
+from research.benchmarks.stanford_benchmark import CUTOFF, hours, paired_blocks, score_evening, shadow, stats, summarize
+from research.benchmarks.stanford_data import HOURLY, geometry, grid, validate
 
 
 class HistoricalWeather(unittest.TestCase):

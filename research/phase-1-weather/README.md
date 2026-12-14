@@ -11,7 +11,7 @@ uv venv --python 3.14.4 local-data/weather-env
 $python = ".\local-data\weather-env\Scripts\python.exe"
 uv pip install --python $python -r research/phase-1-weather/requirements.txt
 & $python -B research/phase-1-weather/test_study.py
-& $python -B sunset_model/stanford_data.py --fetch
+& $python -B -m research.benchmarks.stanford_data --fetch
 & $python -B research/phase-1-weather/archive.py
 & $python -B research/phase-1-weather/train.py gfs
 & $python -B research/phase-1-weather/train.py era

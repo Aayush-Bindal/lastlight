@@ -2,11 +2,11 @@
 
 A local research model for the question “Is this sunset worth going out for?” It runs on Python 3.10+ using the standard library. Tested with Python 3.12 on Windows. No GPU, payment, trial, account, camera or OpenAI API required.
 
-The hand-designed weather score is ready for experiments. The optional logistic model has no published fitted Indian weights yet. Tests use offline weather fixtures. No India-wide accuracy result is available. See [browser feedback and evaluation](../README.md#learn-from-real-sunsets) to import shared observations and compare CAMS with fixed haze.
+The hand-designed weather score is ready for experiments. The optional logistic model has no published fitted Indian weights yet. Tests use offline weather fixtures. No India-wide accuracy result is available. See [browser feedback and evaluation](../api/README.md) to import shared observations and compare CAMS with fixed haze.
 
 ## Benchmark the forecast
 
-Use a local database with [consented observations](../README.md#evaluate-shared-observations). From the repository root, run a separate report for each decision time (45, 180 or 360 minutes before sunset). The command reads saved forecasts and makes no network requests. Choose a new filename for each private HTML report.
+Use a local database with [consented observations](../api/README.md#evaluate-shared-observations). From the repository root, run a separate report for each decision time (45, 180 or 360 minutes before sunset). The command reads saved forecasts and makes no network requests. Choose a new filename for each private HTML report.
 
 ```sh
 python -B sunset_model/sunset.py --db local-data/evenings.sqlite3 benchmark --kind live --lead 180 --html local-data/live-180.html
@@ -21,36 +21,7 @@ One diagnostic counts how often the providers differ by at least 25 percentage p
 
 ## External research
 
-The [Stanford and Brown benchmark](EXTERNAL_BENCHMARK.md) tests scoring assumptions with independent US social activity and same-camera scene labels. It runs separately from the Indian live and replay reports. No external labels are imported into the training database.
-
-## Inspect clouds and rated photographs
-
-Run these optional research commands from the repository root. Install Pillow in your Python environment for reading pixels. The regular forecast and HTML review use the standard library.
-
-```sh
-python -m pip install Pillow
-python -B sunset_model/satellite.py new-delhi 2025-07-15 local-data/delhi-2025-07-15
-```
-
-The satellite tool saves the [NASA GIBS](https://gibs.earthdata.nasa.gov/layer-metadata/v1.0/) Aqua MODIS daytime image, two cloud maps, the original colour scales and a report in a new folder. The six sample locations follow the forecast bearing. Cloud-top height is in metres. Optical thickness describes attenuation of light and is dimensionless. Physical depth in metres also requires cloud-base information. Each interval describes a map colour bin. A missing retrieval can mean clear sky, absent coverage or a failed retrieval. The daily mosaic lacks the precise observation and publication times needed to use it for a live forecast. Keep it for investigating past errors. [Height scale](https://gibs.earthdata.nasa.gov/colormaps/v1.3/MODIS_VIIRS_Cloud_Top_Height.xml) · [Optical thickness scale](https://gibs.earthdata.nasa.gov/colormaps/v1.3/MODIS_VIIRS_Cloud_Optical_Thickness.xml)
-
-For a geostationary experiment over India, request INSAT-3DS cloud top properties (`3SIMG_L2B_CTP`) and daytime cloud microphysics (`3SIMG_L2C_CMP`) through an approved MOSDAC account. Check the HDF fields, quality flags, coverage, acquisition and arrival times before pairing a frame to a decision. The archive and product credentials belong on a collector outside the public PWA. [Product catalogue](https://mosdac.gov.in/docs/INSAT-3DS_Operational_Products_V1.pdf) · [Download API](https://www.mosdac.gov.in/downloadapi-manual)
-
-### Build and review a reference pool
-
-Use the [AVA archive](https://huggingface.co/datasets/TPagent/AVA), [AVA vote file](https://github.com/ylogx/aesthetics/tree/master/data/ava) and the public titles from [DPChallenge 959](https://www.dpchallenge.com/challenge_results.php?CHALLENGE_ID=959). The titles file is a local JSON object keyed by image ID with a title string as each value. The first command accepts the full AVA vote file or its challenge 959 rows. If the reference CSV already exists, start with the second command.
-
-```sh
-python -B sunset_model/photo_references.py local-data/ava959.txt local-data/ava959_titles.json local-data/AVA_dataset.zip local-data/sunset-references.csv
-python -B sunset_model/sunset.py --db :memory: review-photos local-data/sunset-references.csv local-data/references.html
-python -B sunset_model/sunset.py --db local-data/evenings.sqlite3 review-photos local-data/sunset-references.csv local-data/observations.html --lead 180
-```
-
-The reference pool uses titles to select likely evening scenes from a mixed sunrise and sunset challenge. It retains all qualifying ratings with at least 50 votes. Photos stay with their photographers. The CSV stores IDs, links, vote counts, weighted mean ratings and two colour measurements. These approximate the browser's warm-pixel fraction and saturation. The report tests the average rating of five similar photos against the overall average, leaving out the target each time. Whole-photo ratings can reflect composition, editing and foreground subjects. Competition entries may underrepresent grey skies.
-
-After [importing consented observations](../README.md#evaluate-shared-observations), the third command pairs the original live forecast and local majority rating with three visual references selected by colour. Multiple photos for a site and day contribute their median measurements. Keep reports private because they include coordinates and dates. Use a fresh output filename each time.
-
-The existing training command learns score corrections from pre-sunset weather and local human verdicts, including evenings without photos. The photo pool helps review misses after sunset. Its scores never become Indian outing labels. Keep the candidate experimental until it improves results on later dates and held-out cities.
+[Independent research](../research/README.md) covers weather experiments, the [Stanford and Brown benchmarks](../research/benchmarks/README.md), [satellite maps and photo reference pools](../research/README.md#inspect-clouds-and-rated-photographs). External labels stay separate from the Indian observation database.
 
 ## Upgrading and checking 9 December
 
@@ -92,10 +63,11 @@ The offline demo holds the local weather constant across phases. The scenario sw
 
 ## Start in PowerShell
 
-Extract the ZIP, open the folder containing sunset.py and run these commands.
+Run the tests from the repository root, then enter the model directory for the CLI examples.
 
+    python -B -m unittest discover -s sunset_model -v
+    cd sunset_model
     python sunset.py demo
-    python -m unittest -v
     python sunset.py geometry 2026-12-10
 
 The demo runs offline. To fetch weather for the next sunset, use either a listed city or decimal latitude and longitude.

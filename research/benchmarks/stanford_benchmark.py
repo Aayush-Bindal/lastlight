@@ -9,7 +9,7 @@ from statistics import mean
 
 from benchmark import ranking
 from sky import UTC
-from stanford_data import ROOT, batches, cache_path, geometry, grid, labels, validate
+from .stanford_data import ROOT, batches, cache_path, geometry, grid, labels, validate
 from twilight import OFFSETS, elevation, forecast, frame
 from weather import at, parse
 

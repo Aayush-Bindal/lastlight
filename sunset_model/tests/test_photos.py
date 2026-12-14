@@ -5,7 +5,7 @@ import json
 import unittest
 from unittest.mock import patch
 
-from test_community import observation
+from .test_community import observation
 from community import report
 from api import ratings
 

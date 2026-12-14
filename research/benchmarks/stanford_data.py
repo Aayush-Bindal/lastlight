@@ -8,7 +8,6 @@ import json
 import time
 from collections import defaultdict
 from datetime import date, datetime, timedelta
-from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import urlopen
 from zipfile import ZipFile
@@ -17,7 +16,9 @@ from zoneinfo import ZoneInfo
 from sky import UTC, sample_points, sunset
 from weather import FIELDS, download
 
-ROOT = Path(__file__).resolve().parents[1] / "local-data" / "stanford"
+from . import DATA
+
+ROOT = DATA / "stanford"
 SOURCE = "https://cs.stanford.edu/~emmap1/sunsets/supplementary_information.zip"
 CSV_SHA = "74337e2d568f2bb5980a03103523448f969f28edbde5bbf86f97e6f13bde67f0"
 ARCHIVE = "https://archive-api.open-meteo.com/v1/archive"

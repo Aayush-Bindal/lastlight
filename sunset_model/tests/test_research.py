@@ -4,7 +4,7 @@ import unittest
 
 from photo_references import candidates, evaluate_photos, observation_reviews, review_page
 from records import connect
-from satellite import legend, sample
+from research.benchmarks.satellite import legend, sample
 
 
 class ResearchTests(unittest.TestCase):

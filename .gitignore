@@ -2,13 +2,15 @@
 # City forecasts are built from the main predictor during deployment.
 /lastlight/sunset-in-*.html
 
-# Keep the original extracts available locally.
+# Old release extracts may include private data and Vercel metadata.
+/archive/releases/
 /Sunset-India-0.1/
 /Sunset-India-0.2/
 /Lastlight-Connected-v0.2/
 
 # Local observations, exports, and development files.
 /local-data/
+/.ruff_cache/
 saanjh-observations-*.json
 saanjh-????-??-??.json
 *.sqlite3

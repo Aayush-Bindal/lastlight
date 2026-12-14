@@ -4,7 +4,6 @@ from collections import defaultdict
 from hashlib import sha256
 from itertools import combinations
 import json
-from pathlib import Path
 import re
 from statistics import mean
 import tarfile
@@ -12,7 +11,9 @@ import time
 from urllib.error import HTTPError
 from urllib.request import urlopen
 
-ROOT = Path(__file__).resolve().parents[1] / "local-data" / "brown"
+from . import DATA
+
+ROOT = DATA / "brown"
 BASE = "http://transattr.cs.brown.edu/"
 ANNOTATIONS_SHA = "d80ceb2c54fb278a61c864b992bf276543c7e5a71ebae2c95c94ac9346ee8a55"
 VISUAL = ("glowing", "colorful", "clouds")
