@@ -1,12 +1,12 @@
 # Can we trust a photo judge to grade the forecast?
 
-**Decision on 14 December 2026. Keep the image judge experimental.** It showed some agreement with people in Brown's study but no reliable advantage over a simple colour measurement on sunrise and sunset frames. This makes it unsuitable for automatically correcting the public forecast. The next evidence should come from blind human ratings of the same evenings.
+**Decision on 14 December 2026. Use the CLIP judge for the next blind review.** It agreed with Brown's human preferences on 73.0% of sunrise/sunset comparisons, up from 58.5% with the previous judge. Keep the public forecast unchanged. We still need human ratings of sunset skies in the camera pilot.
 
 [Image model and source](phase-2-images/README.md) · [Camera study and volunteer instructions](phase-3-cameras/README.md) · [Earlier weather benchmark](EXPERIMENTS.md)
 
 ## Phase 2 · Human preferences on unseen cameras
 
-We matched all 8,571 annotations to original images in [Brown's Transient Attributes dataset](http://transattr.cs.brown.edu/). We removed 29 images with insufficient confident beauty votes and eight repeated fingerprints. We used 8,534 frames from 101 cameras. Every evaluation prediction came from a model that had never trained on that camera ID.
+We matched all 8,571 annotations to original images in [Brown's Transient Attributes dataset](http://transattr.cs.brown.edu/). We removed 29 images with insufficient confident beauty votes and eight repeated fingerprints. We used 8,534 frames from 101 cameras. For each test camera, we excluded its entire sequence when fitting the judges. We cannot verify whether pretrained models had seen these images.
 
 The table shows how often the method preferred the image with the higher human beauty score, comparing two images from the same camera and giving each camera equal weight. Brown rated entire scenes. Its sunrise/sunset label combines both times of day.
 
@@ -19,8 +19,15 @@ The table shows how often the method preferred the image with the higher human b
 | Upper crop, linear model | 63.9% | 58.0% | 65.5% |
 | Upper crop, CatBoost judge | 64.1% | 58.5% | 65.9% |
 | Lower crop, same CatBoost settings | 65.7% | 61.9% | 65.8% |
+| [LAION V1 ViT-B/32](https://github.com/LAION-AI/aesthetic-predictor) | 58.7% | 53.0% | 59.5% |
+| [NIMA MobileNet](https://github.com/idealo/image-quality-assessment) | 55.3% | 57.0% | 61.7% |
+| **Saanjh CLIP judge** | **70.0%** | **73.0%** | **80.4%** |
 
-The sunrise/sunset subset had 440 frames. Its judge agreement was 58.5% with a 95% camera bootstrap interval of 51.3–65.2%. The paired difference against saturation ranged from −7.2 to +7.0 percentage points. The lower crop did at least as well by point estimate. The difference is uncertain, and the crops are imperfect proxies for sky and landscape. Neither finding establishes that the model has isolated sky beauty.
+The new judge uses the same frozen CLIP vectors as LAION. We trained our own ranking weights on differences in human beauty ratings within each camera, giving extra weight to twilight scenes. LAION and NIMA served only as benchmarks.
+
+The sunrise/sunset subset had 440 frames. Resampling cameras 2,000 times gave a 95% interval of 67.2–78.8% for the new judge. Its gain over the original upper crop was 14.4 percentage points using unrounded scores, with a paired 95% interval of +6.8 to +23.2 points. The paired intervals against LAION and NIMA were +10.3 to +29.9 and +8.2 to +25.0 points respectively. These intervals hold fitted predictions fixed.
+
+The advantage over the original judge held in each of the five folds. Counting every pair equally yielded 70.4% versus 61.8%. Restricting the comparison to 36 cameras with at least ten pairs each yielded 71.6% versus 60.2% with equal camera weights. These are follow-up checks on the same images. The judge can still use scenery and exposure. The results cannot establish how well it ranks evening skies in India.
 
 ## Phase 3 · Agreement between two models
 
@@ -28,7 +35,21 @@ We reconstructed forecasts for all 62 site-days using archived GFS weather, with
 
 We retrieved 177 distinct [NPS camera frames](https://www.nps.gov/features/ard/webcams/) across 59 complete evenings. Sequoia lacked eligible frames on May 24, 28 and 29. Excluding both May 18 scouting views left 57 evenings. No missing sky was counted as dull.
 
-| How often did the forecast and median image score rank a pair the same way? | Yosemite, 30 evenings | Sequoia, 27 evenings |
+| Agreement with the new judge's median frame score | Yosemite, 30 evenings | Sequoia, 27 evenings |
+|---|---:|---:|
+| Local cloud classifier | 59.4% | 59.8% |
+| Sunward classifier | 54.0% | 57.0% |
+| Opposite-direction classifier | 56.3% | 61.5% |
+| Sunward ranker | 62.4% | 63.5% |
+| Original image judge | 62.1% | 55.3% |
+| LAION | 67.6% | 74.4% |
+| NIMA | 61.4% | 58.7% |
+
+The forecast snapshot stayed fixed. The sunward ranker agreed most often with the new judge among weather models, yet the opposite-direction classifier beat the sunward classifier at both sites. None of these percentages measure forecast accuracy. The upcoming blind comparison will score each model against people independently.
+
+### Earlier pilot with the original upper-crop judge
+
+| Agreement with the original median image score | Yosemite, 30 evenings | Sequoia, 27 evenings |
 |---|---:|---:|
 | Local cloud classifier | 49.1% | 53.8% |
 | Sunward classifier | 40.5% | 49.9% |

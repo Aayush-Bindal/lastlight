@@ -1,18 +1,17 @@
 """Compare sealed forecasts with image-only rankings. Neither side is ground truth."""
 
+import argparse
 import json
 import sys
 from datetime import datetime, timedelta
 from hashlib import sha256
 
-import joblib
 import numpy as np
 import pandas as pd
 from cameras import OFFSETS, OUT, PROJECT, SITES, events, save
 
 sys.path.insert(0, str(PROJECT / "research/phase-2-images"))
-from images import describe, pixels
-from judge import predict
+from judge import ImageJudge
 
 FORECAST_SHA = "482318b1be22f88a53298d4d83aee3df4b0ea20cf0f40af24762b6669430e252"
 PREDICTORS = ("local", "toward", "away", "rank")
@@ -42,19 +41,20 @@ def sequences():
         yield site, str(day), images if ok else []
 
 
-def blind_scores():
-    path = PROJECT / "local-data/image-study/judge.joblib"
-    bundle = joblib.load(path)
+def blind_scores(references=False):
+    judge = ImageJudge(references)
+    fields = ["sat", "warm", "light", "blue", "bottom"]
+    if references:
+        fields.extend(["laion", "nima"])
     scored = []
     for site, day, images in sequences():
         diagnostics = {}
         vals = []
         if images:
-            rows = pd.DataFrame([describe(pixels(raw)) for raw in images])
-            scores = predict(bundle, rows)
-            vals = scores["rank"].tolist()
-            diagnostics = rows[["sat", "warm", "light", "blue"]].median().to_dict()
-            diagnostics["bottom"] = float(np.median(scores["bottom"]))
+            rows = judge.score(images)
+            vals = rows[judge.method].tolist()
+            diagnostics = rows[fields].median().to_dict()
+            diagnostics["original"] = float(rows["rank"].median())
         scored.append(
             {
                 "site": site,
@@ -65,7 +65,11 @@ def blind_scores():
                 "peak": max(vals) if vals else None,
             }
         )
-    result = {"judge_sha": sha256(path.read_bytes()).hexdigest(), "scores": scored}
+    result = {
+        "judge_sha": judge.digest,
+        "method": judge.method,
+        "scores": scored,
+    }
     save(OUT / "images.json", json.dumps(result, indent=2, allow_nan=False).encode())
     return pd.DataFrame(scored)
 
@@ -95,9 +99,10 @@ def compare(images):
     data = data[(data.day != SCOUT) & data["median"].notna()].sort_values(
         ["site", "day"]
     )
-    data[["site", "day", *PREDICTORS, "median", "peak"]].to_csv(
-        OUT / "pairs.csv", index=False
-    )
+    references = [k for k in ("laion", "nima") if k in data]
+    data[
+        ["site", "day", *PREDICTORS, "median", "peak", "original", *references]
+    ].to_csv(OUT / "pairs.csv", index=False)
     summary = {
         "missing_sequences": int(images["median"].isna().sum()),
         "paired": len(data),
@@ -105,16 +110,24 @@ def compare(images):
     for site in SITES:
         group = data[data.site == site]
         summary[site] = {
+            "image_agreement": agreement(group, "median", ["original", *references]),
             "median": agreement(group, "median"),
             "peak": agreement(group, "peak"),
             "later": agreement(group[group.day >= "2016-05-22"], "median"),
             "exploratory_spearman": group[
                 ["median", "sat", "warm", "light", "blue", "bottom"]
-            ].corr(method="spearman")["median"].drop("median").to_dict(),
+            ]
+            .corr(method="spearman")["median"]
+            .drop("median")
+            .to_dict(),
         }
     (OUT / "metrics.json").write_text(json.dumps(summary, indent=2, allow_nan=False))
     print(summary)
 
 
 if __name__ == "__main__":
-    compare(blind_scores())
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--references", action="store_true", help="Also score with LAION and NIMA"
+    )
+    compare(blind_scores(parser.parse_args().references))

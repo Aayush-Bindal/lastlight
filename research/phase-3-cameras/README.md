@@ -21,12 +21,14 @@ Use the [Phase 1](../phase-1-weather/README.md) weather cache, [Phase 2](../phas
 & $python -B research/phase-3-cameras/test_cameras.py
 & $python -B research/phase-3-cameras/forecast.py
 & $python -B research/phase-3-cameras/cameras.py --fetch
-& $python -B research/phase-3-cameras/pair.py
+& $python -B research/phase-3-cameras/pair.py --references
 & $python -B research/phase-3-cameras/review.py
 node research/phase-3-cameras/check_review.mjs
 ```
 
 The original forecast digest is pinned in `pair.py`. If inputs or numerical libraries change, compare the snapshots before starting another study. The experiment writes no live forecast or public rating.
+
+Check the fitted method in `images.json`. With the Phase 2 vision bundle, `median` and `peak` in `pairs.csv` use the new judge. The `original` column retains the upper-crop CatBoost median. The optional `--references` flag adds LAION and NIMA medians to the same blinded comparison. The review packs hide every score. Once ratings arrive, `review.py` compares each available method to the same volunteers.
 
 ## Volunteer check
 

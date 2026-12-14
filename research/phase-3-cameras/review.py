@@ -94,9 +94,9 @@ def main():
     result = {"reviewers": reviewer_agreement(votes)}
     for site, part in valid.groupby("site"):
         # Add the frozen judge to the same human comparison as the weather methods.
-        result[site] = agreement(
-            part, "human", ("local", "toward", "away", "rank", "median")
-        )
+        predictors = ["local", "toward", "away", "rank", "median"]
+        predictors.extend(k for k in ("original", "laion", "nima") if k in part)
+        result[site] = agreement(part, "human", predictors)
     (OUT / "human.json").write_text(json.dumps(result, indent=2, allow_nan=False))
     print("At least three ratings", len(valid), result)
 

@@ -1,7 +1,9 @@
 """Train independent image-only ranking models. Test only across held-out cameras."""
 
+import argparse
 import json
 from hashlib import sha256
+from pathlib import Path
 
 import joblib
 import numpy as np
@@ -13,6 +15,7 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
 METHODS = ["warm", "sat", "bottom", "ridge", "rank"]
+EXTRA_METHODS = ["vision", "laion", "nima"]
 
 
 def fold(camera):
@@ -63,27 +66,66 @@ def fit(train):
     }
 
 
-def predict(models, x):
-    return {k: model.predict(x[cols]) for k, (cols, model) in models.items()}
+def predict(models, x, vectors=None):
+    scores = {}
+    for name, entry in models.items():
+        if name == "vision":
+            if vectors is None or len(vectors) != len(x):
+                raise ValueError("Expected one CLIP vector per frame")
+            scores[name] = entry.predict(vectors)
+        else:
+            cols, model = entry
+            scores[name] = model.predict(x[cols])
+    return scores
 
 
-def compare(group, gap):
+class ImageJudge:
+    """Score JPEGs with the same preprocessing used for the camera pilot."""
+
+    def __init__(self, references=False):
+        from vision import Encoder
+
+        path = OUT / "judge.joblib"
+        self.bundle = joblib.load(path)
+        self.digest = sha256(path.read_bytes()).hexdigest()
+        self.method = "vision" if "vision" in self.bundle else "rank"
+        self.encoder = Encoder() if self.method == "vision" or references else None
+        self.nima = None
+        if references:
+            from references import Nima
+
+            self.nima = Nima()
+
+    def score(self, images):
+        rows = pd.DataFrame([describe(pixels(raw)) for raw in images])
+        vectors = self.encoder.encode(images) if self.encoder else None
+        scores = predict(self.bundle, rows, vectors)
+        if self.nima:
+            from references import laion_scores
+
+            scores["laion"] = laion_scores(vectors)
+            scores["nima"] = [self.nima.score(raw) for raw in images]
+        return rows.assign(**scores)
+
+
+def compare(group, gap, methods=METHODS):
     y = group.beauty.to_numpy()
     i, j = np.triu_indices(len(y), 1)
     keep = np.abs(y[i] - y[j]) > gap
     i, j = i[keep], j[keep]
     if not len(i):
         return 0, None
-    diff = group[METHODS].to_numpy()
+    diff = group[methods].to_numpy()
     sign = np.sign((diff[i] - diff[j]) * (y[i] - y[j])[:, None])
     return len(i), ((sign + 1) / 2).mean(0)
 
 
 def evaluate(rows, gap=0):
+    methods = METHODS + [name for name in EXTRA_METHODS if name in rows]
     scores = []
     count = 0
     for _, group in rows.groupby("camera"):
-        n, r = compare(group, gap)
+        n, r = compare(group, gap, methods)
         if n:
             count += n
             scores.append(r)
@@ -93,42 +135,129 @@ def evaluate(rows, gap=0):
     ids = np.random.default_rng(42).integers(len(rates), size=(2000, len(rates)))
     boot = rates[ids].mean(1)
     results = {"frames": len(rows), "cameras": len(rates), "pairs": count}
-    for i, k in enumerate(METHODS):
+    for i, k in enumerate(methods):
         results[k] = [
             float(rates[:, i].mean()),
             *np.quantile(boot[:, i], [0.025, 0.975]).tolist(),
         ]
     for k in ["sat", "bottom", "ridge"]:
-        delta = boot[:, METHODS.index("rank")] - boot[:, METHODS.index(k)]
+        delta = boot[:, methods.index("rank")] - boot[:, methods.index(k)]
         results["rank_minus_" + k] = np.quantile(delta, [0.025, 0.975]).tolist()
+    if "vision" in methods:
+        for k in ["rank", "sat", "bottom", "laion", "nima"]:
+            if k not in methods:
+                continue
+            delta = boot[:, methods.index("vision")] - boot[:, methods.index(k)]
+            results["vision_minus_" + k] = np.quantile(delta, [0.025, 0.975]).tolist()
     return results
 
 
-def run():
+def sensitivity(rows):
+    """Check whether small camera groups or a single fold drive the result."""
+    methods = [k for k in ["rank", *EXTRA_METHODS] if k in rows]
+    records = []
+    for (i, _), group in rows.groupby(["fold", "camera"]):
+        n, rates = compare(group, 0, methods)
+        if n:
+            records.append(dict(fold=i, pairs=n, **dict(zip(methods, rates))))
+    cameras = pd.DataFrame(records)
+
+    def summarize(part, pooled=False):
+        if part.empty:
+            return None
+        weights = part.pairs if pooled else None
+        means = np.average(part[methods], axis=0, weights=weights)
+        return dict(
+            cameras=len(part), pairs=int(part.pairs.sum()), **dict(zip(methods, means))
+        )
+
+    return {
+        "pair_weighted": summarize(cameras, pooled=True),
+        "at_least_ten_pairs": summarize(cameras[cameras.pairs >= 10]),
+        "by_fold": {str(i): summarize(part) for i, part in cameras.groupby("fold")},
+    }
+
+
+def run(use_vision=False, references=False):
+    use_vision = use_vision or references
     rows = load_data()
+    methods = METHODS.copy()
+    if use_vision:
+        from vision import embeddings, fit_ranker
+
+        vectors = embeddings(rows.name)
+        methods.append("vision")
+    if references:
+        from references import NIMA_CACHE, laion_scores
+
+        nima = pd.read_csv(NIMA_CACHE, index_col="name").nima
+        if not nima.index.is_unique or set(nima.index) != set(rows.name):
+            raise ValueError("NIMA image cohort mismatch")
+        if not nima.between(1, 10).all():
+            raise ValueError("Expected a NIMA mean rating from 1 to 10")
+        rows["nima"] = rows.name.map(nima)
+        rows["laion"] = laion_scores(vectors)
+        methods.extend(["laion", "nima"])
     for i in range(5):
         test = rows.fold == i
         if not test.any():
             raise ValueError("No cameras in fold")
         for name, scores in predict(fit(rows[~test]), rows[test]).items():
             rows.loc[test, name] = scores
-    if not np.isfinite(rows[METHODS]).all().all():
+        if use_vision:
+            model = fit_ranker(rows[~test], vectors[~test])
+            rows.loc[test, "vision"] = model.predict(vectors[test])
+    if not np.isfinite(rows[methods]).all().all():
         raise ValueError("Missing prediction")
     strong = rows[rows.twilight > 0.8]
     result = {
         "all_scenes": evaluate(rows),
         "sunrise_sunset": evaluate(strong),
         "strong_contrast": evaluate(strong, 0.15),
+        "twilight_sensitivity": sensitivity(strong),
         "folds": rows.groupby("fold").camera.nunique().tolist(),
     }
-    rows[["name", "camera", "fold", "beauty", "twilight", *METHODS]].to_csv(
+    rows[["name", "camera", "fold", "beauty", "twilight", *methods]].to_csv(
         OUT / "held-out.csv", index=False
     )
     (OUT / "metrics.json").write_text(json.dumps(result, indent=2, allow_nan=False))
-    joblib.dump(fit(rows), OUT / "judge.joblib")
+    models = fit(rows)
+    if use_vision:
+        models["vision"] = fit_ranker(rows, vectors)
+    temporary = OUT / "judge.tmp"
+    joblib.dump(models, temporary)
+    temporary.replace(OUT / "judge.joblib")
     for k in ["all_scenes", "sunrise_sunset", "strong_contrast"]:
         print(k, result[k], flush=True)
 
 
 if __name__ == "__main__":
-    run()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--score", type=Path, nargs="+", help="Score JPEGs using the fitted judge"
+    )
+    parser.add_argument(
+        "--vision", action="store_true", help="Include cached CLIP features"
+    )
+    parser.add_argument(
+        "--references",
+        action="store_true",
+        help="Compare CLIP judge to frozen LAION and NIMA",
+    )
+    args = parser.parse_args()
+    if args.score:
+        judge = ImageJudge(args.references)
+        if args.vision and judge.method != "vision":
+            parser.error("Train the vision judge first")
+        for path in args.score:
+            row = judge.score([path.read_bytes()]).iloc[0]
+            result = {
+                "file": path.name,
+                "method": judge.method,
+                "relative_score": float(row[judge.method]),
+            }
+            if args.references:
+                result.update(laion=float(row.laion), nima=float(row.nima))
+            print(json.dumps(result, allow_nan=False))
+    else:
+        run(args.vision, args.references)
