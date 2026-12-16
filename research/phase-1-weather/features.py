@@ -9,12 +9,19 @@ from functools import lru_cache
 
 import numpy as np
 import pandas as pd
-from archive import FIELDS, OUT, ROOT
 from scipy.io import netcdf_file
 
+from archive import FIELDS, OUT, ROOT
+
 sys.path.insert(0, str(ROOT.parent))
-from research.benchmarks.stanford_data import batches, cache_path, geometry, grid, labels, validate
-from weather import at
+from research.benchmarks.stanford_data import (
+    batches,
+    cache_path,
+    geometry,
+    grid,
+    labels,
+    validate,
+)
 
 LAYERS = ["total", "low", "mid", "high"]
 
@@ -40,6 +47,8 @@ def features(values, bearing):
 
 
 def era(events):
+    from weather import at
+
     table = {}
     for batch in batches(events):
         with gzip.open(cache_path(*batch), "rt") as f:
@@ -111,13 +120,22 @@ def read_run(day, lead):
 
 
 def gfs(city, target, points, bearing):
+    return features(gfs_cells(target, points), bearing)
+
+
+def gfs_cells(target, points):
+    """Return raw layer percentages in the requested spatial order."""
     run = datetime.combine(target.date(), datetime.min.time(), UTC).replace(hour=12)
     if target - timedelta(minutes=45) < run + timedelta(hours=8):
         raise ValueError("insufficient publication buffer")
     lead = 12 if target < run + timedelta(hours=12) else 18
     if not run + timedelta(hours=lead - 6) <= target < run + timedelta(hours=lead):
         raise ValueError("sunset outside interval")
-    lat, lon, data = read_run(target.date(), lead)
+    return grid_cells(target.date(), lead, points)
+
+
+def grid_cells(day, lead, points):
+    lat, lon, data = read_run(day, lead)
 
     def pick(p):
         i, j = np.abs(lat - p[0]).argmin(), np.abs(lon - p[1]).argmin()
@@ -125,7 +143,7 @@ def gfs(city, target, points, bearing):
             raise ValueError("outside forecast grid")
         return data[i, j]
 
-    return features([pick(p) for p in points], bearing)
+    return [pick(p) for p in points]
 
 
 def dataset(source):

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Saanjh 0.6 · Weather model evaluation</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;background:#fbf8f2;color:#242034;font:16px/1.5 system-ui;max-width:980px;padding:4% 20px}h1,h2{font-family:Georgia,serif;font-weight:500;line-height:1.1;margin:.4em 0}h1{font-size:clamp(2rem,5vw,3.3rem)}h2{font-size:1.75rem;margin-top:1.1em}
+p{max-width:74ch}small{font-weight:bold;letter-spacing:.08em;color:#904224}select{display:block;width:100%;padding:10px;border:1px solid #c1b6aa;border-radius:6px;color:inherit;background:white;font:inherit}
+.flex{display:flex;gap:18px;flex-wrap:wrap}.flex>*{flex:1 1 230px}label{font-weight:600}input{accent-color:#9f421b;width:100%;cursor:pointer}
+output{color:#993504}section{background:#fff;border:1px solid #e3dacf;padding:clamp(12px,3vw,26px);border-radius:14px;margin:1em 0}
+#bar{display:flex;overflow:hidden;height:16px;background:#efece8;border-radius:12px;margin:14px 0}#bar div{min-width:0}#hit{background:#24765d}#false{background:#b94623}#miss{background:#776394}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}strong{font-size:clamp(1.6rem,4vw,2.2rem);display:block}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{padding:10px 6px;border-bottom:1px solid #e3dacf;text-align:right}th:first-child,td:first-child{text-align:left}tr:last-child td{font-weight:650;background:#fae6d5}a{color:#94360e}
+</style>
+<main>
+<small>SAANJH &nbsp; / &nbsp; 0.6 RESEARCH &nbsp; / &nbsp; OFFLINE</small>
+<h1>Which evenings would we pick?</h1>
+<p>A hit means unusually high sunset posting activity in a US city. Sky beauty and performance in India still need independent ratings.</p>
+<div class="flex">
+<label>Evaluation<select id="protocol"><option value="transfer">New cities and later dates</option><option value="future">Later dates</option><option value="cities">New cities</option></select></label>
+<label>Weather model<select id="method"><option value="saanjh">0.6 · Two windows</option><option value="single">0.6 · Single window</option><option value="v05">0.5 · Reduced inputs</option></select></label>
+</div>
+<section>
+<label for="cut">Flag scores of <output id="value" for="cut">50</output> or higher</label>
+<input type="range" id="cut" min="0" max="100" value="50">
+<div id="bar" aria-hidden="true"><div id="hit"></div><div id="false"></div><div id="miss"></div></div>
+<div class="stats"><div style="color:#22654f"><strong id="hits"></strong>Hits</div><div style="color:#a13f21"><strong id="alarms"></strong>False alarms</div><div style="color:#665288"><strong id="misses"></strong>Missed</div></div>
+<p id="summary" aria-live="polite"></p>
+</section>
+<h2>Ranking across the same evenings</h2>
+<p>This table always selects the top 15% per city and test period. This requires knowing all scores in the period. The slider above uses a fixed cutoff on individual evenings.</p>
+<div style="overflow:auto"><table><thead><tr><th>Method</th><th>ROC AUC</th><th>Precision</th><th>Recall</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p>AUC measures how often a high-activity evening outranks another evening. Precision measures the share of picks that were hits. Recall measures the share of all high-activity evenings picked.</p>
+<p>We average the table by city. The slider counts all evenings equally. The two versions use different score scales. The 0.5 comparison uses GFS with missing inputs held neutral. Each 0.6 window represents six forecast hours from one run.</p>
+<p><a href="https://cs.stanford.edu/~emmap1/sunset_paper.pdf">Stanford study</a> · <a href="https://doi.org/10.5065/D65D8PWK">Archived GFS data via NSF NCAR</a></p>
+</main>
+<script>
+const data=/*RESULTS*/null;
+const el=id=>document.getElementById(id);
+const pct=n=>(100*n).toFixed(1)+'%';
+const labels={v05:'0.5 reduced',boost:'Previous classifier',rank:'Previous ranker',single:'0.6 single window',saanjh:'0.6 two windows'};
+function render(){
+ const panel=data[el('protocol').value], cutoff=Number(el('cut').value);
+ const [h,f,m]=panel.screens[el('method').value][cutoff];
+ el('value').textContent=cutoff;
+ for(const [id,num] of [['hits',h],['alarms',f],['misses',m]])el(id).textContent=num;
+ for(const [id,num] of [['hit',h],['false',f],['miss',m]])el(id).style.width=pct(num/panel.n);
+ el('summary').textContent='Flagged '+(h+f)+' of '+panel.n+' evenings. '+(h+f?pct(h/(h+f))+' of those picks were hits. ':'')+'Caught '+h+' of '+panel.positives+' high-activity evenings. The grey portion shows correct skips.';
+ el('rows').innerHTML=Object.keys(labels).map(k=>{const s=panel.scores[k];return '<tr><td>'+labels[k]+'</td><td>'+s.auc.toFixed(3)+'</td><td>'+pct(s.precision)+'</td><td>'+pct(s.recall)+'</td></tr>'}).join('');
+}
+if(data){for(const id of ['cut','protocol','method'])el(id).addEventListener('input',render);render()}
+else el('summary').textContent='Run dashboard.py and open the generated comparison.html.';
+</script></html>
