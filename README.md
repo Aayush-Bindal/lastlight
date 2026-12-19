@@ -4,6 +4,91 @@
 
 Saanjh estimates how much colour to expect at sunset and when to step outside. Search for an Indian city, PIN code or coordinates. The first visit starts in New Delhi. The browser remembers your last location and favourites.
 
+## How Saanjh works today
+
+The [live forecast](https://saanjh.aayushbindal.me/) runs in the browser. Its colour index is a heuristic. A score of 70 does not imply a 70% chance of a beautiful sunset.
+
+```mermaid
+flowchart TD
+    A[Location and local date] --> B[Calculate sunset time and direction]
+    B --> C[Sample three paths towards the sun]
+    C --> D[Open-Meteo cloud forecasts from GFS, ECMWF and ICON]
+    C --> E[CAMS aerosol estimate or fallback with warning]
+    D --> F[Browser evaluates light paths and model agreement]
+    E --> F
+    F --> G[Colour index, viewing window and outing advice]
+    F --> H[Save live forecast snapshots on this device]
+```
+
+### What happens when someone rates a sunset?
+
+```mermaid
+flowchart TD
+    A[After sunset on the selected date] --> B[Rate the evening]
+    B --> C[Save on this device only]
+    B --> D[Consent to share and submit on the hosted site]
+    D --> E[Rating and any matching saved forecasts]
+    D --> F[Optional photo with separate consent]
+    E --> G[Private storage via the Saanjh API]
+    F --> G
+    G --> H{Eligible forecast saved before sunset?}
+    H -->|Yes| I[Compare forecast and rating by lead time]
+    H -->|No| J[Count observation separately]
+```
+
+Submitting a rating does not automatically change the public model. The [evaluation guide](api/README.md#evaluate-shared-observations) explains matching, retries and privacy. The standalone HTML file saves ratings locally.
+
+## How the proposed forecasting system would work
+
+**Research only.** The first experiment asks whether satellite observations available 45 minutes before sunset can improve the recommendation to step outside. The two branches meet only after predictions have been saved.
+
+```mermaid
+flowchart TD
+    subgraph Forecast[Before sunset]
+        A[Satellite scans available by the cutoff] --> B[Estimate cloud height, movement and illumination]
+        B --> C[Satellite-only candidate]
+        D[Weather forecasts available by the cutoff] --> E[Current model and weather baselines]
+        C --> F[Freeze predictions, versions and input times]
+        E --> F
+    end
+    subgraph Outcomes[After sunset]
+        G[Camera sequences] --> H[Estimate colour change and peak time]
+        I[Blind human reviews and local outing ratings] --> J[Keep photo appeal and outing verdicts separate]
+    end
+    F --> K[Match by place, evening and forecast lead]
+    H --> K
+    J --> K
+    K --> L[Evaluate on later dates and held-out regions]
+    L --> M{More worthwhile trips without more missed sunsets?}
+    M -->|Evidence sufficient| N[Review for a staged release]
+    M -->|Uncertain or worse| O[Keep current model and investigate misses]
+```
+
+### What counts as a good sunset?
+
+| Evidence | What it measures | How to use it |
+| --- | --- | --- |
+| [Brown Transient Attributes](https://jrenzhile.com/publications/siggraph2014/TransientAttributes.pdf) | Human judgements of whole-scene beauty and a combined sunrise/sunset attribute | Test the [image judge](research/CAMERA_RESULTS.md) on unseen cameras |
+| [Stanford sunset study](https://cs.stanford.edu/~emmap1/sunset_paper.pdf) | Posting activity by city and day, validated with human comparisons | Compare [weather rankings](research/v0_6/README.md) against an indirect measure of interest |
+| [SkyPixel](https://github.com/funvill/skypixel/tree/main/images) | Average colour of a camera crop over time | Use original observations only. Exclude weather-based gap fills and verify camera clocks and views |
+| [Project Sunset](https://github.com/funvill/project-sunshine/blob/main/reports/days.json) | A camera algorithm's estimate of bright, warm sky | Check colour and timing against independently reviewed clips |
+| Consented local ratings | Whether people found the evening worth watching | Evaluate outing advice, including ordinary evenings and missed opportunities |
+
+### Where IMD station data could help
+
+Historical station observations can help explain why a prediction failed. The proposed offline workflow needs no IMD connection in the website. Confirm permitted uses under the [IMD undertaking](https://dsp.imdpune.gov.in/home_certificateformats.php) before using restricted data.
+
+```mermaid
+flowchart LR
+    A[Approved IMD historical observations] --> B[Private offline comparison]
+    C[Archived forecast for the station and time] --> B
+    B --> D[Check errors in visibility, haze and cloud layers]
+    D --> E[Investigate alongside local sunset ratings]
+    E --> F[Test improvements using inputs available at forecast time]
+```
+
+Record the station distance and observation time. A measurement taken after the decision can explain a miss but cannot be an input to that forecast. Keep restricted records and credentials outside Git, public assets and browser responses. Check permission separately for training, public deployment and publication of derived results.
+
 ## Where things live
 
 | Area | What to edit |
