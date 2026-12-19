@@ -110,8 +110,9 @@ def verify(path, cutoff):
     return sha256(path.read_bytes()).hexdigest()
 
 
-def collect(day, fetch):
-    cutoff = decision(day)
+def collect(day, fetch, cutoff=None):
+    if cutoff is None:
+        cutoff = decision(day)
     series = []
     for product in PRODUCTS:
         keys = listing(product, cutoff, fetch)

@@ -82,3 +82,14 @@ Open one of `local-data/sky-study/review/pack-1.html` through `pack-5.html` loca
 - Results count skips separately. Require at least three non-skips per evening. Omit tied majorities from the pair comparison. Compare opposite verdicts from the same camera with half credit for tied scores. Agreement with volunteer judgements of these photographs cannot validate an actual outing.
 
 Initial run: five packs, 57 distinct Yosemite and Sequoia evenings from May 2016, zero human sessions. This checks the existing image and weather models. Neither the dates nor the cameras coincide with the GOES-18 replay. Keep those studies separate.
+
+### Independent measurement check · Burnaby
+
+The separate [Project Sunset report](https://github.com/funvill/project-sunshine/blob/7d89abccf8357f3abcbc7d91c6500636298c8e3b/reports/days.json) measures the proportion of bright warm pixels. Save the original bytes as `local-data/skypixel-audit/days.json`. Dates were previously inspected, so this is a diagnostic using another outcome, not a blind validation set. Do not use the weather rows, as they can arrive too late.
+
+```powershell
+& $py -B -m research.sky_study.burnaby --fetch
+& $py -B -m research.sky_study.burnaby --evaluate ba8e9b6c29bbfa72f5b6621772ac7100553403e191e3bb026e6ffe0afe418306
+```
+
+Estimate sunset at a city reference point. Allow 50 minutes and verify at least 45 minutes against each reported local sunset. Use all 28 evenings with the stable wide-camera setup from 21 November through 18 December 2026. All 28 had scans and 27 had complete methods. Warm-sky rank correlations were .273 for the mixed-cloud baseline, −.359 for static illumination, −.290 for motion and −.329 for the opposite direction. The moving model ranked 26 November below both adjacent grey evenings. The simpler baseline put it first. The same problem persists under a different colour measurement. Absolute scores from different cameras remain incomparable.
