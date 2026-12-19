@@ -36,3 +36,30 @@ The change signal beats fixed warmth across the four pairs. Brightness or satura
 Use all 61 local dates in October and November 2025 in both towns. Freeze satellite estimates before opening camera targets. Use a common decision 45 minutes before the earlier sunset, and at least five minutes between file creation and that decision. Creation time alone cannot prove historical availability. Compare a local cloud baseline, static sunward geometry, motion and an opposite-direction control. Report coverage and within-town rank correlation on identical dates. October is development, November a later diagnostic. Both months have already appeared in the camera study. Never promote a model using this proxy alone.
 
 For an eventual release, compare against actual saved live predictions, on fresh Indian dates and unseen regions, at similar recommendation rates. Measure false trips, misses, skipped observations and stability across cities. Keep the public score unchanged while evidence is incomplete.
+
+## Phase 2 · Frozen GOES-18 replay
+
+```powershell
+& $py -B -m research.sky_study.archive --fetch
+& $py -B -m research.sky_study.forecast
+& $py -B -m research.sky_study.evaluate 3306ee04e82d1de7dddb4ff7e6c9f8d28ea0d3bd3704a4dbda5a1c2e9e9d4493
+```
+
+The first command caches about 700 MB from [NOAA on AWS](https://registry.opendata.aws/noaa-goes/). Without `--fetch` it rebuilds the manifest from the cache. Each day needs three synchronized regional [cloud height](https://vlab.noaa.gov/web/towr-s/goes-cloud-top-height) and binary mask pairs (ACHAC and ACMC), ten minutes apart. File names and NetCDF times must agree. The output pins the manifest including file hashes. Use the printed prediction digest for a new experiment, and record any change before opening outcomes. No weather data, ratings or images enter the prediction step.
+
+Decode only good-quality pixels. Project heights (nominal 10 km) and masks (2 km) onto a 4 km grid with a single [parallax](https://repository.library.noaa.gov/view/noaa/52613) correction. A single displacement minimizing two successive mask and height differences across the central 160 km approximates motion. Project at 75%, 100% and 125% of that speed. Estimate light reaching cloud patches 8–64 km ahead over curved Earth from 20 minutes before to 30 after sunset. Penalize blocked rays up to 320 km, assume 4 km for missing cloudy heights, discount unknown rays and abstain with too little coverage. The local baseline favours mixed sky via 4p(1−p) for cloud fraction p. Static removes motion. Opposite rotates the geometry 180 degrees with the same solar elevation.
+
+### Results and decision
+
+Of 122 scheduled site-evenings, 18 lacked satellite sequences, 18 more lacked a complete set of predictions, and 18 lacked camera labels. These exclusions overlap. 72 remained with all methods available. The table gives Spearman correlation with **change in colour**.
+
+| Town and period | n | Local | Static | Moving | Opposite |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| White Rock Oct | 24 | .369 | −.701 | −.722 | −.662 |
+| White Rock Nov | 16 | .529 | .018 | .176 | .338 |
+| Whistler Oct | 27 | .281 | −.569 | −.569 | −.449 |
+| Whistler Nov | 5 | .205 | −.300 | −.300 | .600 |
+
+**Reject this candidate for deployment.** The local baseline outperformed motion in both towns overall (.376 versus −.451 and .285 versus −.562). Displacement was zero in 86 of 104 estimates. The 4 km steps, uniform scenes, mountainous horizons and proximity to the northern scan edge limit inference. These are illumination heuristics without optical depth, terrain, aerosol or multilayer retrievals.
+
+For unique predicted peaks the median absolute timing error was 15 minutes in White Rock (37 events, sunset baseline 15) and 8.75 minutes in Whistler (30, baseline 13.75). At Whistler eight of the ten largest changes had zero median positive red excess, and change correlated −.632 with saturation. Losing blue can appear to be warming. Do not flip the sign or train on this as beauty. Future research needs independent outcomes and higher-resolution motion. No direct comparison with live Saanjh or proof of human benefit is possible on these records.

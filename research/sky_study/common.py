@@ -1,8 +1,9 @@
 """Shared constants for the private camera and satellite study."""
 
+import json
 from datetime import date, timedelta, timezone
 from pathlib import Path
-import json
+
 from sunset_model.sky import sunset
 
 DATA = Path(__file__).resolve().parents[2] / "local-data"

@@ -1,7 +1,8 @@
-from datetime import datetime, timedelta
 import unittest
+from datetime import datetime, timedelta
+
 from .cameras import observations, window
-from .common import event, decision, START, SITES
+from .common import SITES, START, decision, event
 
 
 class CameraTests(unittest.TestCase):

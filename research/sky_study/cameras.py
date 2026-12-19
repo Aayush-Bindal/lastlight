@@ -1,14 +1,16 @@
 """Phase 1. Observed camera colour shifts and negative controls, without forecasts."""
 
-from collections import defaultdict
 import csv
-from datetime import datetime, timedelta
-from itertools import combinations
 import json
 import re
+from collections import defaultdict
+from datetime import datetime, timedelta
+from itertools import combinations
 from statistics import mean, median
 from zoneinfo import ZoneInfo
+
 from scipy.stats import spearmanr
+
 from .common import DATA, OUT, event, save
 
 CAMS = {
