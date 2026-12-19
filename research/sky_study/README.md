@@ -114,3 +114,15 @@ The folder `local-data/sky-study/india/2027-01-01-90/` holds CSV templates, a lo
 4. The screening report requires 80% paired coverage, at least 30 eligible evenings and 10 recommendations per method per city, recommendation frequencies within two percentage points, no additional misses or city precision losses, an overall gain of at least five percentage points and a positive lower bound for the paired 95% interval. Resample common calendar-week blocks across cities 2,000 times, requiring eight weeks of evidence. These are pilot thresholds, not a power calculation. Even a pass only opens manual review. Check held-out regions, seasonal stability, missingness and sample size separately before considering release.
 
 Initial private dry run: 270 scheduled city-evenings, zero sealed pairs, zero human outcomes. Decision **hold**.
+
+## Follow-up · Does foreground visibility explain the failure?
+
+Run `& $py -B -m research.sky_study.visibility` after both forecasts. The test verifies both frozen digests, multiplies the moving result by the clear fraction in the local mask, and repeats the adjustment facing away from the sun. The open fraction alone is an additional control. This coarse measure cannot establish line-of-sight visibility or actual cloud bases. We chose it **after** inspecting these evenings.
+
+| Town | Matched | Local mixed | Original motion | Adjusted motion | Adjusted opposite | Open fraction only |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| White Rock | 40 | .376 | −.451 | .270 | .309 | .638 |
+| Whistler | 32 | .285 | −.562 | .266 | .386 | .469 |
+| Burnaby | 27 | .273 | −.290 | .273 | .273 | .269 |
+
+The rows use different colour targets. Do not pool the towns. At Burnaby, 22 of 27 adjusted predictions were zero. The adjustment fixes the direction of correlation, yet reversing the viewing direction does as well or better in every row. Open fraction alone is especially associated with the blue-to-grey sensitive SkyPixel target. This is poor evidence for a beauty predictor. **Keep both versions offline.** Next, test the link between colour and people's choices on independently reviewed, time-matched sequences, with verified camera geometry and illumination data. Do not add public tiles, notifications or deployment infrastructure for a failed candidate.

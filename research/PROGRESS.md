@@ -70,3 +70,9 @@ Start with the [corrected results](EXPERIMENTS.md), [decisions](DECISIONS.md) an
 - 2026-12-16 21:27 IST · Verified cached India replays and both original weather studies. Generated the offline score cutoff comparison for the two 0.6 variants and reduced 0.5. All 64 app tests and 480 browser parity scenarios passed.
 - 2026-12-16 21:28 IST · All 909 dashboard settings matched saved predictions. Reloaded both model bundles. Independent rank calculation reproduced AUC on all three protocols. Updated Phase 1 archive access to expose a raw field without changing existing score inputs.
 - 2026-12-16 21:29 IST · Re-ran 7 new model tests, 7 Phase 1 tests, both study verifiers, both cached scoring paths and report checks. Documented candidate and limits under research/v0_6. The public site and forecast model remain unchanged.
+
+## GOES-18 camera study
+
+- Reproduction instructions and results are in [sky_study](sky_study/README.md). Work is isolated on the research branch. Keep raw images, station records, generated reports, satellite scans, private reviews and model outputs under ignored local-data.
+- Matched 72 SkyPixel site-evenings and 27 separate Project Sunset reports. The physical rule failed against local cloud cover. Adding the open fraction helped, but the reversed-direction control was as good or better. Neither rule qualifies for release.
+- Prepared five offline review packs and a proposed 90-day Indian panel. No volunteers have been enrolled. Do not substitute webcam votes for real outings. Only bring in approved IMD observations for diagnostics and use a validated Indian data source for any local challenger. Keep the public heuristic unchanged.

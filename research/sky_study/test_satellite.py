@@ -7,9 +7,18 @@ from pyproj import Proj
 from .archive import choose, eligible, stamps
 from .forecast import illumination, peak, trajectory
 from .satellite import X, Y, motion, sample, scan_angles
+from .visibility import corrected
 
 
 class SatelliteTests(unittest.TestCase):
+    def test_visibility_uses_same_gap_for_both_directions(self):
+        p = {"motion": {"score": 0.8}, "opposite": {"score": 0.4}}
+        for gap in (0, 0.25, 1):
+            r = corrected({"predictions": p, "cloud_fraction": 1 - gap})
+            self.assertAlmostEqual(r["visible"], gap * 0.8)
+            self.assertAlmostEqual(r["visible_reverse"], gap * 0.4)
+            self.assertAlmostEqual(r["open_only"], gap)
+
     def test_cutoff(self):
         k = "OR_ABI-L2-ACHAC-M6_G18_s20251820201190_e20251820203563_c20251820206325.nc"
         t = datetime(2025, 7, 1, 2, 11, 32, 500000, tzinfo=timezone.utc)
