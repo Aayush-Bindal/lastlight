@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>Saanjh · Evening study</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#fcf1e1;background:#171620;font:16px/1.5 system-ui}
+main{max-width:820px;padding:24px 18px 42px;margin:auto}
+header,.row{display:flex;align-items:center;justify-content:space-between;gap:9px}
+header{font-size:13px;color:#ecae89;letter-spacing:.09em}
+h1{font:normal clamp(29px,5vw,42px)/1.12 Georgia;margin:24px 0 10px}
+p,footer{color:#cbc6d1}footer{font-size:13px;margin-top:27px}
+button{flex:1;font:inherit;background:#302f3d;border:1px solid #565463;border-radius:12px;color:inherit;padding:12px 6px;cursor:pointer}
+button:disabled{opacity:.5;cursor:auto}button:focus-visible{outline:3px solid white}
+[data-vote=pretty],#save{background:#ffbd8b;color:#2c1b16;border-color:#ffbd8b}
+#photo{display:block;object-fit:contain;width:100%;height:min(44vh,480px);touch-action:pinch-zoom;user-select:none;border-radius:12px;background:#0d0c14}
+#frames{margin:12px 0 20px}#frames button{padding:4px;font-size:12px}
+#frames img{display:block;object-fit:cover;width:100%;height:clamp(42px,8vh,86px);border-radius:8px}
+#frames [aria-pressed=true]{border-color:#ffbd8b;color:#ffbd8b}
+#undo{font-size:14px;background:none;border:0;text-decoration:underline}
+#save{margin:22px 0 10px;width:100%}input{accent-color:#ffbd8b}
+[hidden]{display:none!important}
+@media(max-width:500px){main{padding-top:14px}h1{margin-top:12px}p{font-size:14px}#photo{height:32vh}}
+</style></head>
+<body><main><header><span>SAANJH &nbsp; / &nbsp; SKY STUDY</span><span id="count" aria-live="polite"></span></header>
+<section id="trial">
+<h1>Would you step outside for this sky?</h1>
+<p>Tap the moment you like best. Judge the sky across all three views. Skip a blocked view or an evening you’re unsure about.</p>
+<img id="photo" alt="Selected view of the evening sky" draggable="false">
+<div id="frames" class="row">
+<button><img alt="Earlier view">Earlier</button><button><img alt="Middle view">Middle</button><button><img alt="Later view">Later</button>
+</div>
+<div class="row" id="actions">
+<button data-vote="skip">← Skip</button><button data-vote="ordinary">↓ Ordinary</button><button data-vote="pretty">Pretty →</button>
+</div>
+<p>Swipe the image, press an arrow key or use the buttons.</p>
+</section>
+<section id="done" hidden>
+<h1>Thanks for looking up.</h1>
+<p>Save one answer file for the study organiser. It includes your choices, selected frames, random trial codes and a random session ID. You can close this page without saving.</p>
+<label><input id="consent" type="checkbox"> I agree to share my anonymous responses for private evaluation.</label>
+<button id="save" disabled>Download responses</button>
+</section>
+<button id="undo" disabled>Undo last choice</button>
+<footer>Private volunteer review · National Park Service air quality cameras. No uploads. Choices are kept in this tab until you close or refresh it.</footer>
+</main>
+<script>
+const trials=PACK_DATA;
+const byId=id=>document.getElementById(id), photo=byId('photo'), frames=[...byId('frames').children];
+const answers=[],session=crypto.randomUUID(),buttons=[...byId('actions').children];
+let selected=1, start=null;
+function choose(i){
+  selected=i;
+  frames.forEach((b,k)=>b.setAttribute('aria-pressed',k===i));
+  photo.src=frames[i].children[0].src;
+}
+function show(){
+  start=null;
+  const n=answers.length, item=trials[n];
+  byId('consent').checked=false;byId('save').disabled=true;
+  byId('trial').hidden=!item;byId('done').hidden=!!item;
+  byId('undo').disabled=n===0;
+  byId('count').textContent=item?(n+1)+' / '+trials.length:'Complete';
+  if(!item)return;
+  frames.forEach((b,k)=>{
+    b.children[0].src='data:image/jpeg;base64,'+item.images[k];
+    b.onclick=()=>choose(k);
+  });
+  choose(1);
+}
+function vote(value){
+  const item=trials[answers.length];
+  if(!item||!photo.complete||!photo.naturalWidth)return;
+  answers.push({id:item.id,vote:value,peak:(selected-1)*15});
+  show();
+}
+buttons.forEach(b=>b.onclick=()=>vote(b.dataset.vote));
+byId('undo').onclick=()=>{answers.pop();show()};
+document.onkeydown=e=>{
+  const v={ArrowLeft:'skip',ArrowDown:'ordinary',ArrowRight:'pretty'}[e.key];
+  if(v&&!e.repeat&&!e.altKey&&!e.metaKey&&!e.ctrlKey&&answers.length<trials.length){e.preventDefault();vote(v)}
+};
+photo.onpointerdown=e=>{if(e.isPrimary){photo.setPointerCapture(e.pointerId);start=[e.clientX,e.clientY]}};
+photo.onpointercancel=()=>{start=null};
+photo.onpointerup=e=>{
+  if(!start||!e.isPrimary)return;
+  const x=e.clientX-start[0],y=e.clientY-start[1];start=null;
+  if(y>55&&y>Math.abs(x))vote('ordinary');
+  else if(Math.abs(x)>55&&Math.abs(x)>Math.abs(y))vote(x>0?'pretty':'skip');
+};
+byId('consent').onchange=()=>{byId('save').disabled=!byId('consent').checked};
+byId('save').onclick=()=>{
+  if(!byId('consent').checked||answers.length!==trials.length)return;
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify({study:'sky-v1',consent:true,session,answers})],{type:'application/json'}));
+  a.download='sky-'+session+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+show();
+</script></body></html>

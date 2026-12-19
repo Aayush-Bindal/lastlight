@@ -63,3 +63,22 @@ Of 122 scheduled site-evenings, 18 lacked satellite sequences, 18 more lacked a 
 **Reject this candidate for deployment.** The local baseline outperformed motion in both towns overall (.376 versus −.451 and .285 versus −.562). Displacement was zero in 86 of 104 estimates. The 4 km steps, uniform scenes, mountainous horizons and proximity to the northern scan edge limit inference. These are illumination heuristics without optical depth, terrain, aerosol or multilayer retrievals.
 
 For unique predicted peaks the median absolute timing error was 15 minutes in White Rock (37 events, sunset baseline 15) and 8.75 minutes in Whistler (30, baseline 13.75). At Whistler eight of the ten largest changes had zero median positive red excess, and change correlated −.632 with saturation. Losing blue can appear to be warming. Do not flip the sign or train on this as beauty. Future research needs independent outcomes and higher-resolution motion. No direct comparison with live Saanjh or proof of human benefit is possible on these records.
+
+## Phase 3 · Blind volunteer review
+
+Reproduce [the existing NPS pilot](../phase-3-cameras/README.md) including reference scores. Run these commands with the environment above.
+
+```powershell
+& $py -B -m research.sky_study.review
+# Optional smoke test with installed Chrome
+uv pip install --python $py playwright
+& $py -B -m research.sky_study.check_review
+```
+
+Open one of `local-data/sky-study/review/pack-1.html` through `pack-5.html` locally. Use only for private evaluation. Images from the [National Park Service air quality cameras](https://www.nps.gov/features/ard/webcams/) are embedded after a border crop and resizing. No network is required. Check [NPS reuse terms](https://www.nps.gov/aboutus/disclaimer.htm) before distributing material.
+
+- Use at least three independent consenting reviewers per pack. Ask each to select their favourite frame and judge the sky. Right means pretty, down ordinary, left skip. Arrow keys and buttons also work. An untouched selection defaults to the middle frame. Do not infer peak timing from these selections.
+- One hidden repeat checks consistency and contributes no additional vote. Reviewers can undo a choice and opt in to download responses. The organiser places one final JSON export per session under `local-data/sky-study/review/votes/` and reruns the review command. The organiser must prevent one person from repeating sessions.
+- Results count skips separately. Require at least three non-skips per evening. Omit tied majorities from the pair comparison. Compare opposite verdicts from the same camera with half credit for tied scores. Agreement with volunteer judgements of these photographs cannot validate an actual outing.
+
+Initial run: five packs, 57 distinct Yosemite and Sequoia evenings from May 2016, zero human sessions. This checks the existing image and weather models. Neither the dates nor the cameras coincide with the GOES-18 replay. Keep those studies separate.
