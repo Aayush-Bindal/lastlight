@@ -93,3 +93,24 @@ The separate [Project Sunset report](https://github.com/funvill/project-sunshine
 ```
 
 Estimate sunset at a city reference point. Allow 50 minutes and verify at least 45 minutes against each reported local sunset. Use all 28 evenings with the stable wide-camera setup from 21 November through 18 December 2026. All 28 had scans and 27 had complete methods. Warm-sky rank correlations were .273 for the mixed-cloud baseline, −.359 for static illumination, −.290 for motion and −.329 for the opposite direction. The moving model ranked 26 November below both adjacent grey evenings. The simpler baseline put it first. The same problem persists under a different colour measurement. Absolute scores from different cameras remain incomparable.
+
+## Phase 4 · Prospective Indian pilot and release check
+
+The rejected model cannot run over India from GOES-18. This offline harness is ready for comparable, locally validated inputs such as approved INSAT products. It does not schedule remote jobs, ask people to participate or make public recommendations. The following is a proposed January–March 2027 schedule, not a claim of enrollment.
+
+```powershell
+& $py -B -m research.sky_study.trial 2027-01-01 90 --init
+# After adding both predictions, before the cutoff on each observation day
+& $py -B -m research.sky_study.trial 2027-01-01 90 --seal
+# After ratings arrive
+& $py -B -m research.sky_study.trial 2027-01-01 90
+```
+
+The folder `local-data/sky-study/india/2027-01-01-90/` holds CSV templates, a local schedule, timestamped checksums and a report. Times require ISO offsets. Dates use the Indian local calendar. Site keys are `patiala`, `new-delhi`, `mumbai`. Choose previously unseen cities and dates for the final test and lock model versions, cutoffs and an adequate sample size **before** recruiting. Do not use the selected Patiala anecdotes as test labels.
+
+1. Add two rows per location and day to predictions.csv, one each for `live` and `candidate`. Include fixed version IDs, availability of the latest input, actual issue time and a yes/no recommendation. Leave probability blank unless calibrated independently. Do not divide a heuristic index by 100. Retain time-stamped inputs separately. Both forecasts must exist and be sealed by 45 minutes before sunset. The pilot permits inputs available within 90 minutes of that cutoff. A local receipt detects edits, but cannot authenticate a device clock.
+2. Invite people on a fixed schedule independent of the prediction. In ratings.csv record one consented response per observer code and evening, after sunset within six hours, with consent `yes` and verdict `worth`, `ordinary`, `blocked` or `unsure`. Use only in-person reports. More than two non-skips and a strict majority are required. Keep personal data and all CSVs local.
+3. Optionally import permitted station observations into station.csv. Compare measured visibility in km and cloud fraction in percent against time-matched archived weather forecasts issued by the cutoff. Retain the closest observation in time per field, breaking ties by station distance, within 50 km and 90 minutes of sunset. Check units and observation codes before importing. No IMD data enters predictions or the browser.
+4. The screening report requires 80% paired coverage, at least 30 eligible evenings and 10 recommendations per method per city, recommendation frequencies within two percentage points, no additional misses or city precision losses, an overall gain of at least five percentage points and a positive lower bound for the paired 95% interval. Resample common calendar-week blocks across cities 2,000 times, requiring eight weeks of evidence. These are pilot thresholds, not a power calculation. Even a pass only opens manual review. Check held-out regions, seasonal stability, missingness and sample size separately before considering release.
+
+Initial private dry run: 270 scheduled city-evenings, zero sealed pairs, zero human outcomes. Decision **hold**.
