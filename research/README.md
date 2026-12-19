@@ -4,6 +4,7 @@ Experiments run offline after data collection. Each study has its own inputs and
 
 | Start here | What it covers |
 | --- | --- |
+| [Satellite and camera study](sky_study/README.md) | Compare camera colour, replay satellite scans and evaluate outing advice separately |
 | [Saanjh 0.6 weather candidate](v0_6/README.md) | Train new weather models, replay an Indian evening and compare cutoff decisions |
 | [Phase 1 weather models](phase-1-weather/README.md) | Train and verify models using Stanford city-days and historical weather |
 | [Phase 2 image judge](phase-2-images/README.md) | Learn preferences from Brown photographs and test on unseen cameras |
