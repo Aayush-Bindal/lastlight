@@ -87,3 +87,18 @@ python -B -m research.v0_7.support
 ```
 
 The frozen local forecast digest was `c93d312c5fa4eb6a91dee9b12e7c2f031ecc2b587d972c812469e7e34552be11`. The camera commands save the reports as `external.json` and `support.json` in the adjusted output directory. The freeze step uses weather forecasts and historical US calibration data. Evaluation verifies the saved digest before matching camera records.
+
+## Private website feedback
+
+Run this optional check from the linked repository with the [research dependencies](README.md#reproduce), the trusted local single-window bundle, the frozen activity mapping and the root [storage and image dependencies](../../requirements.txt) in the same Python environment. Use the mapping digest printed by the high-score study. Only the private storage read needs a network connection. The research comparison runs on demand and leaves the daily production report unchanged.
+
+```sh
+vercel env run -e production -- python -B -m research.v0_7.visitors --evaluate <mapping-digest>
+```
+
+* Read the latest shared revision per contribution. Require explicit rating consent on the stored record. Revalidate each submission with the existing importer in a separate in-memory database. Discard invalid submissions. Include ratings without saved forecasts in counts only for the weather study.
+* For each rating take the last saved live forecast strictly before sunset. Require all 16 GFS samples. The comparison uses the score stored at the time of issue (v0.4 or v0.5), the v0.6 percentile and the adjusted score on identical inputs. A sunset snapshot is an approximation to the single-window training input. It cannot reproduce both six-hour means. The short twilight frames do not fill that gap.
+* Count an eligible location and date once. Use a majority of 4–5 versus 1–3 stars among eligible contributions, exclude ties and use the latest eligible forecast. At 80, count correct high calls, false high calls and worthwhile evenings below the threshold. AUC measures whether worthwhile evenings outrank ordinary ones, with half credit for ties. A single pair can only give 0, 0.5 or 1 and cannot establish accuracy. Repeated submissions from different browsers are possible.
+* Only when the same valid revision has explicit photo consent, read its matching private JPEG. Measure warm pixel fraction and mean saturation in the upper three quarters, skipping very dark pixels. Use within-evening medians and majority votes to test whether these features agree with ratings, even when a weather forecast is unavailable. Check photo coverage separately. An absent, unreadable or very dark photo never invalidates a rating. Photos and sky answers never enter weather prediction.
+
+Keep `local-data/saanjh-0.7/adjusted/visitors.json` and console results private. The file contains aggregate counts and metrics only. The command never writes an image, identifier, location or individual rating to disk and never writes to the store. No visitor data changes any fitted parameter. If used for fitting later, reserve a fresh time period and hold out whole locations before measuring improvement.
