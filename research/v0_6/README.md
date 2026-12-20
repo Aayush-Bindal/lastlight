@@ -1,5 +1,20 @@
 # Saanjh 0.6 · Experimental weather model
 
+## Browser comparison
+
+The website offers the [adjusted single-window index](../v0_7/HIGH_SCORES.md) alongside v0.5. This is a browser approximation using the full 16-point GFS cloud snapshot at sunset. It has no dedicated advice threshold. The comparisons below concern the original archived weather study.
+
+After reproducing this study and the high-score mappings, run the following from the repository root with the research Python environment. The first command checks the tracked artifact and compares the JavaScript predictions with Python. Use the second only when intentionally regenerating the model.
+
+```sh
+python -B -m research.v0_7.export_browser
+python -B -m research.v0_7.export_browser --write
+```
+
+The exporter pins the mapping digest. It keeps numeric splits, leaf values and the percentile lookup for the browser. Only load a trusted local training bundle. If you update the export, bump the service worker cache, rebuild the standalone page, run the project checks and commit the two generated artifacts with the source. The deployed site needs no Python ML runtime.
+
+## Original study
+
 **16 December 2026 · Offline only.** Carry the two-window model into a prospective comparison in India. Keep the live forecast unchanged. The model ranks evenings by expected sunset posting activity. Interpreting its 0–100 index as a probability of seeing a beautiful sky would be misleading.
 
 ## What improved

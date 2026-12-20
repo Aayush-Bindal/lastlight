@@ -1,5 +1,7 @@
 # Saanjh research
 
+The website offers an optional [single-window comparison](v0_6/README.md#browser-comparison) using exported parameters. v0.5 remains the standard forecast. The other research models run offline. Start with the [latest results and plans](PROGRESS.md), [high-score study](v0_7/HIGH_SCORES.md) and [private ratings check](v0_7/HIGH_SCORES.md#private-website-feedback).
+
 Experiments run offline after data collection. Each study has its own inputs and evaluation rules. Neither the PWA nor the rating API imports research code. Keep data and generated reports under the ignored `local-data/` directory.
 
 | Start here | What it covers |

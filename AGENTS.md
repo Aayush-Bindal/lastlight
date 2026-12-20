@@ -1,5 +1,13 @@
 # Working on Saanjh
 
+## Current release and research boundaries
+
+- Production is [Saanjh](https://saanjh.aayushbindal.me/) from `main`. The standard model is india-0.5. The website also offers an opt-in, adjusted v0.6 single-window comparison. Keep the primary score, advice, confidence, saved inputs and feedback version tied to v0.5. The optional JSON export adds a separate experimental field.
+- Use all 16 GFS cloud samples at sunset or show unavailability. Never infer two six-hour windows from the short twilight frames. The two-window variant, v0.7 camera models, satellite rules and image judges remain research only.
+- The only browser model artifact is `lastlight/experimental-data.mjs`. It contains numeric tree parameters and an empirical interpolation curve. Do not edit it by hand. See [export instructions](research/v0_6/README.md#browser-comparison). Check browser parity with the trusted local research bundle before changing the model. No private visitor or camera data belongs in browser assets.
+- Read [progress](research/PROGRESS.md), [decisions](research/DECISIONS.md) and [high-score checks](research/v0_7/HIGH_SCORES.md) before new experiments. Keep the previously reviewed Patiala dates diagnostic only. The next benchmark needs unseen Indian evenings, ordinary conditions, several locations and fixed lead times. Check both misses and false alarms.
+- Evaluate shared feedback only with the [private workflow](research/v0_7/HIGH_SCORES.md#private-website-feedback). Match consent, observation revision and forecast. Never reuse a previous photo after an edit or borrow another visitor's forecast. Keep private reports, CLI output and photos out of Git.
+
 ## Project layout
 
 - Keep the root build and verification commands stable. The build helpers live in `tools/`, and the Python integration tests live in `sunset_model/tests/`.

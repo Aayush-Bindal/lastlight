@@ -1,4 +1,5 @@
 import { modelVersion, sunset } from './model.mjs';
+import { experimentalScore } from './experimental.mjs';
 import { forecastConfidence, outingAdvice } from './outlook.mjs';
 import { setupFeedback, retainForecast, personalMessage } from './feedback.mjs';
 import { fetchForecast, indiaDay, readCoordinate, providers, searchLocations } from './weather.mjs';
@@ -183,8 +184,23 @@ function drawHeader() {
   text('dateFoot', dateLabel(days[selected]) + ' · ' + days[selected].slice(0, 4));
 }
 
+function drawComparison() {
+  const show = byId('compareModel').checked && mode !== 'sample';
+  byId('comparison').hidden = !show;
+  const result = show && displayedForecast;
+  const value = result ? experimentalScore(result.data?.models?.gfs_global) : null;
+  text('standardValue', result ? Math.round(result.index) + '/100' : '—');
+  text('experimentValue', value == null ? '—' : Math.round(value) + '/100');
+  text('experimentNote', !result ? 'Load a forecast to compare both models.' :
+    value == null ? 'This forecast lacks the full GFS cloud path needed for v0.6.' :
+    'v0.6 uses the GFS cloud forecast at sunset. Its score is experimental in India. Advice and confidence follow v0.5.');
+  return value;
+}
+byId('compareModel').addEventListener('change', drawComparison);
+
 function drawSample() {
   displayedForecast = undefined;
+  drawComparison();
   const example = examples[selected];
   const time = Date.parse(days[selected] + 'T17:' + example.time + ':00+05:30');
   drawGeometry(time, 244);
@@ -199,6 +215,7 @@ function drawSample() {
 let adviceTimer;
 function drawForecast(result, cached = false, stale = false) {
   displayedForecast = result;
+  drawComparison();
   const colour = Math.max(0, Math.min(result.index, 100)) / 100;
   document.body.dataset.day = 'forecast';
   document.body.style.setProperty('--sky-saturation', 0.35 + 0.75 * colour);
@@ -322,6 +339,7 @@ async function render({ fetchWeather = true } = {}) {
     return;
   }
   displayedForecast = undefined;
+  drawComparison();
   byId('saveForecast').hidden = true;
   text('windowText', 'Solar times shown in IST');
   text('details', '');
@@ -529,7 +547,11 @@ function downloadJSON(value, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 byId('saveForecast').addEventListener('click', () => {
-  if (displayedForecast) downloadJSON(displayedForecast, 'saanjh-' + displayedForecast.day + '.json');
+  if (!displayedForecast) return;
+  const value = drawComparison();
+  const output = value == null ? displayedForecast : { ...displayedForecast,
+    experimental: { version: '0.6-single-adjusted', input: 'gfs_global-sunset-snapshot', index: Math.round(value * 10) / 10 } };
+  downloadJSON(output, 'saanjh-' + displayedForecast.day + '.json');
 });
 
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {

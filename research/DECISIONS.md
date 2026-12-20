@@ -1,5 +1,9 @@
 # Research decisions
 
+## Current decision · December 2026
+
+Offer the adjusted single-window score alongside v0.5 as an optional comparison. It can use the existing GFS snapshot. The site cannot reproduce two adjacent six-hour cloud averages from its three twilight samples. Keep the two-window and camera models offline. The [held-out tests](v0_7/HIGH_SCORES.md) show that reducing high scores can also hide worthwhile evenings. Keep the current outing advice until prospective Indian ratings support a replacement. Earlier phase decisions below are historical.
+
 ## Phase 1 · Weather models
 
 Keep the public forecast unchanged. Carry forward the archived GFS CatBoost classifier for selecting a short list of evenings and the ranker for ordering evenings. Keep the local-only CatBoost comparison. The model with the strongest ranking did not have the best precision. [Experiment results](EXPERIMENTS.md) give the trade-offs.

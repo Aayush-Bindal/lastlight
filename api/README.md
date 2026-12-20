@@ -1,5 +1,7 @@
 # Ratings, photos and evaluation
 
+The website's optional v0.6 comparison is separate from the saved standard forecast. The private rating API and daily job continue to use the original live forecasts. The [on-demand research check](../research/v0_7/HIGH_SCORES.md#private-website-feedback) can reconstruct the experimental score from complete GFS snapshots. A rating does not indicate which score the visitor viewed.
+
 Choose an evening to rate the sunset for that date and location. The form opens when sunset has passed and is available for dates you revisit. Fetch a live forecast before sunset if you want to pair it with your rating.
 
 Rate ordinary and cloudy evenings too. Choose **Missed it or view blocked** if you could not see the sky. A 4 or 5 means the evening was worth going out for. Glowing clouds and a warm horizon are recorded separately. An optional JPEG, PNG or WebP contributes the fraction of warm pixels and average saturation from the upper three quarters of the frame. Camera settings, buildings and filters can distort these values. Only the human rating supplies the training label.

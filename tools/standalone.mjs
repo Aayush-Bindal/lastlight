@@ -6,7 +6,7 @@ export function standalonePage(home, pwa, readText) {
     return `data:${type};base64,${base64}`;
   };
 
-  const modules = ['model.mjs', 'weather.mjs', 'outlook.mjs', 'feedback.mjs', 'app.mjs'].map(name =>
+  const modules = ['model.mjs', 'weather.mjs', 'outlook.mjs', 'feedback.mjs', 'experimental-data.mjs', 'experimental.mjs', 'app.mjs'].map(name =>
     readText(new URL(name, pwa))
       .replace(/^import [^\n]+\n/gm, '')
       .replace(/^export /gm, '')

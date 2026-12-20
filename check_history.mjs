@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { cityPages } from './tools/city_pages.mjs';
 import { spawnSync } from 'node:child_process';
 import { forecast, samplePoints, sunset } from './lastlight/model.mjs';
+import { experimentalScore } from './lastlight/experimental.mjs';
 import { fetchForecast, readCoordinate } from './lastlight/weather.mjs';
 import { personalOutlook, retainForecast } from './lastlight/feedback.mjs';
 import { forecastConfidence, outingAdvice } from './lastlight/outlook.mjs';
@@ -86,6 +87,11 @@ function providerResponse(url, { broken, limited, heights = true } = {}) {
 }
 
 const full = await fetchForecast('2026-12-11', point, { fetchData: providerResponse, clock: fixedClock });
+const gfs = full.data.models.gfs_global;
+assert.ok(Number.isFinite(experimentalScore(gfs)));
+assert.equal(experimentalScore(gfs.slice(0, 6)), null);
+assert.equal(experimentalScore(undefined), null);
+assert.equal(experimentalScore([{ ...gfs[0], low: NaN }, ...gfs.slice(1)]), null);
 assert.equal(full.phases.length, 3);
 assert.equal(full.profile_points, 16);
 assert.equal(full.wide_models, 3);
@@ -298,6 +304,14 @@ assert.deepEqual(buttons.map(button => button.textContent),
 elements.locationForm.listeners.submit(submit);
 await flush();
 assert.equal(calls, 4);
+assert.equal(elements.comparison.hidden, true);
+const mainScore = elements.score.textContent;
+elements.compareModel.checked = true;
+elements.compareModel.listeners.change();
+assert.equal(elements.comparison.hidden, false);
+assert.match(elements.experimentValue.textContent, /^\d+\/100$/);
+assert.equal(elements.score.textContent, mainScore);
+assert.equal(calls, 4);
 
 elements.locationQuery.value = 'My';
 elements.locationQuery.listeners.input();
@@ -370,6 +384,7 @@ assert.equal(elements.locationHeading.textContent, 'Sunset in Patiala');
 elements.locationForm.listeners.submit(submit);
 await flush();
 assert.equal(elements.score.textContent, full.index);
+assert.equal(elements.experimentValue.textContent, Math.round(experimentalScore(gfs)) + '/100');
 assert.match(elements.haze.textContent, /CAMS.*0\.300/);
 assert.match(elements.details.textContent, /GFS cloud profiles at sunset for 16 of 16/);
 assert.match(elements.details.textContent, /DWD ICON/);
@@ -383,6 +398,8 @@ assert.equal(calls, 8);
 const savedPatiala = localStorage.getItem('lastlight-location');
 elements.help.open = true;
 elements.sampleMode.listeners.click();
+assert.equal(elements.comparison.hidden, true);
+assert.equal(elements.experimentValue.textContent, '—');
 assert.equal(elements.favouriteToggle.hidden, true);
 assert.equal(elements.help.open, false);
 assert.equal(elements.locationPicker.hidden, true);

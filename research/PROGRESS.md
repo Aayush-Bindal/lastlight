@@ -1,5 +1,16 @@
 # Saanjh research checkpoints
 
+## December 2026 · Website comparison
+
+The public comparison uses the adjusted v0.6 single-window forecast. v0.5 still supplies the main forecast and advice. The original Phase 1–3 notes below describe earlier work.
+
+1. Completed the Stanford activity models, Brown image judge, camera pilot and [satellite replay work](sky_study/README.md). The outcomes measure different things.
+2. Compared the two v0.6 variants using omitted cities and later dates. Tested two [v0.7 camera targets](v0_7/README.md) using SkyPixel, then evaluated frozen forecasts at additional airports.
+3. Tested the adjusted index against the original percentile and a uniform reduction. The [full results](v0_7/HIGH_SCORES.md) show the cost of retaining an 80-point alert threshold. Added an on-demand private website benchmark. No visitor submissions trained these fits.
+4. Exported the six single-window tree ensembles for browser inference. The parity check covers 1,791 historical fields, 500 synthetic scenes and two boundary cases.
+
+Next, collect consecutive paired Indian forecasts and ratings. Preserve issue times, isolate unseen locations and dates, and report disagreement between observers. Review separately consented photos for measurement quality. Test satellite data only if it can arrive before the forecast cutoff. Keep all proposed alert changes behind a new evaluation.
+
 ## Phase 1 · Stanford weather study
 
 Start with the [corrected results](EXPERIMENTS.md), [decisions](DECISIONS.md) and [reproduction instructions](phase-1-weather/README.md). The first ERA5 run below is superseded.

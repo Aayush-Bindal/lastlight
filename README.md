@@ -6,6 +6,8 @@ Saanjh estimates how much colour to expect at sunset and when to step outside. S
 
 ## How Saanjh works today
 
+Choose **Compare experimental v0.6** next to **Fetch forecast** to see two scores for the same location and date. You can also turn it on after loading a forecast. The standard v0.5 score still drives the advice, confidence, timing and rating history. Comparison works on live forecasts and replays with all 16 GFS cloud samples. With partial data the site explains why the second score is unavailable.
+
 The [live forecast](https://saanjh.aayushbindal.me/) runs in the browser. Its colour index is a heuristic. A score of 70 does not imply a 70% chance of a beautiful sunset.
 
 ```mermaid
@@ -18,6 +20,9 @@ flowchart TD
     E --> F
     F --> G[Colour index, viewing window and outing advice]
     F --> H[Save live forecast snapshots on this device]
+    D -->|Optional comparison| I[16 GFS cloud samples at sunset]
+    I --> J[Adjusted v0.6 single-window score]
+    J --> K[Compare alongside v0.5]
 ```
 
 ### What happens when someone rates a sunset?
@@ -38,9 +43,24 @@ flowchart TD
 
 Submitting a rating does not automatically change the public model. The [evaluation guide](api/README.md#evaluate-shared-observations) explains matching, retries and privacy. The standalone HTML file saves ratings locally.
 
+## Where the research stands
+
+| Work | Result and decision |
+|---|---|
+| [v0.5](sunset_model/README.md) | Standard India forecast. Combines cloud geometry, light paths, model agreement, haze and timing. |
+| [v0.6 weather](research/v0_6/README.md) | Two CatBoost variants trained on 1,791 Stanford city-days. The two-window version ranked activity better on the combined city and date test. Only the single-window version is offered as an optional comparison. |
+| [High scores](research/v0_7/HIGH_SCORES.md) | The adjusted score reduces the gap between the forecast percentile and the underlying model index when the percentile is higher. It reduced false highs but missed more strong evenings. Keep advice on v0.5. |
+| [Image judge](research/CAMERA_RESULTS.md) | Brown image preferences and camera checks help assess pictures. Composition, exposure and selection affect the result. |
+| [v0.7 cameras](research/v0_7/README.md) | Steven Smethurst’s SkyPixel colour histories supported two experimental targets. The airport study found no clear gain over two-window v0.6. Both camera fits remain offline. |
+| [Satellite study](research/sky_study/README.md) | Archived scans and camera comparisons remain separate from production. No IMD credentials or private feeds in the browser. |
+
+The browser comparison uses a sunset snapshot in place of a six-hour training average. It estimates a signal learned from US posting activity. A high value cannot establish how much people in India will enjoy that sunset. The [full-season study](research/v0_7/HIGH_SCORES.md#full-season-camera-check) found little change in average error across 2,078 camera evenings. Those results concern camera colour.
+
+**Next milestones.** Record predictions before sunset on consecutive Indian dates, including ordinary evenings. Compare saved forecasts with opted-in ratings across lead times. Keep whole locations and later dates out of fitting. Track false alarms alongside missed worthwhile evenings and check whether a change holds across seasons. Review any change to the default separately. See the [research checkpoints](research/PROGRESS.md).
+
 ## How the proposed forecasting system would work
 
-**Research only.** The first experiment asks whether satellite observations available 45 minutes before sunset can improve the recommendation to step outside. The two branches meet only after predictions have been saved.
+**Satellite research.** This experiment asks whether satellite observations available 45 minutes before sunset can improve the recommendation to step outside. The two branches meet only after predictions have been saved.
 
 ```mermaid
 flowchart TD

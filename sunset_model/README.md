@@ -1,5 +1,7 @@
 # Sunset India 0.5
 
+This package powers the standard forecast. The optional [browser comparison](../research/v0_6/README.md#browser-comparison) uses a separate exported v0.6 model. The CLI and rating validator continue to use the standard forecast version.
+
 A local research model for the question “Is this sunset worth going out for?” It runs on Python 3.10+ using the standard library. Tested with Python 3.12 on Windows. No GPU, payment, trial, account, camera or OpenAI API required.
 
 The hand-designed weather score is ready for experiments. The optional logistic model has no published fitted Indian weights yet. Tests use offline weather fixtures. No India-wide accuracy result is available. See [browser feedback and evaluation](../api/README.md) to import shared observations and compare CAMS with fixed haze.

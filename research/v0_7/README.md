@@ -4,7 +4,7 @@ See [Testing high v0.6 scores](HIGH_SCORES.md) for the conservative display inde
 
 The [private website feedback check](HIGH_SCORES.md#private-website-feedback) evaluates frozen single-window scores on consented submissions. Install Pillow from the root requirements for the synthetic photo tests.
 
-All work here runs offline. No scoring rule, alert or release threshold in the website changes. Keep third-party files, predictions, receipts and weights in ignored `local-data/`. Only load trusted local bundles. No Patiala date, observation, score threshold or rating is used to fit, calibrate or select a model. Never interpret a Canadian camera rank or US posting probability as someone's likelihood of enjoying an Indian sunset.
+The website offers the [adjusted single-window browser comparison](../v0_6/README.md#browser-comparison). Training, camera scoring and evaluation stay offline after data collection. The website keeps v0.5 advice and thresholds. Keep third-party files, predictions, receipts and training bundles in ignored `local-data/`. Only load trusted local bundles. No Patiala date, observation, score threshold or rating is used to fit, calibrate or select a model. Never interpret a Canadian camera rank or US posting probability as someone's likelihood of enjoying an Indian sunset.
 
 ## Study design
 

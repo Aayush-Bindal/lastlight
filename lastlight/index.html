@@ -47,6 +47,12 @@ header{padding:1.4rem 0;border-bottom:1px solid var(--line)}
 .location-form select,.location-form input,.location-form button{font:inherit;padding:.58rem .72rem;border:1px solid var(--line);border-radius:4px;background:var(--paper);color:var(--ink)}
 .location-form button{background:var(--ink);color:var(--paper)}
 .location-form button:hover{background:#324952}
+.experiment-toggle{display:inline-flex;align-items:center;gap:.52rem;min-height:2.6rem;padding:0 .45rem;cursor:pointer;font-size:.95rem}
+#compareModel{margin:0;width:1.15rem;height:1.15rem;accent-color:var(--rust)}
+#comparison{display:flex;align-items:center;gap:1rem 2rem;border-top:1px solid var(--line);padding:1.25rem 0;flex-wrap:wrap}
+#comparison strong{display:block;font-size:1.8rem;font-weight:500;margin-top:.25rem;font-variant-numeric:tabular-nums}
+#comparison p{flex:1 1 17rem;margin:0;line-height:1.5;font-size:.95rem;color:var(--muted)}
+#experimentValue{color:var(--rust)}
 .location-form [type=search]{flex:1 1 13rem;min-width:0;max-width:19rem}
 .location-search{margin-bottom:.55rem}
 .location-results{list-style:none;margin:0 0 .75rem;padding:0;display:flex;flex-wrap:wrap;gap:.4rem}
@@ -222,6 +228,7 @@ nav{align-items:flex-start;flex-direction:column;padding:1rem 0 .82rem;gap:.45re
 <label>Forecast lead <select id="historyLead"><option value="180">3 hours before</option><option value="45">45 minutes before</option><option value="360">6 hours before</option></select></label>
 </div>
 <button id="fetchButton">Fetch forecast</button>
+<label class="experiment-toggle"><input type="checkbox" id="compareModel" aria-controls="comparison" autocomplete="off">Compare experimental v0.6</label>
 <button type="button" class="history-toggle" id="historyToggle" aria-expanded="false" aria-controls="historyFields">Past dates</button><span id="locationError" role="status"></span>
 <a id="rateReminder" href="#feedback" hidden></a>
 </form>
@@ -240,6 +247,11 @@ nav{align-items:flex-start;flex-direction:column;padding:1rem 0 .82rem;gap:.45re
 <path d="M41 5h18v13H41z" fill="#fcfbf7"/><text x="50" y="16" font-size="13" text-anchor="middle" fill="currentColor">N</text>
 <g id="pointer" transform="rotate(244 50 50)"><path d="M50 14 57 50H43Z" fill="#ef5224"/><path d="M50 86 57 50H43Z" fill="#223441"/><circle cx="50" cy="50" r="3" fill="white"/></g></svg>
 <div><span class="label">Direction</span><b id="bearing">—</b><span id="direction" class="label"></span></div></div>
+</section>
+<section id="comparison" aria-label="Model comparison" hidden>
+<div><span class="label">Standard · v0.5</span><strong id="standardValue"></strong></div>
+<div><span class="label">Experimental · v0.6</span><strong id="experimentValue"></strong></div>
+<p id="experimentNote"></p>
 </section>
 <section class="evening">
 <div class="when"><h2>Evening light</h2><strong id="windowText">Solar times shown in IST</strong></div>
@@ -305,6 +317,7 @@ nav{align-items:flex-start;flex-direction:column;padding:1rem 0 .82rem;gap:.45re
 <details><summary>Forecast details</summary><p id="details"></p><button id="saveForecast" type="button" hidden>Download forecast data</button></details>
 <details id="help"><summary>How does the sunset predictor work?</summary>
 <p>Forecast confidence is a guide based on how far ahead the forecast was fetched, how much weather data is available and how closely the weather models agree. It’s separate from the colour score. Check Forecast details for the reason.</p>
+<p>Choose Compare experimental v0.6 to see a second score for the same sunset. This single-window model learned from cloud forecasts and sunset posting activity in ten US cities. We reduce high rankings when the underlying score is weaker. The website uses a GFS snapshot at sunset in place of the six-hour average used in training. We’re still testing how well it works in India. Advice and confidence follow v0.5.</p>
 <h3>Is it worth going outside for sunset?</h3>
 <p>A score of 65 or more is promising when the forecasts agree. For a score from 36 to 64, try a quick look nearby. Below 36, expect subtler colour. Check the timing too. A brief window of light can be easy to miss.</p>
 <h3>Where will the light travel?</h3>
