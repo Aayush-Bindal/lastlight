@@ -9,7 +9,9 @@ import pandas as pd
 
 from . import calibrate as v6
 from . import camera_model as camera
+from .adjust import transform
 from .fetch import DATA, OUT
+from .high_scores import read_mapping
 from .winter import LOCK
 
 
@@ -52,10 +54,33 @@ def diagnose(site, day, original, change, mappings, snapshot_path=None):
     return record
 
 
+def adjusted(rows, mapping):
+    """Add separate display scores after inference. Never rank the replay rows."""
+    result = rows.copy()
+    for name in ("single", "temporal", "snapshot"):
+        raw = name + "_saanjh"
+        if raw not in rows:
+            continue
+        present = rows[raw].notna()
+        key = "single" if name == "snapshot" else name
+        scores = transform(mapping[key], rows.loc[present, raw])
+        np.testing.assert_allclose(
+            scores.percentile,
+            rows.loc[present, name + "_percentile"],
+            rtol=0,
+            atol=1e-9,
+        )
+        result.loc[present, name + "_adjusted"] = scores.adjusted.to_numpy()
+    return result
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("site")
     parser.add_argument("digest", help="Verified winter run")
+    parser.add_argument(
+        "--adjust", metavar="MAPPING_SHA256", help="Add the calibrated research scores"
+    )
     src = parser.add_mutually_exclusive_group(required=True)
     src.add_argument("--days", nargs="+", type=date.fromisoformat)
     src.add_argument(
@@ -83,7 +108,12 @@ def main():
     results = pd.DataFrame(
         [diagnose(args.site, d, original, change, mappings, path) for d, path in cases]
     )
-    results.to_csv(OUT / "diagnostic.csv", index=False)
+    if args.adjust:
+        results = adjusted(results, read_mapping(args.adjust))
+    results.to_csv(
+        OUT / ("diagnostic-adjusted.csv" if args.adjust else "diagnostic.csv"),
+        index=False,
+    )
     print("Research indices x100. No beauty probabilities.")
     print(
         (100 * results.set_index("day").drop(columns=["cycle", "decision"]))
