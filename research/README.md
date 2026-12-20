@@ -4,6 +4,7 @@ Experiments run offline after data collection. Each study has its own inputs and
 
 | Start here | What it covers |
 | --- | --- |
+| [Saanjh 0.7 and 0.6 calibration](v0_7/README.md) | Predict recorded sky colour and separate a relative activity score from a probability |
 | [Satellite and camera study](sky_study/README.md) | Compare camera colour, replay satellite scans and evaluate outing advice separately |
 | [Saanjh 0.6 weather candidate](v0_6/README.md) | Train new weather models, replay an Indian evening and compare cutoff decisions |
 | [Phase 1 weather models](phase-1-weather/README.md) | Train and verify models using Stanford city-days and historical weather |

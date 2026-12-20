@@ -1,0 +1,83 @@
+"""NCAR forecast subsets for the Canadian study. Never query by outcome."""
+
+import argparse
+import time
+from concurrent.futures import ThreadPoolExecutor
+from datetime import date, timedelta
+from pathlib import Path
+from urllib.error import HTTPError
+from urllib.parse import urlencode
+from urllib.request import urlopen
+
+DATA = Path(__file__).resolve().parents[2] / "local-data"
+OUT = DATA / "saanjh-0.7"
+BASE = "https://tds.gdex.ucar.edu/thredds/ncss/grid/files/d084001/"
+FIELDS = [
+    "Low_cloud_cover_low_cloud_6_Hour_Average",
+    "Medium_cloud_cover_middle_cloud_6_Hour_Average",
+    "High_cloud_cover_high_cloud_6_Hour_Average",
+]
+CUTOFF = date(2025, 10, 1)
+DAYS = [date(2025, 5, 1) + timedelta(days=i) for i in range(0, 214, 2)]
+EXTERNAL = [date(2026, 11, 21) + timedelta(days=i) for i in range(28)]
+
+
+def path(day, lead):
+    return OUT / "gfs" / f"{day}-{lead}.nc"
+
+
+def subset(key):
+    day, lead = key
+    target = path(day, lead)
+    if target.exists():
+        return True
+    d = day.strftime("%Y%m%d")
+    url = BASE + f"{d[:4]}/{d}/gfs.0p25.{d}12.f{lead:03}.grib2?"
+    url += urlencode(
+        dict(
+            var=",".join(FIELDS),
+            north=55,
+            south=44,
+            west=-133,
+            east=-111,
+            accept="netcdf",
+        )
+    )
+    for attempt in range(3):
+        time.sleep(1)
+        try:
+            with urlopen(url, timeout=45) as f:
+                raw = f.read(500000)
+            if not raw.startswith(b"CDF") or not 45000 < len(raw) < 150000:
+                raise ValueError("Unexpected NCSS subset")
+            tmp = target.with_suffix(".tmp")
+            tmp.write_bytes(raw)
+            tmp.replace(target)
+            return True
+        except (OSError, ValueError) as exc:
+            if isinstance(exc, HTTPError) and exc.code in (400, 403, 404):
+                print(key, exc, exc.read(140), flush=True)
+                return False
+            if attempt == 2:
+                print(key, exc, flush=True)
+            else:
+                time.sleep(60 if getattr(exc, "code", 0) == 429 else 2**attempt)
+    return False
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--fetch", action="store_true", required=True)
+    args = parser.parse_args()
+    (OUT / "gfs").mkdir(exist_ok=True, parents=True)
+    keys = [(d, h) for d in DAYS + EXTERNAL for h in (12, 18)]
+    if not subset(keys[0]):
+        raise SystemExit("Check first grid")
+    with ThreadPoolExecutor(3) as pool:
+        success = 0
+        for i, ok in enumerate(pool.map(subset, keys), 1):
+            success += ok
+            if i % 15 == 0:
+                print(success, "available of", i, flush=True)
+    if success != len(keys):
+        raise SystemExit("Incomplete grid cache")
