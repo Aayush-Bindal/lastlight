@@ -19,9 +19,9 @@ from .fetch import DATA, OUT
 
 V6 = Path(__file__).resolve().parents[1] / "v0_6"
 sys.path.insert(0, str(V6))
+import temporal
 from archive_rows import load
 from model import features, fit, predict
-import temporal
 
 VARIANTS = ("single", "temporal")
 TARGETS = ["city", "day", "good", "residual"]

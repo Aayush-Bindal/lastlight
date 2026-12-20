@@ -46,3 +46,33 @@ Inspect the regional and later CSV and JSON files and the two replay mappings un
 ### Camera forecast checkpoint
 
 Before comparing any held-out camera outcomes, 148 forecasts and their controls were saved with the two models. SHA-256 of this local run was `8f03bac34582b138e56a980b86398a9403b65e735c9d9dc13c1b78e7422ac02c`. Regeneration on other systems can change floating point details. Record your own digest before evaluation.
+
+## 0.7 camera model
+
+We matched [NCAR's GFS archive](https://doi.org/10.5065/D65D8PWK) at 0.25° resolution to the sunset direction and the 16 points used by 0.6. Both six-hour cloud blocks come from that day's 12 UTC run. At the decision 45 minutes before sunset the run must be at least eight hours old. We cannot verify actual publication times. Sampled locations are town-level proxies. We assumed SkyPixel filenames use Vancouver time, including recordings of Calgary. Confirm the recorder's clock, sky masks, view direction and exact camera positions before interpreting any site differences.
+
+Use the [SkyPixel snapshot and file layout](../sky_study/README.md) plus the extra Calgary and Tofino folders listed in `outcomes.CAMERAS`. Put the linked Project Sunset report at `local-data/skypixel-audit/days.json`. Use only original camera summaries shared for research. Keep the records, fitted parameters and individual predictions private. Clear reuse rights with the data providers before distributing models or using them in production.
+
+```sh
+python -B -m research.v0_7.fetch --fetch
+python -B -m research.v0_7.camera_model --freeze
+python -B -m research.v0_7.camera_model --evaluate <digest-from-freeze>
+```
+
+Each sunset and reference window requires at least 11 of 13 five-minute slots within ±2 minutes, including the centre, and five distinct RGB values. All views at a given site must pass. Red excess is red minus the mean of green and blue, clipped below at zero and divided by 40 plus the brightest channel. Discount dark frames linearly below 100. Average the three strongest readings in ±30 minutes. Give equal weight to this peak and its positive increase over a window centred 90 minutes before sunset. Average across cameras, then rank within each training location.
+
+There were 176 complete training evenings out of 231 scheduled (White Rock 58, Whistler 59 and Calgary 59). Standardize features on training rows. Use ridge regression on those fractional ranks with a fixed penalty of 0.5 times the number of training rows, centred at 0.5 and clipped to [0, 1]. Weather uses 17 cloud features including changes in layer cover and estimates of gaps along the solar path. The hybrid 0.7 adds the two original frozen US indices. Open uses one minus the greatest local layer fraction. Broken uses four times that fraction times its complement. Reverse reruns the fitted hybrid looking 180° away. The reverse Calgary track extends outside the grid.
+
+### How often did forecasts put the warmer evening first?
+
+Of 148 scheduled evenings 129 had valid outcomes. Compare only within a location, skipping equal observed values and scoring tied forecasts at half credit. Each pair reuses evenings. These percentages are **not** independent trials, hit rates for beautiful sunsets or measurements of probability calibration.
+
+| Site | Matched | Unequal pairs | Open | Broken | One window | Two windows | Weather | 0.7 | Reverse | 0.7 Spearman |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Tofino, unseen | 25/30 | 234 | 78.2% | 65.8% | 73.9% | 79.5% | 73.5% | 73.5% | 69.2% | .562 |
+| White Rock | 25/30 | 290 | 64.1% | 60.3% | 66.9% | 63.8% | 62.4% | 61.0% | 57.2% | .236 |
+| Whistler | 27/30 | 75 | 69.3% | 74.7% | 72.0% | 74.7% | 78.7% | 80.0% | 68.0% | .352 |
+| Calgary | 24/30 | 23 | 21.7% | 30.4% | 26.1% | 26.1% | 39.1% | 43.5% | — | −.045 |
+| Burnaby, different measure | 28/28 | 365 | 69.3% | 68.5% | 58.1% | 63.0% | 62.7% | 62.5% | 60.0% | .340 |
+
+**Do not promote 0.7.** Only three Whistler and one Calgary evening had a positive outcome. Red clipping creates a floor when the average sky remains blue. In Calgary every comparable pair includes that same evening. In Tofino and Burnaby the hybrid trailed both the two-window index and a simple openness measure. Burnaby uses warm area at sunset and has a different scale. Its numbers must stay separate.
