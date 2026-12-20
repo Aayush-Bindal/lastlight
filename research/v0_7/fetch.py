@@ -21,6 +21,10 @@ CUTOFF = date(2025, 10, 1)
 DAYS = [date(2025, 5, 1) + timedelta(days=i) for i in range(0, 214, 2)]
 EXTERNAL = [date(2026, 11, 21) + timedelta(days=i) for i in range(28)]
 WINTER = [date(2025, 12, 1) + timedelta(days=i) for i in range(0, 96, 2)]
+SEASON = [
+    date(2025, 5, 2) + timedelta(days=i)
+    for i in range((date(2026, 4, 19) - date(2025, 5, 2)).days + 1)
+]
 
 
 def path(day, lead):
@@ -69,12 +73,15 @@ def subset(key):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--fetch", action="store_true", required=True)
-    parser.add_argument("--winter", action="store_true")
+    span = parser.add_mutually_exclusive_group()
+    span.add_argument("--winter", action="store_true")
+    span.add_argument(
+        "--season", action="store_true", help="Complete the available SkyPixel season"
+    )
     args = parser.parse_args()
     (OUT / "gfs").mkdir(exist_ok=True, parents=True)
-    keys = [
-        (d, h) for d in (WINTER if args.winter else DAYS + EXTERNAL) for h in (12, 18)
-    ]
+    days = SEASON if args.season else (WINTER if args.winter else DAYS + EXTERNAL)
+    keys = [(d, h) for d in days for h in (12, 18)]
     if not subset(keys[0]):
         raise SystemExit("Check first grid")
     with ThreadPoolExecutor(3) as pool:

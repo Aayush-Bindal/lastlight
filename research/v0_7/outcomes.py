@@ -14,6 +14,11 @@ from .fetch import CUTOFF, DATA, DAYS, EXTERNAL
 
 LOCATIONS = {
     **SITES,
+    # Named area proxies for four extra cameras, never in camera-model training.
+    "departure_bay": (49.2, -(123 + 58 / 60 + 17 / 3600)),
+    "deep_cove": (49 + 20 / 60, -122.95),
+    "seymour": (49.393333, -122.944444),
+    "canmore": (51.087977, -115.349418),
     "calgary": (51.05, -114.07),
     "tofino": (49.12, -125.89),
     "burnaby": (49.25, -122.97),
@@ -31,7 +36,13 @@ AIRPORTS = {
     "cyvr": ("british-columbia-vancouver-airport-cyvr",),
     "cybw": ("alberta-springbank-airport-cybw",),
 }
-VIEWS = {**CAMERAS, **AIRPORTS}
+EXTRA = {
+    "departure_bay": ("2G7bdqbL1EU",),
+    "deep_cove": ("T0oUufecXeE",),
+    "seymour": ("vLawo-FrBKk",),
+    "canmore": ("kC6_JqEt3GA",),
+}
+VIEWS = {**CAMERAS, **AIRPORTS, **EXTRA}
 
 
 def schedule(training):

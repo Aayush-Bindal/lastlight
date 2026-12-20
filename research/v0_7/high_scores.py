@@ -17,13 +17,13 @@ METHODS = ("percentile", "adjusted", "flat", "unrestricted")
 BUNDLE = CACHE / "mapping.json"
 
 
-def performance(df):
+def performance(df, methods=METHODS):
     y = checked(df.actual)
     event = df.good.to_numpy() == 1
     if not event.any() or event.all():
         raise ValueError("Missing class")
     results = {}
-    for method in METHODS:
+    for method in methods:
         s = checked(df[method])
         errors = s - y
         scores = {
@@ -48,17 +48,18 @@ def performance(df):
         results[method] = scores
     # Resample entire calendar weeks jointly across locations, keeping the forecasts fixed.
     weeks = (pd.to_datetime(df.day) - pd.Timestamp(df.day.min())).dt.days // 7
-    blocks = pd.DataFrame({k: np.abs(df[k] - y) for k in METHODS}).groupby(weeks).sum()
+    blocks = pd.DataFrame({k: np.abs(df[k] - y) for k in methods}).groupby(weeks).sum()
     blocks["n"] = df.groupby(weeks).size()
     a = blocks.to_numpy()
     samples = a[np.random.default_rng(627).integers(len(a), size=(2000, len(a)))].sum(
         axis=1
     )
+    adjusted = methods.index("adjusted")
     ci = {
         k: np.quantile(
-            (samples[:, 1] - samples[:, i]) / samples[:, -1], [0.025, 0.975]
+            (samples[:, adjusted] - samples[:, i]) / samples[:, -1], [0.025, 0.975]
         ).tolist()
-        for i, k in enumerate(METHODS)
+        for i, k in enumerate(methods)
         if k != "adjusted"
     }
     return {

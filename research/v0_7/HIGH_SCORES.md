@@ -44,3 +44,46 @@ python -B -m unittest discover -s research/v0_7 -t .
 ```
 
 For the original Indian replay, append `--adjust <mapping-digest>` to the [diagnostic command](README.md#reproduce-the-follow-up). This writes a separate `diagnostic-adjusted.csv`. It retains the raw indices and checks the percentile against the previous run. The two six-hour inputs and an optional single-instant snapshot have separate columns. Existing forecasts stay available.
+
+## Full-season camera check
+
+After fixing the US mappings, we saved both forecasts for all ten locations on all 353 days from 2 May 2025 through 19 April 2026. All 706 GFS grids were available after retries. Measure the [signed change in sky colour](README.md#07-follow-up-with-signed-colour-change) using the same three windows as the earlier camera study. Each site uses its own full-season observed ranks for evaluation only. The top 15% are the positive class. This identifies unusually large shifts towards red for that camera, not necessarily beautiful skies. Missing or stalled readings excluded 1,452 of 3,530 site-evenings. No missing colour was filled with weather data.
+
+Four extra camera locations had not been in the earlier v0.7 study. The locations use approximate reference points at [Departure Bay](https://geonames.nrcan.gc.ca/search-place-names/unique?id=JAZXV&wbdisable=true), [Deep Cove](https://geonames.nrcan.gc.ca/search-place-names/unique?id=JAXQN), [Mount Seymour](https://geonames.nrcan.gc.ca/search-place-names/unique?id=JBBIF&wbdisable=true) and [Canmore](https://www.explorecanmore.ca/plan-your-trip/about-canmore/). Exact camera positions, view direction, colour processing and recorder time still need confirmation. Some locations can share weather cells. Treat the sites as correlated.
+
+| Sample | Evenings | Model | Error, percentile → adjusted | Flat cut error | False highs | Correct highs |
+|---|---:|---|---:|---:|---:|---:|
+| All ten sites | 2,078 | Single | 28.48 → 28.50 | 32.37 | 98 → 51 | 21 → 8 |
+| All ten sites | 2,078 | Two windows | 29.07 → 29.01 | 32.94 | 135 → 65 | 29 → 16 |
+| Four extra sites | 780 | Single | 29.04 → 29.05 | 32.76 | 33 → 16 | 7 → 2 |
+| Four extra sites | 780 | Two windows | 29.92 → 29.88 | 33.71 | 42 → 27 | 9 → 5 |
+| Additional dates | 1,078 | Single | 28.93 → 28.95 | 32.95 | 55 → 32 | 13 → 3 |
+| Additional dates | 1,078 | Two windows | 29.46 → 29.33 | 33.30 | 71 → 37 | 15 → 7 |
+
+The last four rows describe overlapping subsets of the first two. Additional dates exclude dates in the original Canadian grids. On the full season, paired 95% intervals for mean error changes were [−0.28, +0.34] and [−0.35, +0.25] points. There was no clear advantage over the previous scale. Single-window scores were already low on average (32.5 against a within-site average rank of 50). Only 119 evenings scored 80+ initially. The adjustment reduced that to 59. Calibration of US posting activity does not transfer cleanly to Canadian colour.
+
+Two separate checks used different targets and stay separate from the ten-site results.
+
+* On 28 Burnaby evenings using warm area, neither original model ever gave 80+. Mean absolute error rose from 43.70 to 43.88 for one window and from 42.86 to 42.96 for two.
+* On 57 [Yosemite and Sequoia evenings](../v0_6/README.md#external-checks) using the image judge's median score, single-window error fell from 28.04 to 26.11, with two of three hits retained. Two-window error fell from 27.95 to 26.28, retaining all three. The models and calibration references for this check predate May 2016. Neither set contains direct ratings of forecast quality from people.
+
+### When the other window agrees
+
+After seeing the recall loss, we tested gradually returning some of the discount if the other model's original percentile exceeded 80. At 90, return half. At 100, return it all. This is an exploratory comparison on the same benchmarks. The models share inputs and their agreement is not independent evidence.
+
+On the omitted-city and later test, the single-window variant recovered six hits at a cost of six extra false calls (29 hits, 48 false). The two-window variant recovered four hits at a cost of five false calls (33 hits, 51 false). On the full camera season it recovered three single-window and two two-window hits, with seven and nine extra false calls. It increased mean absolute error relative to the simpler adjustment on both studies. Keep this check outside the replay scores.
+
+**Decision.** Use the adjusted score as an optional research comparison only. A flat reduction removed every 90+ score by construction and hurt camera error. The adjusted score still allowed 90+ and reduced the high tail. Its absolute error improved on the activity data. It missed too many useful evenings to justify the same cutoff on a public website. Evaluate high calls with prospectively collected Indian ratings before changing any display or advice threshold.
+
+### Camera reproduction
+
+Prepare the [SkyPixel and Burnaby records](README.md#07-camera-model), the full `outcomes.VIEWS` set of original SkyPixel camera folders, and the [0.6 pilot](../v0_6/README.md#reproduce-from-the-repository-root). Reuse the original `fetch --fetch` grids for Burnaby and add the season below. Never add third-party data, per-evening scores or local mappings to Git.
+
+```sh
+python -B -m research.v0_7.fetch --fetch --season
+python -B -m research.v0_7.season --freeze <mapping-digest>
+python -B -m research.v0_7.season --evaluate <forecast-digest>
+python -B -m research.v0_7.support
+```
+
+The frozen local forecast digest was `c93d312c5fa4eb6a91dee9b12e7c2f031ecc2b587d972c812469e7e34552be11`. The camera commands save the reports as `external.json` and `support.json` in the adjusted output directory. The freeze step uses weather forecasts and historical US calibration data. Evaluation verifies the saved digest before matching camera records.
