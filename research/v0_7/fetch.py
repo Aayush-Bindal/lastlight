@@ -35,14 +35,14 @@ def subset(key):
     d = day.strftime("%Y%m%d")
     url = BASE + f"{d[:4]}/{d}/gfs.0p25.{d}12.f{lead:03}.grib2?"
     url += urlencode(
-        dict(
-            var=",".join(FIELDS),
-            north=55,
-            south=44,
-            west=-133,
-            east=-111,
-            accept="netcdf",
-        )
+        {
+            "var": ",".join(FIELDS),
+            "north": 55,
+            "south": 44,
+            "west": -133,
+            "east": -111,
+            "accept": "netcdf",
+        }
     )
     for attempt in range(3):
         time.sleep(1)

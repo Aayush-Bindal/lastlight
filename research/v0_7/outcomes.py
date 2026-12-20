@@ -4,7 +4,7 @@ import json
 from datetime import datetime, timedelta
 from functools import lru_cache
 from hashlib import sha256
-from statistics import mean
+from statistics import mean, median
 
 from research.sky_study.cameras import CAMS, PACIFIC, RAW, observations
 from research.sky_study.common import SITES
@@ -17,6 +17,9 @@ LOCATIONS = {
     "calgary": (51.05, -114.07),
     "tofino": (49.12, -125.89),
     "burnaby": (49.25, -122.97),
+    # DMS coordinates from the two airports' settings.json titles.
+    "cyvr": (49 + 11 / 60 + 41 / 3600, -(123 + 11 / 60 + 2 / 3600)),
+    "cybw": (51 + 6 / 60 + 11 / 3600, -(114 + 22 / 60 + 27 / 3600)),
 }
 CAMERAS = {
     **CAMS,
@@ -24,6 +27,11 @@ CAMERAS = {
     "tofino": ("AovvFApVnKc", "g2HGBY2v-wo"),
 }
 TRAIN = ("white_rock", "whistler", "calgary")
+AIRPORTS = {
+    "cyvr": ("british-columbia-vancouver-airport-cyvr",),
+    "cybw": ("alberta-springbank-airport-cybw",),
+}
+VIEWS = {**CAMERAS, **AIRPORTS}
 
 
 def schedule(training):
@@ -43,9 +51,9 @@ def heat(rgb):
     return red / (40 + max(rgb)) * min(1, max(rgb) / 100)
 
 
-def strength(points, t):
+def samples(points, t, radius):
     values = []
-    for minute in range(-30, 31, 5):
+    for minute in range(-radius, radius + 1, 5):
         for offset in (0, 1, -1, 2, -2):
             at = t + timedelta(minutes=minute + offset)
             if at in points:
@@ -54,7 +62,12 @@ def strength(points, t):
         else:
             if minute == 0:
                 return None
-    if len(values) < 11 or len(set(values)) < 5:
+    return values
+
+
+def strength(points, t):
+    values = samples(points, t, 30)
+    if not values or len(values) < 11 or len(set(values)) < 5:
         return None
     return mean(sorted(map(heat, values))[-3:])
 
@@ -75,12 +88,39 @@ def burnaby():
     return {r["date"]: r for r in json.loads(raw)["days"]}
 
 
-def outcome(site, day):
-    t = (
+def center(site, day):
+    return (
         sunset(day, *LOCATIONS[site])[0]
         .astimezone(PACIFIC)
         .replace(tzinfo=None, second=0)
     )
+
+
+def shift(points, t):
+    """Signed chromatic contrast against the preceding and following hours."""
+    windows = [samples(points, t + timedelta(hours=h), 10) for h in (-1, 0, 1)]
+    if (
+        any(not w or len(w) < 3 for w in windows)
+        or len({p for w in windows for p in w}) < 5
+    ):
+        return None
+
+    def chroma(rgb):
+        r, g, b = rgb
+        return (r - (g + b) / 2) / (40 + max(rgb))
+
+    before, peak, after = [median(map(chroma, w)) for w in windows]
+    return peak - (before + after) / 2
+
+
+def changes(site, day):
+    t = center(site, day)
+    values = [shift(series(c), t) for c in VIEWS[site]]
+    return values if None not in values else None
+
+
+def outcome(site, day):
+    t = center(site, day)
     if site == "burnaby":
         row = burnaby()[day.isoformat()]
         when = datetime.fromisoformat(str(day) + "T" + row["sunset_local"])
@@ -91,7 +131,7 @@ def outcome(site, day):
             raise ValueError("Camera setup or sunset mismatch")
         return row["sky"]["warm_sky_percent"]
     vals = []
-    for cam in CAMERAS[site]:
+    for cam in VIEWS[site]:
         points = series(cam)
         peak = strength(points, t)
         base = strength(points, t - timedelta(minutes=90))

@@ -75,13 +75,13 @@ def calibrator(rows):
     slope = minimize_scalar(anchored_loss, method="bounded", bounds=(0, 1))
     if not slope.success:
         raise ValueError(slope.message)
-    return dict(
-        coefficients=res.x.tolist(),
-        slope=float(slope.x),
-        levels=unique.tolist(),
-        percentile=pct[indices].tolist(),
-        count=len(y),
-    )
+    return {
+        "coefficients": res.x.tolist(),
+        "slope": float(slope.x),
+        "levels": unique.tolist(),
+        "percentile": pct[indices].tolist(),
+        "count": len(y),
+    }
 
 
 def apply(cal, raw):
@@ -132,11 +132,13 @@ def metrics(df):
         p = df[k].to_numpy()
         pos = y == 1
         n = pos.sum()
-        rec = dict(
-            mean=float(p.mean()),
-            gap=float(p[pos].mean() - p[~pos].mean()),
-            auc=float((rankdata(p)[pos].sum() - n * (n + 1) / 2) / (n * (len(p) - n))),
-        )
+        rec = {
+            "mean": float(p.mean()),
+            "gap": float(p[pos].mean() - p[~pos].mean()),
+            "auc": float(
+                (rankdata(p)[pos].sum() - n * (n + 1) / 2) / (n * (len(p) - n))
+            ),
+        }
         if k in ("event", "probability", "anchored"):
             q = p.clip(1e-8, 1 - 1e-8)
             residuals = np.bincount(np.minimum(9, (p * 10).astype(int)), weights=p - y)
@@ -164,20 +166,20 @@ def summary(df):
     cities = {k: metrics(g) for k, g in df.groupby("city")}
     per_city = pd.json_normalize(list(cities.values())).mean().round(5).to_dict()
     methods = ("probability", "anchored")
-    return dict(
-        rows=len(df),
-        positives=int(df.good.sum()),
-        start=df.day.min(),
-        end=df.day.max(),
-        city_mean=per_city,
-        pooled=metrics(df),
-        brier_change_ci={k: uncertainty(df, k) for k in methods},
-        cities_improved={
+    return {
+        "rows": len(df),
+        "positives": int(df.good.sum()),
+        "start": df.day.min(),
+        "end": df.day.max(),
+        "city_mean": per_city,
+        "pooled": metrics(df),
+        "brier_change_ci": {k: uncertainty(df, k) for k in methods},
+        "cities_improved": {
             k: sum(m[k]["brier"] < m["event"]["brier"] for m in cities.values())
             for k in methods
         },
-        by_city=cities,
-    )
+        "by_city": cities,
+    }
 
 
 def run():

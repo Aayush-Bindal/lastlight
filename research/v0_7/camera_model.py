@@ -100,9 +100,12 @@ def fit(frame, names):
     z = (x - center) / scale
     penalty = 0.5 * len(z) * np.eye(len(names))
     w = np.linalg.solve(z.T @ z + penalty, z.T @ (y - 0.5))
-    return dict(
-        columns=names, center=center.tolist(), scale=scale.tolist(), weights=w.tolist()
-    )
+    return {
+        "columns": names,
+        "center": center.tolist(),
+        "scale": scale.tolist(),
+        "weights": w.tolist(),
+    }
 
 
 def predict(models, frame):
@@ -116,17 +119,21 @@ def predict(models, frame):
     return out
 
 
-def freeze():
+def train(target):
     keys = list(schedule(True))
     training = (
         inputs(keys)
-        .assign(target=[outcome(s, d) for s, d in keys])
+        .assign(target=[target(s, d) for s, d in keys])
         .dropna(subset=["target"])
     )
     counts = training.groupby("site").size().to_dict()
     if min(counts.values()) < 30:
         raise ValueError("Insufficient camera data")
-    models = {k: fit(training, names) for k, names in MODELS.items()}
+    return {k: fit(training, names) for k, names in MODELS.items()}, counts
+
+
+def freeze():
+    models, counts = train(outcome)
     test = list(schedule(False))
     x = inputs(test)
     forecasts = x[["site", "day"]].join(predict(models, x))
@@ -136,12 +143,12 @@ def freeze():
     other = other[["site", "day"]].assign(opposite=predict(models, other).v07)
     save(
         FREEZE,
-        dict(
-            models=models,
-            counts=counts,
-            forecasts=forecasts.to_dict("records"),
-            control=other.to_dict("records"),
-        ),
+        {
+            "models": models,
+            "counts": counts,
+            "forecasts": forecasts.to_dict("records"),
+            "control": other.to_dict("records"),
+        },
     )
     print("Training", counts, "Forecasts", len(test))
     print("Evaluate with --evaluate", sha256(FREEZE.read_bytes()).hexdigest())
@@ -160,18 +167,22 @@ def compare(observed, predicted):
     if not mask.any():
         raise ValueError("No comparable evenings")
     product = np.sign(a[i] - a[j]) * np.sign(b[i] - b[j])
-    return dict(
-        pairs=int(mask.sum()),
-        agreement=float((1 + product[mask].mean()) / 2),
-        rho=float(spearmanr(a, b).statistic) if np.ptp(b) > 0 else None,
-    )
+    return {
+        "pairs": int(mask.sum()),
+        "agreement": float((1 + product[mask].mean()) / 2),
+        "rho": float(spearmanr(a, b).statistic) if np.ptp(b) > 0 else None,
+    }
+
+
+def verified(path, digest):
+    blob = path.read_bytes()
+    if sha256(blob).hexdigest() != digest:
+        raise ValueError("Predictions changed")
+    return json.loads(blob)
 
 
 def evaluate(digest):
-    blob = FREEZE.read_bytes()
-    if sha256(blob).hexdigest() != digest:
-        raise ValueError("Predictions changed")
-    frozen = json.loads(blob)
+    frozen = verified(FREEZE, digest)
     test = list(schedule(False))
     df = pd.DataFrame(frozen["forecasts"])
     control = pd.DataFrame(frozen["control"])
@@ -191,7 +202,11 @@ def evaluate(digest):
             if len(matched) >= 3 and matched.target.nunique() > 1
             else {}
         )
-        reports[site] = dict(scheduled=len(group), matched=len(matched), scores=record)
+        reports[site] = {
+            "scheduled": len(group),
+            "matched": len(matched),
+            "scores": record,
+        }
         print(
             site,
             len(matched),
@@ -203,7 +218,7 @@ def evaluate(digest):
                 for k, v in record.items()
             },
         )
-    save(OUT / "camera-results.json", dict(frozen=digest, sites=reports))
+    save(OUT / "camera-results.json", {"frozen": digest, "sites": reports})
     df.to_csv(OUT / "camera-pairs.csv", index=False)
 
 

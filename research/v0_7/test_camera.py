@@ -12,10 +12,45 @@ import pandas as pd
 from . import camera_model as model
 from .fetch import WINTER
 from .fields import nearest
-from .outcomes import heat, schedule, strength
+from .outcomes import heat, schedule, shift, strength
+from .winter import AIRPORT_KEYS, KEYS, intervals
 
 
 class CameraChecks(unittest.TestCase):
+    def test_change_can_distinguish_two_blue_skies(self):
+        t = datetime(2025, 5, 2, 19)
+        readings = {
+            t + timedelta(minutes=i * 5): (50 + i, 110, 140) for i in range(-14, 15)
+        }
+        self.assertAlmostEqual(shift(readings, t), 0)
+        for i in range(-2, 3):
+            readings[t + timedelta(minutes=i * 5)] = (80 + i, 110, 140)
+        self.assertGreater(shift(readings, t), 0)
+        self.assertEqual(strength(readings, t), 0)
+        readings.pop(t + timedelta(hours=1))
+        self.assertIsNone(shift(readings, t))
+
+    def test_airports_are_independent_and_resampling_is_paired(self):
+        self.assertFalse(
+            set(AIRPORT_KEYS) & set(KEYS + list(schedule(True)) + list(schedule(False)))
+        )
+        self.assertEqual(len(AIRPORT_KEYS), 156)
+        f = pd.DataFrame(
+            [
+                {
+                    "site": s,
+                    "day": str(d),
+                    "target": i,
+                    "change": i,
+                    "temporal": i,
+                    "v07": i,
+                    "open": i,
+                }
+                for i, (s, d) in enumerate(KEYS)
+            ]
+        )
+        self.assertEqual(intervals(f)["temporal"], [0.0, 0.0])
+
     def test_incomplete_and_stalled_windows(self):
         center = datetime(2025, 5, 2, 19)
         points = {
@@ -55,7 +90,7 @@ class CameraChecks(unittest.TestCase):
 
     def test_control_and_ties(self):
         scores = model.compare([0, 0, 1], [0, 0, 0])
-        self.assertEqual(scores, dict(pairs=2, agreement=0.5, rho=None))
+        self.assertEqual(scores, {"pairs": 2, "agreement": 0.5, "rho": None})
         self.assertEqual(model.compare([0, 1, 2], [2, 1, 0])["agreement"], 0)
         with self.assertRaises(ValueError):
             nearest(np.array([0.25, 0.5]), np.array([1.0]))

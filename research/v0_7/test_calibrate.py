@@ -11,13 +11,13 @@ from .calibrate import BASE_RATE, apply, calibrator, earlier_folds, metrics
 class CalibrationChecks(unittest.TestCase):
     def test_reference_is_frozen_and_ties_share_midrank(self):
         frame = pd.DataFrame(
-            dict(
-                city=["A"] * 4,
-                day=range(4),
-                event=[0.05, 0.15, 0.15, 0.6],
-                order=[0.2, 0.4, 0.4, 0.8],
-                good=[0, 0, 1, 1],
-            )
+            {
+                "city": ["A"] * 4,
+                "day": range(4),
+                "event": [0.05, 0.15, 0.15, 0.6],
+                "order": [0.2, 0.4, 0.4, 0.8],
+                "good": [0, 0, 1, 1],
+            }
         )
         frame["saanjh"] = (frame.event + frame.order) / 2
         mapping = calibrator(frame)
@@ -39,7 +39,7 @@ class CalibrationChecks(unittest.TestCase):
 
     def test_expanding_folds(self):
         frame = pd.DataFrame(
-            dict(city=["A"] * 180 + ["B"] * 180, day=list(range(180)) * 2)
+            {"city": ["A"] * 180 + ["B"] * 180, "day": list(range(180)) * 2}
         )
         for omit in ("B", None):
             folds = list(earlier_folds(frame, omit))

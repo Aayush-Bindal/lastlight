@@ -49,7 +49,7 @@ def blocks(payload, points, run):
     return intervals[:, :6].mean(1), intervals[:, 6:].mean(1)
 
 
-def inputs(site, day, fetch=False):
+def cloud_windows(site, day, fetch=False):
     target, bearing = sunset(day, *coordinates(site))
     points = sample_points(*coordinates(site), bearing, wide=True)
     run = datetime.combine(day, time(), UTC)
@@ -87,6 +87,11 @@ def inputs(site, day, fetch=False):
         tmp = cache.with_suffix(".tmp")
         tmp.write_text(json.dumps({"query": query, "data": data}, allow_nan=False))
         tmp.replace(cache)
+    return first, second, run, decision, target
+
+
+def inputs(site, day, fetch=False):
+    first, second, run, decision, target = cloud_windows(site, day, fetch)
     lead = (target - run).total_seconds() / 3600
     return (
         temporal_features(first[None], second[None], np.array([lead])),
