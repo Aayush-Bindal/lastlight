@@ -19,6 +19,7 @@ The most important product question is whether the advice correctly distinguishe
 - v0.5 remains responsible for the main score, advice, confidence, saved forecast inputs, and feedback version. The comparison may be included as a separate field in JSON export.
 - The website does not have the six-hour historical cloud averages needed to reproduce the two-window research model. Short twilight samples must not be used as a substitute.
 - `lastlight/experimental-data.mjs` is generated from the trusted research bundle. Never hand-edit it. Follow [the exporter instructions](research/v0_6/README.md#browser-comparison) and check parity before changing it.
+- Indian place and PIN code search uses Photon with OpenStreetMap data. The shared public endpoint can throttle traffic. Direct coordinate entry bypasses search.
 - The site runs in the browser using Open-Meteo weather products, GFS, ECMWF and ICON forecasts, and optional CAMS aerosol data. It must work without the offline research tree or private local files.
 
 ## What has been researched

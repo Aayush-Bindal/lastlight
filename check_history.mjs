@@ -4,7 +4,7 @@ import { cityPages } from './tools/city_pages.mjs';
 import { spawnSync } from 'node:child_process';
 import { forecast, samplePoints, sunset } from './lastlight/model.mjs';
 import { experimentalScore } from './lastlight/experimental.mjs';
-import { fetchForecast, readCoordinate } from './lastlight/weather.mjs';
+import { fetchForecast, readCoordinate, searchLocations } from './lastlight/weather.mjs';
 import { personalOutlook, retainForecast } from './lastlight/feedback.mjs';
 import { experimentalSky, forecastConfidence, outingAdvice, standardSky } from './lastlight/outlook.mjs';
 
@@ -260,26 +260,46 @@ let calls = 0, rateLimited = false;
 let clock = now;
 let resolveSlowSearch;
 const locationQueries = [];
-const cityResult = { name: 'Mysuru', admin1: 'Karnataka', admin2: 'Mysuru',
-  latitude: 12.29791, longitude: 76.63925, country_code: 'IN' };
+const cityResult = {
+  properties: { name: 'Mysuru', state: 'Karnataka', osm_value: 'city', countrycode: 'IN' },
+  geometry: { coordinates: [76.63925, 12.29791] },
+};
+const placeFeature = props => ({ ...cityResult, properties: { ...cityResult.properties, ...props } });
+const prefixMatches = await searchLocations('Pat', async url => {
+  assert.ok(new URL(url).searchParams.getAll('osm_tag').includes('place:suburb'));
+  return Response.json({ features: [
+    placeFeature({ name: 'Pat', osm_value: 'village', county: 'Abdasa', state: 'Gujarat' }),
+    placeFeature({ name: 'Patiala', state: 'Punjab' }),
+    placeFeature({ name: 'Patiala', state: 'Punjab' }),
+    placeFeature({ name: 'Patiala', countrycode: 'NP' }),
+    placeFeature({ name: 'Patiala', osm_value: 'station' }),
+    placeFeature({ name: 'Pat', osm_value: 'village', county: 'Shahpur', state: 'Madhya Pradesh' }),
+  ] });
+});
+assert.deepEqual(prefixMatches.map(m => m.name), ['Patiala, Punjab', 'Pat, Abdasa, Gujarat', 'Pat, Shahpur, Madhya Pradesh']);
+assert.deepEqual(prefixMatches[0].point, [12.2979, 76.6393]);
+assert.deepEqual(await searchLocations('570001', async () => Response.json({ features: [
+  placeFeature({ name: '570002', osm_value: 'postcode' }),
+  placeFeature({ name: '570001', osm_value: 'postcode', county: 'Mysuru taluk' }),
+] })), [{ name: '570001, Mysuru taluk, Karnataka', point: [12.2979, 76.6393] }]);
 function geocodingResponse(query) {
   if (query === 'Slow city') return new Promise(resolve => { resolveSlowSearch = resolve; });
   if (query === 'Jaipur') return new Response('', { status: 503 });
   if (query === 'Mumbai') return Response.json({});
-  if (query === 'Patiala') return Response.json({ results: [
-    { name: 'Patiala', admin1: 'Punjab', latitude: point[0], longitude: point[1], country_code: 'IN' },
+  if (query === 'Patiala') return Response.json({ features: [
+    { ...placeFeature({ name: 'Patiala', state: 'Punjab' }), geometry: { coordinates: [...point].reverse() } },
   ] });
-  assert.ok(['Mys', '570001'].includes(query));
-  return Response.json({ results: [cityResult, { ...cityResult, country_code: 'NP' }] });
+  assert.equal(query, 'Mys');
+  return Response.json({ features: [cityResult] });
 }
 Object.assign(globalThis, { document, localStorage: {
   getItem(key) { return this[key] ?? null; }, setItem(key, value) { this[key] = value; },
   removeItem(key) { delete this[key]; },
 }, fetch(url) {
   const { hostname, searchParams } = new URL(url);
-  if (hostname === 'geocoding-api.open-meteo.com') {
-    assert.equal(searchParams.get('countryCode'), 'IN');
-    const query = searchParams.get('name');
+  if (hostname === 'photon.komoot.io') {
+    assert.equal(searchParams.get('countrycode'), 'IN');
+    const query = searchParams.get('q');
     locationQueries.push(query);
     return Promise.resolve(geocodingResponse(query));
   }
@@ -347,7 +367,7 @@ assert.equal(elements.locationResults.children[0].children[0].textContent, 'Mysu
 assert.equal(elements.locationHeading.textContent, 'Sunset in New Delhi');
 
 const staleSearch = search('Slow city');
-await search('570001');
+await search('Mys');
 assert.equal(elements.locationResults.hidden, false);
 assert.equal(elements.locationResults.children.length, 1);
 const [result] = elements.locationResults.children[0].children;
@@ -392,7 +412,7 @@ toggleFavourite();
 assert.equal(elements.favourites.hidden, true);
 assert.deepEqual(JSON.parse(localStorage.getItem('saanjh-favourites')), []);
 assert.equal(locationQueries.length, queryCount);
-resolveSlowSearch(Response.json({ results: [cityResult] }));
+resolveSlowSearch(Response.json({ features: [cityResult] }));
 await staleSearch;
 assert.equal(elements.locationResults.hidden, true);
 assert.equal(calls, 4);

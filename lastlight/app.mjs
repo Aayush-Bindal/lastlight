@@ -446,6 +446,7 @@ locationQuery.addEventListener('input', event => {
   cancelLocationSearch();
   const query = locationQuery.value.trim();
   if (event?.isComposing || query.length < 3 || /^-?\d[\d.\s]*,/.test(query)) return;
+  if (/^\d+$/.test(query) && query.length !== 6) return;
   searchTimer = setTimeout(() => suggestLocations(query), 250);
 });
 locationQuery.addEventListener('keydown', event => {
@@ -467,6 +468,10 @@ byId('locationSearch').addEventListener('submit', async event => {
   const query = locationQuery.value.trim();
   if (query.length < 2) {
     text('searchStatus', 'Enter at least two characters to search.');
+    return;
+  }
+  if (/^\d+$/.test(query) && query.length !== 6) {
+    text('searchStatus', 'Enter a six-digit PIN code.');
     return;
   }
   if (/^-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?$/.test(query)) {

@@ -2,7 +2,7 @@ import { forecast, offsets, samplePoints, sunset, modelVersion } from './model.m
 
 const forecastEndpoint = 'https://api.open-meteo.com/v1/forecast';
 const airEndpoint = 'https://air-quality-api.open-meteo.com/v1/air-quality';
-const geocodingEndpoint = 'https://geocoding-api.open-meteo.com/v1/search';
+const geocodingEndpoint = 'https://photon.komoot.io/api/';
 const cloudFields = ['cloud_cover_low', 'cloud_cover_mid', 'cloud_cover_high'];
 const fields = [...cloudFields, 'relative_humidity_2m', 'precipitation'];
 const pressureLevels = [925, 850, 700, 600, 500, 400, 300, 250, 200];
@@ -31,7 +31,10 @@ export function indiaDay(time) {
 
 async function getJSON(base, params, fetchData) {
   const url = new URL(base);
-  Object.entries(params).forEach(([key, value]) => url.searchParams.set(key, value));
+  Object.entries(params).forEach(([key, value]) => {
+    if (Array.isArray(value)) value.forEach(item => url.searchParams.append(key, item));
+    else url.searchParams.set(key, value);
+  });
   const response = await fetchData(url.href, { signal: AbortSignal.timeout(12_000), cache: 'no-store' });
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
@@ -43,18 +46,44 @@ async function getJSON(base, params, fetchData) {
   return response.json();
 }
 
+const placeTypes = ['city', 'town', 'suburb', 'neighbourhood', 'village', 'hamlet'];
+
 export async function searchLocations(query, fetchData = fetch) {
-  const { results = [] } = await getJSON(geocodingEndpoint, {
-    name: query, countryCode: 'IN', language: 'en', count: 8,
+  const q = query.trim();
+  const pin = /^\d+$/.test(q);
+  if (pin && q.length !== 6) return [];
+  const filters = pin ? { layer: 'other' } : { osm_tag: placeTypes.map(type => 'place:' + type) };
+  const { features = [] } = await getJSON(geocodingEndpoint, {
+    q, countrycode: 'IN', lang: 'en', limit: 24, ...filters,
   }, fetchData);
-  return results
-    .filter(({ name, latitude, longitude, country_code }) =>
-      name && country_code === 'IN' && Number.isFinite(latitude) && Number.isFinite(longitude)
-      && inPilotArea(latitude, longitude))
-    .map(({ name, latitude, longitude, admin1, admin2 }) => ({
-      name: [...new Set([name, admin2, admin1].filter(Boolean))].join(', '),
-      point: readCoordinate(latitude + ',' + longitude),
-    }));
+
+  const matches = [];
+  for (const feature of features) {
+    const { name, countrycode, osm_value: type, city, county, state } = feature.properties ?? {};
+    const [lon, lat] = feature.geometry?.coordinates ?? [];
+    if (countrycode !== 'IN' || !name || !Number.isFinite(lat) || !Number.isFinite(lon)
+        || !inPilotArea(lat, lon)) continue;
+    if (pin ? type !== 'postcode' || name !== q : !placeTypes.includes(type)) continue;
+
+    const major = type === 'city' || type === 'town';
+    const locality = major ? null : city || county;
+    const label = [...new Set([name, locality, state].filter(Boolean))].join(', ');
+    // Photon may return several tiny villages called "Pat" ahead of Patna and Patiala.
+    const exact = name.toLowerCase() === q.toLowerCase();
+    const prefix = name.toLowerCase().startsWith(q.toLowerCase());
+    let rank = prefix ? 4 : 5;
+    if (exact && major) rank = type === 'city' ? 0 : 1;
+    else if (exact && q.length > 3) rank = 2;
+    else if (prefix && major) rank = 3;
+    matches.push({ name: label, point: readCoordinate(lat + ',' + lon), rank });
+  }
+  matches.sort((a, b) => a.rank - b.rank);
+  const unique = new Map();
+  for (const { name, point } of matches) {
+    if (!unique.has(name)) unique.set(name, { name, point });
+    if (unique.size === 8) break;
+  }
+  return [...unique.values()];
 }
 
 function read(hourly, key, time, upper = 100, accumulated = false) {
