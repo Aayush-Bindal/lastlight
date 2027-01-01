@@ -1,6 +1,6 @@
 import { modelVersion, sunset } from './model.mjs';
 import { experimentalScore } from './experimental.mjs';
-import { forecastConfidence, outingAdvice } from './outlook.mjs';
+import { experimentalSky, forecastConfidence, outingAdvice, standardSky } from './outlook.mjs';
 import { setupFeedback, retainForecast, personalMessage } from './feedback.mjs';
 import { fetchForecast, indiaDay, readCoordinate, providers, searchLocations } from './weather.mjs';
 
@@ -185,18 +185,32 @@ function drawHeader() {
 }
 
 function drawComparison() {
-  const show = byId('compareModel').checked && mode !== 'sample';
+  const show = Boolean(byId('compareModel').checked) && mode !== 'sample';
   byId('comparison').hidden = !show;
   const result = show && displayedForecast;
-  const value = result ? experimentalScore(result.data?.models?.gfs_global) : null;
-  text('standardValue', result ? Math.round(result.index) + '/100' : '—');
-  text('experimentValue', value == null ? '—' : Math.round(value) + '/100');
+  const cells = result?.data?.models?.gfs_global;
+  const value = result ? experimentalScore(cells) : null;
+  text('standardValue', result ? result.index + '/100' : '—');
+  const experimentalLabel = value == null ? '—' : Math.round(value) + '/100';
+  text('experimentValue', experimentalLabel);
+  const missing = 'Some cloud data is missing. v0.6 needs all 16 forecast points towards sunset.';
   text('experimentNote', !result ? 'Load a forecast to compare both models.' :
-    value == null ? 'This forecast lacks the full GFS cloud path needed for v0.6.' :
-    'v0.6 uses the GFS cloud forecast at sunset. Its score is experimental in India. Advice and confidence follow v0.5.');
+    value == null ? missing : 'We’re still testing v0.6 in India. Advice and confidence follow v0.5. Open Forecast details to compare the two views.');
+  byId('readingNotes').hidden = byId('weatherData').hidden = !displayedForecast;
+  byId('experimentalReading').hidden = !result;
+  byId('compareDetails').hidden = show;
+  text('experimentalDetailScore', experimentalLabel);
+  text('experimentalSky', !result ? '' : value == null ? missing : experimentalSky(cells));
+  text('experimentalMethod', value == null ? '' :
+    'v0.6 looks at low, middle and high clouds in one weather forecast (GFS) at 16 locations. Patterns that drew more sunset posts in US cities score higher. Rain and haze are left out.');
   return value;
 }
 byId('compareModel').addEventListener('change', drawComparison);
+byId('compareDetails').addEventListener('click', () => {
+  byId('compareModel').checked = true;
+  drawComparison();
+  byId('experimentalReading').focus();
+});
 
 function drawSample() {
   displayedForecast = undefined;
@@ -208,7 +222,7 @@ function drawSample() {
   document.body.dataset.day = selected;
   text('status', 'Sample data');
   text('windowText', 'Sample viewing window');
-  text('details', 'Fixed examples for exploring the design.');
+  text('forecastMessage', 'This is a sample sunset. Choose Forecast to see the weather behind a real prediction.');
   byId('saveForecast').hidden = true;
 }
 
@@ -227,6 +241,17 @@ function drawForecast(result, cached = false, stale = false) {
   const summary = outingAdvice(result, now, stale, formatTime);
   drawScore(result.index, summary.title, summary.note);
   const confidence = forecastConfidence(result, now, stale);
+  text('standardDetailScore', result.index + '/100');
+  text('standardSky', standardSky(result));
+  const count = Object.keys(result.model_indices).length;
+  const source = count === 1 ? 'one weather forecast' : count + ' weather forecasts';
+  text('standardMethod', 'v0.5 uses ' + source + ' to check which clouds sunlight can reach ' +
+    (result.phases.length > 1 ? 'around sunset' : 'at sunset') +
+    '. It also accounts for rain, humidity and ' + (result.data.aod == null ? 'a fixed estimate of haze.' : 'forecast haze.'));
+  text('confidenceReason', confidence ? confidence.level + ' confidence. ' + confidence.reason : '');
+  text('forecastWarning', result.warnings.join(' '));
+  text('forecastMessage', result.kind === 'replay'
+    ? 'This replay shows what the forecast suggested before sunset. The actual sky may have looked different.' : '');
   if (confidence) {
     const label = byId('confidence');
     label.hidden = false;
@@ -234,8 +259,7 @@ function drawForecast(result, cached = false, stale = false) {
     text('confidence', confidence.level + ' confidence');
   }
   text('haze', result.kind === 'replay' ? 'Replay uses a fixed haze allowance.'
-    : Number.isFinite(result.data?.aod) ? 'CAMS aerosol optical depth at sunset (550 nm) · ' + result.data.aod.toFixed(3)
-    : 'CAMS unavailable. Using a fixed haze allowance.');
+    : Number.isFinite(result.data?.aod) ? '' : 'Haze data is unavailable. We used a fixed estimate.');
   text('personal', personalMessage(result));
   const advice = [];
   const past = result.kind === 'replay' || now >= result.time;
@@ -254,6 +278,7 @@ function drawForecast(result, cached = false, stale = false) {
     .map(([name, score]) => providers[name] + ' ' + score + '/100');
   const phaseScores = result.phases.map(p => formatTime(result.time + p.minutes * 60_000) + ' ' + p.index + '/100');
   const provenance = result.run ? ['Forecast cycle ' + result.run.replace('T',' ') + ' UTC', 'Fixed haze allowance'] : [];
+  if (Number.isFinite(result.data.aod)) provenance.push('CAMS aerosol optical depth at sunset (550 nm) · ' + result.data.aod.toFixed(3));
   if (confidence) provenance.push(confidence.level + ' confidence. ' + confidence.reason);
   const profiles = result.profile_points
     ? 'GFS cloud profiles at sunset for ' + result.profile_points + ' of ' + result.data.models.gfs_global.length + ' points'
@@ -263,10 +288,10 @@ function drawForecast(result, cached = false, stale = false) {
     : ['Cloud position test unavailable'];
   const previous = result.v03_index == null ? [] : [
     'v0.3 central path ' + result.v03_index + '/100', 'v0.2 with fixed heights ' + result.v02_index + '/100'];
-  text('details', [modelVersion, ...provenance, profiles, ...modelScores, ...phaseScores,
+  text('details', [modelVersion, ...provenance, profiles, modelScores.join(' · '), phaseScores.join(' · '),
     'Complete side views from ' + result.wide_models + ' of ' + modelScores.length + ' models',
     ...position, 'v0.4 on the same inputs ' + result.v04_index + '/100', ...previous,
-    'v0.1 on the same inputs ' + result.legacy_index + '/100', ...reasons, ...result.warnings].join(' · '));
+    'v0.1 on the same inputs ' + result.legacy_index + '/100', ...reasons, ...result.warnings].join('\n'));
   byId('saveForecast').hidden = false;
 }
 
@@ -343,6 +368,8 @@ async function render({ fetchWeather = true } = {}) {
   byId('saveForecast').hidden = true;
   text('windowText', 'Solar times shown in IST');
   text('details', '');
+  text('forecastMessage', fetchWeather ? 'Checking cloud cover and light…'
+    : replay ? 'Choose Replay sunset to see the forecast for this evening.' : 'Fetch a forecast to see what the sky could look like.');
   if (!fetchWeather) {
     drawScore(null, replay ? 'Ready to replay.' : 'Ready to forecast.',
       replay ? 'Use Replay sunset to see the archived colour score.' : 'Use Fetch forecast to see the colour score.');
@@ -366,13 +393,13 @@ async function render({ fetchWeather = true } = {}) {
     if (current !== generation) return;
     if (saved && (replay || saved.time > Date.now())) {
       drawForecast(saved, true, true);
-      text('details', byId('details').textContent + ' · Refresh failed. ' + error.message);
+      text('forecastWarning', 'Refresh failed. ' + error.message + ' ' + byId('forecastWarning').textContent);
     } else {
       if (replay) {
         drawScore(null, 'Replay unavailable.', 'The archive could not supply this forecast. Try another date or check Forecast details.');
       } else drawScore(null, 'Forecast unavailable.', 'Try again using Fetch forecast. The sunset time and direction are still available.');
       text('status', 'Weather data unavailable');
-      text('details', error.message);
+      text('forecastMessage', error.message);
     }
   }
 }

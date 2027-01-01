@@ -63,7 +63,20 @@ header{padding:1.4rem 0;border-bottom:1px solid var(--line)}
 #locationError{color:var(--rust);font-size:.9rem}
 #status{color:#fffaf0;font-size:.9rem;margin:.65rem 0 0}
 #saveForecast,#sampleMode{border-bottom:1px solid currentColor;padding:.2rem 0;margin-bottom:1.35rem}
-#details{overflow-wrap:anywhere}
+#forecastDetails{overflow-wrap:anywhere}
+#forecastDetails p:empty{display:none}
+#modelReadings{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr));gap:1.5rem 2.5rem}
+#modelReadings h3{display:flex;align-items:baseline;gap:.8rem;font-size:1rem;font-weight:500;color:var(--muted);margin:0}
+#modelReadings strong{color:var(--ink);font-size:1.65rem;font-weight:500;letter-spacing:-.04em}
+#modelReadings #experimentalDetailScore{color:var(--rust)}
+#modelReadings p{margin:.55rem 0 0;max-width:55ch}
+#modelReadings .method{font-size:.92rem;color:var(--muted)}
+#readingNotes{padding-bottom:1.25rem}
+#readingNotes>p{margin:1rem 0 0}
+#compareDetails{color:var(--rust);padding:.85rem 0 0;text-decoration:underline;text-underline-offset:.2rem}
+#weatherData{border-top:1px solid var(--line);border-bottom:0}
+#weatherData summary{font-size:1rem;letter-spacing:normal;color:var(--muted);padding:1rem 0}
+#details{white-space:pre-line;font-size:.93rem;line-height:1.65}
 nav{padding:1rem 0;gap:.6rem}
 .place{font-size:1.07rem;gap:.45rem;letter-spacing:-.025em}
 .place svg{width:1.15rem;flex:none}
@@ -118,7 +131,7 @@ details{border-bottom:1px solid var(--line)}
 summary{padding:1.35rem 0;list-style:none}
 summary::-webkit-details-marker{display:none}
 summary:after{content:"+";font-size:1.45rem}
-details[open] summary:after{content:"−"}
+details[open]>summary:after{content:"−"}
 details p{max-width:68ch;font-size:1rem;margin:0 0 1.55rem}
 footer{padding-top:1.5rem;font-size:.84rem;flex-wrap:wrap;gap:.8rem 1.5rem;line-height:1.5}
 @media(max-width:920px){
@@ -134,7 +147,7 @@ nav{align-items:flex-start;flex-direction:column;padding:1rem 0 .82rem;gap:.45re
 }
 @media(max-width:375px){.guide{gap:.5rem;font-size:.76rem}.look svg{width:3rem}.scoreline{font-size:2.6rem}.place{font-size:1rem}.brand{font-size:1.25rem}.brand svg{width:1.65rem}.dates button{font-size:.85rem}}
 .location-form .history-toggle{background:transparent;color:var(--ink);border:1px solid var(--line)}
-.location-form .history-toggle:hover{border-color:var(--rust);color:var(--rust)}
+.location-form .history-toggle:is(:hover,:focus-visible){background:#fff0e6;border-color:var(--rust);color:#99300f}
 #historyFields{display:flex;align-items:center;gap:.55rem;flex-wrap:wrap}
 #historyFields input{width:auto}
 #historyFields label{display:flex;align-items:center;gap:.45rem}
@@ -223,7 +236,7 @@ nav{align-items:flex-start;flex-direction:column;padding:1rem 0 .82rem;gap:.45re
 <label>Forecast lead <select id="historyLead"><option value="180">3 hours before</option><option value="45">45 minutes before</option><option value="360">6 hours before</option></select></label>
 </div>
 <button id="fetchButton">Fetch forecast</button>
-<label class="experiment-toggle"><input type="checkbox" id="compareModel" aria-controls="comparison" autocomplete="off">Compare experimental v0.6</label>
+<label class="experiment-toggle"><input type="checkbox" id="compareModel" aria-controls="comparison experimentalReading" autocomplete="off">Compare experimental v0.6</label>
 <button type="button" class="history-toggle" id="historyToggle" aria-expanded="false" aria-controls="historyFields">Past dates</button><span id="locationError" role="status"></span>
 <a id="rateReminder" href="#feedback" hidden></a>
 </form>
@@ -295,7 +308,29 @@ nav{align-items:flex-start;flex-direction:column;padding:1rem 0 .82rem;gap:.45re
 </div>
 </div>
 </section>
-<details><summary>Forecast details</summary><p id="details"></p><button id="saveForecast" type="button" hidden>Download forecast data</button></details>
+<details id="forecastDetails"><summary>Forecast details</summary>
+<p id="forecastMessage"></p>
+<div id="readingNotes" hidden>
+<div id="modelReadings">
+<div>
+<h3><strong id="standardDetailScore"></strong>Standard · v0.5</h3>
+<p id="standardSky"></p>
+<p class="method" id="standardMethod"></p>
+</div>
+<div id="experimentalReading" tabindex="-1" hidden>
+<h3><strong id="experimentalDetailScore"></strong>Experimental · v0.6</h3>
+<p id="experimentalSky"></p>
+<p class="method" id="experimentalMethod"></p>
+</div>
+</div>
+<button id="compareDetails" type="button" aria-controls="comparison experimentalReading">Compare with v0.6</button>
+<p id="confidenceReason"></p>
+<p id="forecastWarning"></p>
+</div>
+<details id="weatherData" hidden><summary>Weather data and model checks</summary>
+<p id="details"></p>
+<button id="saveForecast" type="button" hidden>Download forecast data</button></details>
+</details>
 <details id="help"><summary>How does the sunset predictor work?</summary>
 <p>Forecast confidence is a guide based on how far ahead the forecast was fetched, how much weather data is available and how closely the weather models agree. It’s separate from the colour score. Check Forecast details for the reason.</p>
 <p>Choose Compare experimental v0.6 to see a second score for the same sunset. This single-window model learned from cloud forecasts and sunset posting activity in ten US cities. We reduce high rankings when the underlying score is weaker. The website uses a GFS snapshot at sunset in place of the six-hour average used in training. We’re still testing how well it works in India. Advice and confidence follow v0.5.</p>

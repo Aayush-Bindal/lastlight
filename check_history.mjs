@@ -6,7 +6,7 @@ import { forecast, samplePoints, sunset } from './lastlight/model.mjs';
 import { experimentalScore } from './lastlight/experimental.mjs';
 import { fetchForecast, readCoordinate } from './lastlight/weather.mjs';
 import { personalOutlook, retainForecast } from './lastlight/feedback.mjs';
-import { forecastConfidence, outingAdvice } from './lastlight/outlook.mjs';
+import { experimentalSky, forecastConfidence, outingAdvice, standardSky } from './lastlight/outlook.mjs';
 
 const fixtures = spawnSync('python', ['-B', '-c', `
 import json, random
@@ -140,6 +140,13 @@ assert.ok(full.index >= 65);
 assert.ok(Math.abs(full.data.aod - .3) < 1e-10);
 assert.ok(forecast({ ...full.data, aod: 1.8 }, full.bearing).index < full.index);
 const clear = { low: 0, mid: 0, high: 0, rh: 55, rain: 0 };
+assert.match(standardSky(bright), /High clouds.*bright/);
+assert.match(standardSky({ ...bright, reasons: [...bright.reasons, 'A cloud bank could hide the solar disk.'] }), /hide the sun.*still glow/);
+assert.match(standardSky({ reasons: ['Rain is forecast around sunset.'] }), /Rain/);
+assert.match(experimentalSky(Array(16).fill(clear)), /gold fading into blue/);
+assert.match(experimentalSky(gfs), /higher clouds.*gold or pink/);
+assert.match(experimentalSky(gfs.map(c => ({ ...c, low: .9 }))), /low cloud/);
+assert.match(experimentalSky([gfs[0], ...gfs.slice(1).map(c => ({ ...c, low: .8 }))]), /cut off/);
 function scene(...bright) {
   const models = {}, windows = {};
   bright.forEach((index, i) => {
@@ -306,6 +313,21 @@ await flush();
 assert.equal(calls, 4);
 assert.equal(elements.comparison.hidden, true);
 const mainScore = elements.score.textContent;
+assert.equal(elements.readingNotes.hidden, false);
+assert.equal(elements.experimentalReading.hidden, true);
+assert.equal(elements.compareDetails.hidden, false);
+assert.equal(elements.standardDetailScore.textContent, mainScore + '/100');
+assert.match(elements.standardMethod.textContent, /3 weather forecasts.*sunlight/);
+assert.match(elements.standardSky.textContent, /High clouds/);
+elements.compareDetails.listeners.click();
+assert.equal(elements.compareModel.checked, true);
+assert.equal(elements.experimentalReading.hidden, false);
+assert.equal(elements.experimentalDetailScore.textContent, elements.experimentValue.textContent);
+assert.match(elements.experimentalSky.textContent, /higher clouds/);
+assert.match(elements.experimentalMethod.textContent, /16 locations/);
+elements.compareModel.checked = false;
+elements.compareModel.listeners.change();
+assert.equal(elements.experimentalReading.hidden, true);
 elements.compareModel.checked = true;
 elements.compareModel.listeners.change();
 assert.equal(elements.comparison.hidden, false);
@@ -385,7 +407,7 @@ elements.locationForm.listeners.submit(submit);
 await flush();
 assert.equal(elements.score.textContent, full.index);
 assert.equal(elements.experimentValue.textContent, Math.round(experimentalScore(gfs)) + '/100');
-assert.match(elements.haze.textContent, /CAMS.*0\.300/);
+assert.match(elements.details.textContent, /CAMS.*0\.300/);
 assert.match(elements.details.textContent, /GFS cloud profiles at sunset for 16 of 16/);
 assert.match(elements.details.textContent, /DWD ICON/);
 assert.match(elements.details.textContent, /Cloud position test/);
@@ -399,6 +421,8 @@ const savedPatiala = localStorage.getItem('lastlight-location');
 elements.help.open = true;
 elements.sampleMode.listeners.click();
 assert.equal(elements.comparison.hidden, true);
+assert.equal(elements.readingNotes.hidden, true);
+assert.equal(elements.weatherData.hidden, true);
 assert.equal(elements.experimentValue.textContent, '—');
 assert.equal(elements.favouriteToggle.hidden, true);
 assert.equal(elements.help.open, false);
@@ -437,7 +461,8 @@ elements.locationForm.listeners.submit(submit);
 await flush();
 assert.equal(elements.score.textContent, '—');
 assert.equal(elements.confidence.hidden, true);
-assert.match(elements.details.textContent, /rate limit/);
+assert.match(elements.forecastMessage.textContent, /rate limit/);
+assert.equal(elements.readingNotes.hidden, true);
 localStorage.setItem('lastlight-location', JSON.stringify({ name: 'Invalid', point: [52.5, 13.4] }));
 assert.equal(elements.saveRating.textContent, 'Save rating');
 globalThis.location = { protocol: 'https:' };
@@ -497,6 +522,13 @@ for(const [date,lead,expected,count] of [
  elements.locationForm.listeners.submit(submit);
  await flush();
  assert.match(elements.status.textContent,/Replay/);
+ assert.match(elements.forecastMessage.textContent, /replay/);
+ assert.equal(elements.confidenceReason.textContent, '');
+ if (count === 1) {
+   assert.equal(elements.experimentalDetailScore.textContent, '—');
+   assert.match(elements.experimentalSky.textContent, /missing/);
+   assert.equal(elements.experimentalMethod.textContent, '');
+ }
  assert.match(elements.feedbackTitle.textContent, /9 Dec/);
  assert.equal(elements.feedback.hidden, false);
  assert.equal(archivedCalls.length-before,count);

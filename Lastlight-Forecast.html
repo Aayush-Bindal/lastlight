@@ -62,7 +62,20 @@ header{padding:1.4rem 0;border-bottom:1px solid var(--line)}
 #locationError{color:var(--rust);font-size:.9rem}
 #status{color:#fffaf0;font-size:.9rem;margin:.65rem 0 0}
 #saveForecast,#sampleMode{border-bottom:1px solid currentColor;padding:.2rem 0;margin-bottom:1.35rem}
-#details{overflow-wrap:anywhere}
+#forecastDetails{overflow-wrap:anywhere}
+#forecastDetails p:empty{display:none}
+#modelReadings{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr));gap:1.5rem 2.5rem}
+#modelReadings h3{display:flex;align-items:baseline;gap:.8rem;font-size:1rem;font-weight:500;color:var(--muted);margin:0}
+#modelReadings strong{color:var(--ink);font-size:1.65rem;font-weight:500;letter-spacing:-.04em}
+#modelReadings #experimentalDetailScore{color:var(--rust)}
+#modelReadings p{margin:.55rem 0 0;max-width:55ch}
+#modelReadings .method{font-size:.92rem;color:var(--muted)}
+#readingNotes{padding-bottom:1.25rem}
+#readingNotes>p{margin:1rem 0 0}
+#compareDetails{color:var(--rust);padding:.85rem 0 0;text-decoration:underline;text-underline-offset:.2rem}
+#weatherData{border-top:1px solid var(--line);border-bottom:0}
+#weatherData summary{font-size:1rem;letter-spacing:normal;color:var(--muted);padding:1rem 0}
+#details{white-space:pre-line;font-size:.93rem;line-height:1.65}
 nav{padding:1rem 0;gap:.6rem}
 .place{font-size:1.07rem;gap:.45rem;letter-spacing:-.025em}
 .place svg{width:1.15rem;flex:none}
@@ -117,7 +130,7 @@ details{border-bottom:1px solid var(--line)}
 summary{padding:1.35rem 0;list-style:none}
 summary::-webkit-details-marker{display:none}
 summary:after{content:"+";font-size:1.45rem}
-details[open] summary:after{content:"−"}
+details[open]>summary:after{content:"−"}
 details p{max-width:68ch;font-size:1rem;margin:0 0 1.55rem}
 footer{padding-top:1.5rem;font-size:.84rem;flex-wrap:wrap;gap:.8rem 1.5rem;line-height:1.5}
 @media(max-width:920px){
@@ -133,7 +146,7 @@ nav{align-items:flex-start;flex-direction:column;padding:1rem 0 .82rem;gap:.45re
 }
 @media(max-width:375px){.guide{gap:.5rem;font-size:.76rem}.look svg{width:3rem}.scoreline{font-size:2.6rem}.place{font-size:1rem}.brand{font-size:1.25rem}.brand svg{width:1.65rem}.dates button{font-size:.85rem}}
 .location-form .history-toggle{background:transparent;color:var(--ink);border:1px solid var(--line)}
-.location-form .history-toggle:hover{border-color:var(--rust);color:var(--rust)}
+.location-form .history-toggle:is(:hover,:focus-visible){background:#fff0e6;border-color:var(--rust);color:#99300f}
 #historyFields{display:flex;align-items:center;gap:.55rem;flex-wrap:wrap}
 #historyFields input{width:auto}
 #historyFields label{display:flex;align-items:center;gap:.45rem}
@@ -222,7 +235,7 @@ nav{align-items:flex-start;flex-direction:column;padding:1rem 0 .82rem;gap:.45re
 <label>Forecast lead <select id="historyLead"><option value="180">3 hours before</option><option value="45">45 minutes before</option><option value="360">6 hours before</option></select></label>
 </div>
 <button id="fetchButton">Fetch forecast</button>
-<label class="experiment-toggle"><input type="checkbox" id="compareModel" aria-controls="comparison" autocomplete="off">Compare experimental v0.6</label>
+<label class="experiment-toggle"><input type="checkbox" id="compareModel" aria-controls="comparison experimentalReading" autocomplete="off">Compare experimental v0.6</label>
 <button type="button" class="history-toggle" id="historyToggle" aria-expanded="false" aria-controls="historyFields">Past dates</button><span id="locationError" role="status"></span>
 <a id="rateReminder" href="#feedback" hidden></a>
 </form>
@@ -294,7 +307,29 @@ nav{align-items:flex-start;flex-direction:column;padding:1rem 0 .82rem;gap:.45re
 </div>
 </div>
 </section>
-<details><summary>Forecast details</summary><p id="details"></p><button id="saveForecast" type="button" hidden>Download forecast data</button></details>
+<details id="forecastDetails"><summary>Forecast details</summary>
+<p id="forecastMessage"></p>
+<div id="readingNotes" hidden>
+<div id="modelReadings">
+<div>
+<h3><strong id="standardDetailScore"></strong>Standard · v0.5</h3>
+<p id="standardSky"></p>
+<p class="method" id="standardMethod"></p>
+</div>
+<div id="experimentalReading" tabindex="-1" hidden>
+<h3><strong id="experimentalDetailScore"></strong>Experimental · v0.6</h3>
+<p id="experimentalSky"></p>
+<p class="method" id="experimentalMethod"></p>
+</div>
+</div>
+<button id="compareDetails" type="button" aria-controls="comparison experimentalReading">Compare with v0.6</button>
+<p id="confidenceReason"></p>
+<p id="forecastWarning"></p>
+</div>
+<details id="weatherData" hidden><summary>Weather data and model checks</summary>
+<p id="details"></p>
+<button id="saveForecast" type="button" hidden>Download forecast data</button></details>
+</details>
 <details id="help"><summary>How does the sunset predictor work?</summary>
 <p>Forecast confidence is a guide based on how far ahead the forecast was fetched, how much weather data is available and how closely the weather models agree. It’s separate from the colour score. Check Forecast details for the reason.</p>
 <p>Choose Compare experimental v0.6 to see a second score for the same sunset. This single-window model learned from cloud forecasts and sunset posting activity in ten US cities. We reduce high rankings when the underlying score is weaker. The website uses a GFS snapshot at sunset in place of the six-hour average used in training. We’re still testing how well it works in India. Advice and confidence follow v0.5.</p>
@@ -820,6 +855,58 @@ function forecastConfidence(result, now, stale) {
     : { level: 'Moderate', reason: 'Fetched more than six hours before sunset.' };
 }
 
+function skySignals(reasons) {
+  return {
+    wet: reasons.some(r => r.includes('Rain')),
+    blocked: reasons.some(r => r.includes('cloud bank')),
+    haze: reasons.some(r => r.includes('Haze may')),
+    layer: reasons.find(r => /^(High|Middle|Low) clouds/.test(r))?.split(' could')[0],
+    low: reasons.some(r => r.includes('Extensive low cloud')),
+    horizon: reasons.some(r => r.includes('warm horizon')),
+  };
+}
+
+function standardSky(result) {
+  const { wet, blocked, haze, layer, low, horizon } = skySignals(result.reasons);
+  let sky;
+  if (wet) sky = 'Rain near sunset could leave the sky looking grey. Any colour may only show through a break in the rain.';
+  else if (blocked && layer) sky = 'A cloud bank could hide the sun. ' + layer + ' could still glow above the darker horizon.';
+  else if (low) sky = 'Low cloud overhead could cover much of the sky. Small gaps may give the clearest view of the last light.';
+  else if (blocked) sky = 'Clouds towards the setting sun could block the light, leaving a dim horizon and little glow overhead.';
+  else if (layer) sky = layer + (result.index >= 65
+    ? ' could catch enough light for a bright wash of colour along their undersides.'
+    : ' could pick up patches of warm light, with softer colour across the rest of the sky.');
+  else if (horizon) sky = 'The clearest colour could be a narrow band of gold near the horizon, with little glow overhead.';
+  else sky = result.index < 36 ? 'The sky may fade to dusk with only a hint of colour near the sun.'
+    : 'Some clouds could light up briefly as the sun dips below the horizon.';
+  if (haze && !wet) sky += ' Haze could soften the contrast.';
+  return sky;
+}
+
+// Describe the actual sunset inputs. These cues neither explain individual
+// tree weights nor change the adjusted score or the outing advice.
+function experimentalSky(cells) {
+  const local = cells[0];
+  const paths = [1, 6, 11].map(i => cells.slice(i, i + 5));
+  const nearby = paths.flatMap(path => path.slice(0, 2));
+  const bank = paths.every(path => path.some(c => c.low >= .6));
+  const upper = [local, ...nearby].some(c => Math.max(c.mid, c.high) >= .3);
+  if (local.low >= .6) return 'The cloud forecast shows low cloud across much of the sky here. It could hide colour higher up, even if there’s light in the distance.';
+  if (bank) return upper
+    ? 'Higher clouds are in the forecast, but lower clouds towards sunset could cut off their light. The brightest colour may be confined to gaps.'
+    : 'Low clouds lie across the paths towards sunset. They could hide the sun and leave only a faint glow at the edges.';
+  if (upper) {
+    const open = local.low < .2 && paths.some(path => path.every(c => c.low < .2));
+    return open
+      ? 'The forecast shows higher clouds nearby and little low cloud in their way. Their edges could glow gold or pink against a cooler sky.'
+      : 'The forecast shows middle or high cloud nearby. If sunlight gets through, patches of colour could appear above the horizon.';
+  }
+  if ([local, ...nearby].every(c => Math.max(c.low, c.mid, c.high) < .1)) {
+    return 'The forecast shows very little nearby cloud to catch the light. A clear gradient of gold fading into blue is more plausible than glowing clouds.';
+  }
+  return 'The forecast shows little middle or high cloud nearby. Colour could stay close to the setting sun, with a few bright streaks between clouds.';
+}
+
 function outingAdvice(result, now, stale, formatTime) {
   const { index, verdict, time, phases, reasons, shift_sensitive } = result;
   const { scores, mixed, limited } = weatherUncertainty(result);
@@ -833,7 +920,7 @@ function outingAdvice(result, now, stale, formatTime) {
     (b.index === a.index && Math.abs(b.minutes) < Math.abs(a.minutes)) ? b : a, null);
   const distinctPeak = best && available.some(p => best.index - p.index >= 5);
   const earlierPeak = !forecastOnly && samples.some(p => p.at < now && p.index >= 65) && best?.index < 65;
-  const wet = reasons.some(r => r.includes('Rain'));
+  const { wet, blocked, haze, layer, low, horizon } = skySignals(reasons);
   const strong = index >= 65 && verdict === 'promising';
   const worthLook = index >= 36 || best?.index >= 36;
   let title;
@@ -853,16 +940,13 @@ function outingAdvice(result, now, stale, formatTime) {
   else if (phases.length < 3) notes.push('Part of the forecast window is missing.');
   else if (verdict.startsWith('uncertain')) notes.push('The horizon and cloud forecasts disagree.');
 
-  const layer = reasons.find(r => /^(High|Middle|Low) clouds/.test(r));
-  const blocked = reasons.some(r => r.includes('cloud bank'));
-  const haze = reasons.some(r => r.includes('Haze may'));
   let sky;
   if (wet) sky = 'Rain could hide the colour.';
   else if (blocked && layer) sky = 'The sun may be hidden while clouds above it still glow.';
   else if (blocked) sky = 'A bank of clouds could hide the setting sun.';
-  else if (reasons.some(r => r.includes('Extensive low cloud'))) sky = 'Low cloud could mute much of the sky.';
-  else if (layer) sky = layer.split(' could')[0] + ' could catch the last light.';
-  else if (reasons.some(r => r.includes('warm horizon'))) sky = 'Colour may be limited to a warm strip near the horizon.';
+  else if (low) sky = 'Low cloud could mute much of the sky.';
+  else if (layer) sky = layer + ' could catch the last light.';
+  else if (horizon) sky = 'Colour may be limited to a warm strip near the horizon.';
   else if (worthLook) sky = forecastOnly ? 'There was potential for colour near sunset.' : 'Look for colour near the setting sun.';
   else sky = 'The forecast suggests little colour.';
   notes.push(sky);
@@ -1533,18 +1617,32 @@ function drawHeader() {
 }
 
 function drawComparison() {
-  const show = byId('compareModel').checked && mode !== 'sample';
+  const show = Boolean(byId('compareModel').checked) && mode !== 'sample';
   byId('comparison').hidden = !show;
   const result = show && displayedForecast;
-  const value = result ? experimentalScore(result.data?.models?.gfs_global) : null;
-  text('standardValue', result ? Math.round(result.index) + '/100' : '—');
-  text('experimentValue', value == null ? '—' : Math.round(value) + '/100');
+  const cells = result?.data?.models?.gfs_global;
+  const value = result ? experimentalScore(cells) : null;
+  text('standardValue', result ? result.index + '/100' : '—');
+  const experimentalLabel = value == null ? '—' : Math.round(value) + '/100';
+  text('experimentValue', experimentalLabel);
+  const missing = 'Some cloud data is missing. v0.6 needs all 16 forecast points towards sunset.';
   text('experimentNote', !result ? 'Load a forecast to compare both models.' :
-    value == null ? 'This forecast lacks the full GFS cloud path needed for v0.6.' :
-    'v0.6 uses the GFS cloud forecast at sunset. Its score is experimental in India. Advice and confidence follow v0.5.');
+    value == null ? missing : 'We’re still testing v0.6 in India. Advice and confidence follow v0.5. Open Forecast details to compare the two views.');
+  byId('readingNotes').hidden = byId('weatherData').hidden = !displayedForecast;
+  byId('experimentalReading').hidden = !result;
+  byId('compareDetails').hidden = show;
+  text('experimentalDetailScore', experimentalLabel);
+  text('experimentalSky', !result ? '' : value == null ? missing : experimentalSky(cells));
+  text('experimentalMethod', value == null ? '' :
+    'v0.6 looks at low, middle and high clouds in one weather forecast (GFS) at 16 locations. Patterns that drew more sunset posts in US cities score higher. Rain and haze are left out.');
   return value;
 }
 byId('compareModel').addEventListener('change', drawComparison);
+byId('compareDetails').addEventListener('click', () => {
+  byId('compareModel').checked = true;
+  drawComparison();
+  byId('experimentalReading').focus();
+});
 
 function drawSample() {
   displayedForecast = undefined;
@@ -1556,7 +1654,7 @@ function drawSample() {
   document.body.dataset.day = selected;
   text('status', 'Sample data');
   text('windowText', 'Sample viewing window');
-  text('details', 'Fixed examples for exploring the design.');
+  text('forecastMessage', 'This is a sample sunset. Choose Forecast to see the weather behind a real prediction.');
   byId('saveForecast').hidden = true;
 }
 
@@ -1575,6 +1673,17 @@ function drawForecast(result, cached = false, stale = false) {
   const summary = outingAdvice(result, now, stale, formatTime);
   drawScore(result.index, summary.title, summary.note);
   const confidence = forecastConfidence(result, now, stale);
+  text('standardDetailScore', result.index + '/100');
+  text('standardSky', standardSky(result));
+  const count = Object.keys(result.model_indices).length;
+  const source = count === 1 ? 'one weather forecast' : count + ' weather forecasts';
+  text('standardMethod', 'v0.5 uses ' + source + ' to check which clouds sunlight can reach ' +
+    (result.phases.length > 1 ? 'around sunset' : 'at sunset') +
+    '. It also accounts for rain, humidity and ' + (result.data.aod == null ? 'a fixed estimate of haze.' : 'forecast haze.'));
+  text('confidenceReason', confidence ? confidence.level + ' confidence. ' + confidence.reason : '');
+  text('forecastWarning', result.warnings.join(' '));
+  text('forecastMessage', result.kind === 'replay'
+    ? 'This replay shows what the forecast suggested before sunset. The actual sky may have looked different.' : '');
   if (confidence) {
     const label = byId('confidence');
     label.hidden = false;
@@ -1582,8 +1691,7 @@ function drawForecast(result, cached = false, stale = false) {
     text('confidence', confidence.level + ' confidence');
   }
   text('haze', result.kind === 'replay' ? 'Replay uses a fixed haze allowance.'
-    : Number.isFinite(result.data?.aod) ? 'CAMS aerosol optical depth at sunset (550 nm) · ' + result.data.aod.toFixed(3)
-    : 'CAMS unavailable. Using a fixed haze allowance.');
+    : Number.isFinite(result.data?.aod) ? '' : 'Haze data is unavailable. We used a fixed estimate.');
   text('personal', personalMessage(result));
   const advice = [];
   const past = result.kind === 'replay' || now >= result.time;
@@ -1602,6 +1710,7 @@ function drawForecast(result, cached = false, stale = false) {
     .map(([name, score]) => providers[name] + ' ' + score + '/100');
   const phaseScores = result.phases.map(p => formatTime(result.time + p.minutes * 60_000) + ' ' + p.index + '/100');
   const provenance = result.run ? ['Forecast cycle ' + result.run.replace('T',' ') + ' UTC', 'Fixed haze allowance'] : [];
+  if (Number.isFinite(result.data.aod)) provenance.push('CAMS aerosol optical depth at sunset (550 nm) · ' + result.data.aod.toFixed(3));
   if (confidence) provenance.push(confidence.level + ' confidence. ' + confidence.reason);
   const profiles = result.profile_points
     ? 'GFS cloud profiles at sunset for ' + result.profile_points + ' of ' + result.data.models.gfs_global.length + ' points'
@@ -1611,10 +1720,10 @@ function drawForecast(result, cached = false, stale = false) {
     : ['Cloud position test unavailable'];
   const previous = result.v03_index == null ? [] : [
     'v0.3 central path ' + result.v03_index + '/100', 'v0.2 with fixed heights ' + result.v02_index + '/100'];
-  text('details', [modelVersion, ...provenance, profiles, ...modelScores, ...phaseScores,
+  text('details', [modelVersion, ...provenance, profiles, modelScores.join(' · '), phaseScores.join(' · '),
     'Complete side views from ' + result.wide_models + ' of ' + modelScores.length + ' models',
     ...position, 'v0.4 on the same inputs ' + result.v04_index + '/100', ...previous,
-    'v0.1 on the same inputs ' + result.legacy_index + '/100', ...reasons, ...result.warnings].join(' · '));
+    'v0.1 on the same inputs ' + result.legacy_index + '/100', ...reasons, ...result.warnings].join('\n'));
   byId('saveForecast').hidden = false;
 }
 
@@ -1691,6 +1800,8 @@ async function render({ fetchWeather = true } = {}) {
   byId('saveForecast').hidden = true;
   text('windowText', 'Solar times shown in IST');
   text('details', '');
+  text('forecastMessage', fetchWeather ? 'Checking cloud cover and light…'
+    : replay ? 'Choose Replay sunset to see the forecast for this evening.' : 'Fetch a forecast to see what the sky could look like.');
   if (!fetchWeather) {
     drawScore(null, replay ? 'Ready to replay.' : 'Ready to forecast.',
       replay ? 'Use Replay sunset to see the archived colour score.' : 'Use Fetch forecast to see the colour score.');
@@ -1714,13 +1825,13 @@ async function render({ fetchWeather = true } = {}) {
     if (current !== generation) return;
     if (saved && (replay || saved.time > Date.now())) {
       drawForecast(saved, true, true);
-      text('details', byId('details').textContent + ' · Refresh failed. ' + error.message);
+      text('forecastWarning', 'Refresh failed. ' + error.message + ' ' + byId('forecastWarning').textContent);
     } else {
       if (replay) {
         drawScore(null, 'Replay unavailable.', 'The archive could not supply this forecast. Try another date or check Forecast details.');
       } else drawScore(null, 'Forecast unavailable.', 'Try again using Fetch forecast. The sunset time and direction are still available.');
       text('status', 'Weather data unavailable');
-      text('details', error.message);
+      text('forecastMessage', error.message);
     }
   }
 }

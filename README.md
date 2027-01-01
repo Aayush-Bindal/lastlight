@@ -148,7 +148,9 @@ python sunset.py replay patiala 2026-12-09 --lead 180
 
 Location suggestions appear after three characters. Choose **Save** to add a city or coordinates to **Favourites**. Choose **Saved** to remove it. Clearing site data also clears favourites.
 
-The date buttons cover yesterday, today, and the next two days in IST. Choosing a sunset that has already passed opens its archived forecast. Use **Past dates** for older evenings. **Forecast details** shows the provider breakdown, GFS profile coverage and JSON download.
+The date buttons cover yesterday, today, and the next two days in IST. Choosing a sunset that has already passed opens its archived forecast. Use **Past dates** for older evenings. **Forecast details** explains which clouds might light up or block the view and why the forecast has its confidence level. Select **Compare with v0.6** there to read both interpretations. **Weather data and model checks** holds the provider scores, haze reading, cloud profiles, older scores and JSON download.
+
+The experimental sky description uses simple rules to describe the same GFS cloud layers that v0.6 receives. It illustrates a possible view. The learned model ranks cloud patterns and cannot predict an exact hue or identify which feature caused a particular score.
 
 The summary explains whether to step outside, what could bring colour or block the light, and when to look. It accounts for missing data, stale forecasts and disagreement between models. Past forecasts describe what was predicted. The [Delhi](https://saanjh.aayushbindal.me/sunset-in-delhi.html), [Mumbai](https://saanjh.aayushbindal.me/sunset-in-mumbai.html) and [Bengaluru](https://saanjh.aayushbindal.me/sunset-in-bengaluru.html) links open the predictor for that city and fetch the next forecast when online. Visiting a city URL leaves your saved location unchanged.
 
