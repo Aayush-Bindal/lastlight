@@ -1,5 +1,9 @@
 # Working on Saanjh
 
+## Session continuity
+
+Read [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) before starting substantial work. It records the project's purpose, user priorities, current release, research completed, limitations, and the recommended next steps. Treat it as a navigation aid and verify current code, Git state, and linked research before making decisions.
+
 ## Current release and research boundaries
 
 - Production is [Saanjh](https://saanjh.aayushbindal.me/) from `main`. The standard model is india-0.5. The website also offers an opt-in, adjusted v0.6 single-window comparison. Keep the primary score, advice, confidence, saved inputs and feedback version tied to v0.5. The optional JSON export adds a separate experimental field.

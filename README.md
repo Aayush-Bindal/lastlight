@@ -1,6 +1,6 @@
 # Saanjh · Sunset forecasts for India
 
-[Open Saanjh](https://saanjh.aayushbindal.me/) · [Offline HTML](Lastlight-Forecast.html) · [Research](research/README.md) · [Release history](archive/README.md)
+[Open Saanjh](https://saanjh.aayushbindal.me/) · [Project handoff](PROJECT_CONTEXT.md) · [Offline HTML](Lastlight-Forecast.html) · [Research](research/README.md) · [Release history](archive/README.md)
 
 Saanjh estimates how much colour to expect at sunset and when to step outside. Search for an Indian city, PIN code or coordinates. The first visit starts in New Delhi. The browser remembers your last location and favourites.
 
