@@ -146,8 +146,10 @@ nav{align-items:flex-start;flex-direction:column;padding:1rem 0 .82rem;gap:.45re
 .when{align-items:start;flex-direction:column;gap:.4rem}.evening{padding:1.25rem 0}.ticks,footer{font-size:.8rem}.ribbon{margin-top:1rem;height:1.25rem}summary{font-size:1.1rem}footer{gap:.5rem;flex-wrap:wrap}
 }
 @media(max-width:375px){.guide{gap:.5rem;font-size:.76rem}.look svg{width:3rem}.scoreline{font-size:2.6rem}.place{font-size:1rem}.brand{font-size:1.25rem}.brand svg{width:1.65rem}.dates button{font-size:.85rem}}
-.location-form .history-toggle{background:transparent;color:var(--ink);border:1px solid var(--line)}
-.location-form .history-toggle:is(:hover,:focus-visible){background:#fff0e6;border-color:var(--rust);color:#99300f}
+.location-form :is(.history-toggle,#useLocation){background:transparent;color:var(--ink);border:1px solid var(--line)}
+.location-form :is(.history-toggle,#useLocation):is(:hover,:focus-visible){background:#fff0e6;border-color:var(--rust);color:#99300f}
+#useLocation{display:inline-flex;align-items:center;gap:.45rem}
+#useLocation:disabled{opacity:.65;cursor:wait}
 #historyFields{display:flex;align-items:center;gap:.55rem;flex-wrap:wrap}
 #historyFields input{width:auto}
 #historyFields label{display:flex;align-items:center;gap:.45rem}
@@ -224,6 +226,9 @@ nav{align-items:flex-start;flex-direction:column;padding:1rem 0 .82rem;gap:.45re
 <form id="locationSearch" class="location-form location-search" role="search">
 <input id="locationQuery" type="search" aria-label="City, PIN code or latitude, longitude" placeholder="City, PIN code or coordinates" value="New Delhi" maxlength="120" required>
 <button type="submit">Search</button>
+<button type="button" id="useLocation" aria-describedby="searchStatus">
+<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3"/></svg>
+Use my current location</button>
 </form>
 <p id="searchStatus" role="status"></p>
 <ul id="locationResults" class="location-results" aria-label="Matching locations" hidden></ul>

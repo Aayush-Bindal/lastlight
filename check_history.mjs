@@ -490,6 +490,47 @@ await import('./lastlight/app.mjs?reload=invalid');
 assert.equal(elements.saveRating.textContent, 'Submit rating');
 assert.equal(elements.locationHeading.textContent, 'Sunset in New Delhi');
 assert.equal(elements.locationQuery.value, 'New Delhi');
+const locate = elements.useLocation.listeners.click;
+let reverseCalls = 0;
+const previousFetch = globalThis.fetch;
+globalThis.fetch = async url => {
+  reverseCalls++;
+  const parsed = new URL(url);
+  assert.equal(parsed.origin + parsed.pathname, 'https://photon.komoot.io/reverse');
+  assert.equal(parsed.searchParams.get('lat'), '12.935');
+  assert.equal(parsed.searchParams.get('lon'), '77.624');
+  return Response.json({ features: [{ properties: {
+    countrycode: 'IN', name: 'Private building', osm_key: 'building', locality: 'Koramangala',
+    city: 'Bengaluru', state: 'Karnataka',
+  } }] });
+};
+navigator.geolocation = { getCurrentPosition: (_, reject) => reject({ code: 1 }) };
+await locate();
+assert.match(elements.searchStatus.textContent, /Location access is off/);
+assert.equal(elements.locationQuery.value, 'New Delhi');
+assert.equal(elements.useLocation.disabled, false);
+const device = { coords: { latitude: 12.93491, longitude: 77.62432 } };
+let finish;
+navigator.geolocation.getCurrentPosition = resolve => { finish = resolve; };
+const pending = locate();
+elements.locationQuery.listeners.input();
+finish(device);
+await pending;
+assert.equal(reverseCalls, 0);
+navigator.geolocation.getCurrentPosition = resolve => resolve(device);
+await locate();
+assert.equal(reverseCalls, 1);
+assert.equal(elements.locationHeading.textContent, 'Sunset in Koramangala');
+assert.equal(elements.locationQuery.value, 'Koramangala, Bengaluru, Karnataka');
+assert.deepEqual(JSON.parse(localStorage.getItem('lastlight-location')), {
+  name: 'Koramangala, Bengaluru, Karnataka', point: [12.935, 77.624],
+});
+globalThis.fetch = async () => Response.json({ features: [] });
+await locate();
+assert.match(elements.searchStatus.textContent, /identify your area/);
+assert.equal(elements.locationQuery.value, 'Koramangala, Bengaluru, Karnataka');
+delete navigator.geolocation;
+globalThis.fetch = previousFetch;
 console.log('Location search, favourites, reload, samples and forecast cache flows passed');
 
 const archivedCalls = [];

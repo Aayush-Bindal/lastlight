@@ -48,6 +48,20 @@ async function getJSON(base, params, fetchData) {
 
 const placeTypes = ['city', 'town', 'suburb', 'neighbourhood', 'village', 'hamlet'];
 
+export async function areaName([lat, lon], fetchData = fetch) {
+  const { features = [] } = await getJSON(new URL('/reverse', geocodingEndpoint), {
+    lat, lon, lang: 'en', limit: 3,
+  }, fetchData);
+  for (const { properties: p } of features) {
+    if (p?.countrycode !== 'IN') continue;
+    // The closest feature can be a home, shop or street. Only use populated place names.
+    const place = p.osm_key === 'place' && placeTypes.includes(p.osm_value) ? p.name : null;
+    const area = p.locality || p.district || place || p.city || p.county;
+    if (area) return [...new Set([area, p.city || p.county, p.state].filter(Boolean))].join(', ');
+  }
+  return null;
+}
+
 export async function searchLocations(query, fetchData = fetch) {
   const q = query.trim();
   const pin = /^\d+$/.test(q);

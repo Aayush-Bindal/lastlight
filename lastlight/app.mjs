@@ -2,7 +2,7 @@ import { modelVersion, sunset } from './model.mjs';
 import { experimentalScore } from './experimental.mjs';
 import { experimentalSky, forecastConfidence, outingAdvice, standardSky } from './outlook.mjs';
 import { setupFeedback, retainForecast, personalMessage } from './feedback.mjs';
-import { fetchForecast, indiaDay, readCoordinate, providers, searchLocations } from './weather.mjs';
+import { areaName, fetchForecast, indiaDay, readCoordinate, providers, searchLocations } from './weather.mjs';
 
 const byId = id => document.getElementById(id);
 const showFeedback = setupFeedback(byId, downloadJSON);
@@ -12,6 +12,7 @@ const sample = byId('sampleMode');
 const locationForm = byId('locationForm');
 const locationPicker = byId('locationPicker');
 const locationQuery = byId('locationQuery');
+const locateButton = byId('useLocation');
 const locationResults = byId('locationResults');
 const historyDay = byId('historyDay');
 const historyLead = byId('historyLead');
@@ -413,8 +414,49 @@ function clearLocationResults() {
 function cancelLocationSearch() {
   clearTimeout(searchTimer);
   searchGeneration++;
+  locateButton.disabled = false;
   clearLocationResults();
 }
+
+locateButton.addEventListener('click', async () => {
+  cancelLocationSearch();
+  const current = searchGeneration;
+  if (!navigator.geolocation) {
+    text('searchStatus', 'Location is unavailable here. Search by city or PIN code.');
+    return;
+  }
+  locateButton.disabled = true;
+  text('searchStatus', 'Finding your location…');
+  try {
+    const { coords } = await new Promise((resolve, reject) =>
+      navigator.geolocation.getCurrentPosition(resolve, reject, { timeout: 12000, maximumAge: 60000 }));
+    if (current !== searchGeneration) return;
+    // Keep only an approximate forecast point, never the raw device coordinates.
+    let next;
+    try {
+      next = readCoordinate(coords.latitude.toFixed(3) + ',' + coords.longitude.toFixed(3));
+    } catch {
+      text('searchStatus', 'Saanjh currently covers India. Search for a place in India.');
+      return;
+    }
+    text('searchStatus', 'Finding your area…');
+    const name = await areaName(next).catch(() => null);
+    if (current !== searchGeneration) return;
+    if (!name) {
+      text('searchStatus', 'Couldn’t identify your area. Try a city or PIN code.');
+      return;
+    }
+    chooseLocation(name, next);
+    text('searchStatus', 'Using ' + name + '.');
+  } catch (error) {
+    if (current !== searchGeneration) return;
+    text('searchStatus', error.code === 1
+      ? 'Location access is off. Allow it in your browser or search by city or PIN code.'
+      : 'Couldn’t find your location. Try again or search by city or PIN code.');
+  } finally {
+    if (current === searchGeneration) locateButton.disabled = false;
+  }
+});
 
 function chooseLocation(name, next) {
   if (city) {
@@ -456,7 +498,7 @@ locationQuery.addEventListener('keydown', event => {
   }
 });
 locationPicker.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && !locationResults.hidden) {
+  if (event.key === 'Escape' && (!locationResults.hidden || locateButton.disabled)) {
     event.preventDefault();
     cancelLocationSearch();
     locationQuery.focus();
@@ -560,6 +602,7 @@ live.addEventListener('click', () => {
 });
 sample.addEventListener('click', () => {
   if (mode !== 'sample') selected = 0;
+  cancelLocationSearch();
   mode = 'sample';
   byId('help').open = false;
   render();

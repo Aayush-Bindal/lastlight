@@ -145,8 +145,10 @@ nav{align-items:flex-start;flex-direction:column;padding:1rem 0 .82rem;gap:.45re
 .when{align-items:start;flex-direction:column;gap:.4rem}.evening{padding:1.25rem 0}.ticks,footer{font-size:.8rem}.ribbon{margin-top:1rem;height:1.25rem}summary{font-size:1.1rem}footer{gap:.5rem;flex-wrap:wrap}
 }
 @media(max-width:375px){.guide{gap:.5rem;font-size:.76rem}.look svg{width:3rem}.scoreline{font-size:2.6rem}.place{font-size:1rem}.brand{font-size:1.25rem}.brand svg{width:1.65rem}.dates button{font-size:.85rem}}
-.location-form .history-toggle{background:transparent;color:var(--ink);border:1px solid var(--line)}
-.location-form .history-toggle:is(:hover,:focus-visible){background:#fff0e6;border-color:var(--rust);color:#99300f}
+.location-form :is(.history-toggle,#useLocation){background:transparent;color:var(--ink);border:1px solid var(--line)}
+.location-form :is(.history-toggle,#useLocation):is(:hover,:focus-visible){background:#fff0e6;border-color:var(--rust);color:#99300f}
+#useLocation{display:inline-flex;align-items:center;gap:.45rem}
+#useLocation:disabled{opacity:.65;cursor:wait}
 #historyFields{display:flex;align-items:center;gap:.55rem;flex-wrap:wrap}
 #historyFields input{width:auto}
 #historyFields label{display:flex;align-items:center;gap:.45rem}
@@ -223,6 +225,9 @@ nav{align-items:flex-start;flex-direction:column;padding:1rem 0 .82rem;gap:.45re
 <form id="locationSearch" class="location-form location-search" role="search">
 <input id="locationQuery" type="search" aria-label="City, PIN code or latitude, longitude" placeholder="City, PIN code or coordinates" value="New Delhi" maxlength="120" required>
 <button type="submit">Search</button>
+<button type="button" id="useLocation" aria-describedby="searchStatus">
+<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3"/></svg>
+Use my current location</button>
 </form>
 <p id="searchStatus" role="status"></p>
 <ul id="locationResults" class="location-results" aria-label="Matching locations" hidden></ul>
@@ -678,6 +683,20 @@ async function getJSON(base, params, fetchData) {
 }
 
 const placeTypes = ['city', 'town', 'suburb', 'neighbourhood', 'village', 'hamlet'];
+
+async function areaName([lat, lon], fetchData = fetch) {
+  const { features = [] } = await getJSON(new URL('/reverse', geocodingEndpoint), {
+    lat, lon, lang: 'en', limit: 3,
+  }, fetchData);
+  for (const { properties: p } of features) {
+    if (p?.countrycode !== 'IN') continue;
+    // The closest feature can be a home, shop or street. Only use populated place names.
+    const place = p.osm_key === 'place' && placeTypes.includes(p.osm_value) ? p.name : null;
+    const area = p.locality || p.district || place || p.city || p.county;
+    if (area) return [...new Set([area, p.city || p.county, p.state].filter(Boolean))].join(', ');
+  }
+  return null;
+}
 
 async function searchLocations(query, fetchData = fetch) {
   const q = query.trim();
@@ -1473,6 +1492,7 @@ const sample = byId('sampleMode');
 const locationForm = byId('locationForm');
 const locationPicker = byId('locationPicker');
 const locationQuery = byId('locationQuery');
+const locateButton = byId('useLocation');
 const locationResults = byId('locationResults');
 const historyDay = byId('historyDay');
 const historyLead = byId('historyLead');
@@ -1874,8 +1894,49 @@ function clearLocationResults() {
 function cancelLocationSearch() {
   clearTimeout(searchTimer);
   searchGeneration++;
+  locateButton.disabled = false;
   clearLocationResults();
 }
+
+locateButton.addEventListener('click', async () => {
+  cancelLocationSearch();
+  const current = searchGeneration;
+  if (!navigator.geolocation) {
+    text('searchStatus', 'Location is unavailable here. Search by city or PIN code.');
+    return;
+  }
+  locateButton.disabled = true;
+  text('searchStatus', 'Finding your location…');
+  try {
+    const { coords } = await new Promise((resolve, reject) =>
+      navigator.geolocation.getCurrentPosition(resolve, reject, { timeout: 12000, maximumAge: 60000 }));
+    if (current !== searchGeneration) return;
+    // Keep only an approximate forecast point, never the raw device coordinates.
+    let next;
+    try {
+      next = readCoordinate(coords.latitude.toFixed(3) + ',' + coords.longitude.toFixed(3));
+    } catch {
+      text('searchStatus', 'Saanjh currently covers India. Search for a place in India.');
+      return;
+    }
+    text('searchStatus', 'Finding your area…');
+    const name = await areaName(next).catch(() => null);
+    if (current !== searchGeneration) return;
+    if (!name) {
+      text('searchStatus', 'Couldn’t identify your area. Try a city or PIN code.');
+      return;
+    }
+    chooseLocation(name, next);
+    text('searchStatus', 'Using ' + name + '.');
+  } catch (error) {
+    if (current !== searchGeneration) return;
+    text('searchStatus', error.code === 1
+      ? 'Location access is off. Allow it in your browser or search by city or PIN code.'
+      : 'Couldn’t find your location. Try again or search by city or PIN code.');
+  } finally {
+    if (current === searchGeneration) locateButton.disabled = false;
+  }
+});
 
 function chooseLocation(name, next) {
   if (city) {
@@ -1917,7 +1978,7 @@ locationQuery.addEventListener('keydown', event => {
   }
 });
 locationPicker.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && !locationResults.hidden) {
+  if (event.key === 'Escape' && (!locationResults.hidden || locateButton.disabled)) {
     event.preventDefault();
     cancelLocationSearch();
     locationQuery.focus();
@@ -2021,6 +2082,7 @@ live.addEventListener('click', () => {
 });
 sample.addEventListener('click', () => {
   if (mode !== 'sample') selected = 0;
+  cancelLocationSearch();
   mode = 'sample';
   byId('help').open = false;
   render();
