@@ -6,6 +6,7 @@ import logging
 import re
 from collections import Counter, defaultdict
 from contextlib import closing
+from datetime import datetime
 from io import BytesIO
 from statistics import median
 
@@ -22,11 +23,12 @@ from .oof import CACHE
 
 # isort: split
 # v6 loads the existing offline model paths before these imports.
-from benchmark import ranking
+from benchmark import HIGH as PROMISING, ranking
 from community import bundle, shared_entries
 from feedback import import_feedback
 from records import connect
 from sky import VERSION, WIDE_VERSIONS
+from twilight import forecast
 
 
 def colour(jpeg):
@@ -103,17 +105,27 @@ def rescore(payloads, mapping):
     }
 
 
-def summary(scores, labels):
+def standard_score(payload):
+    if payload["version"] == VERSION:
+        return payload["index"]
+    # Reconstruct v0.5 using only the weather saved with this older forecast.
+    return forecast(
+        payload["data"], datetime.fromisoformat(payload["sunset"]),
+        payload["bearing"], payload["lead_minutes"], version=VERSION,
+    )["index"]
+
+
+def summary(scores, labels, cutoff=100 * HIGH):
     scores = np.asarray(scores, dtype=float)
     good = np.asarray(labels, dtype=bool)
     if good.shape != scores.shape or not np.all((scores >= 0) & (scores <= 100)):
         raise ValueError("Invalid forecast scores")
-    high = scores >= 100 * HIGH
+    high = scores >= cutoff
     return {
         "average_score": round(float(scores.mean()), 1),
         "high_correct": int((high & good).sum()),
         "false_high": int((high & ~good).sum()),
-        "worthwhile_below_80": int((~high & good).sum()),
+        f"worthwhile_below_{cutoff:g}": int((~high & good).sum()),
         "ranking_auc": ranking(list(zip(scores, labels, strict=True))),
     }
 
@@ -219,22 +231,34 @@ def evaluate(entries, mapping, *, load_photo=private_jpeg, score=rescore):
             max((p for _, p in group), key=lambda x: (x["asof"], x["version"]))
         )
         labels.append(vote > 0)
-    comparisons = {}
+    comparisons, promising, issued_only = {}, {}, {}
+    issued = [i for i, p in enumerate(selected) if p["version"] == VERSION]
     if selected:
         forecasts = score(selected, mapping)
         # Historical v0.4 and v0.5 scores are deliberately labelled as issued.
         forecasts["issued"] = [p["index"] for p in selected]
+        forecasts["v05"] = [standard_score(p) for p in selected]
         comparisons = {
             name: summary(values, labels) for name, values in forecasts.items()
         }
+        for name in ("v05", "adjusted_score"):
+            values = forecasts[name]
+            promising[name] = summary(values, labels, PROMISING)
+            if issued:
+                issued_only[name] = summary(
+                    [values[i] for i in issued], [labels[i] for i in issued], PROMISING
+                )
     return {
         "submissions": dict(counts),
         "worthwhile_ratings": stars[4] + stars[5],
         "paired_evenings": len(labels),
         "paired_worthwhile": sum(labels),
-        "issued_v05": sum(p["version"] == VERSION for p in selected),
+        "issued_v05": len(issued),
+        "issued_v05_worthwhile": sum(labels[i] for i in issued),
         "distinct_paired_dates": len({p["day"] for p in selected}),
         "comparison_at_80": comparisons,
+        "comparison_at_65": promising,
+        "issued_v05_only_at_65": issued_only,
         "photo_review": photo_summary(photos),
     }
 

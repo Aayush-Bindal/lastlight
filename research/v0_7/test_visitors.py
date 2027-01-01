@@ -6,7 +6,7 @@ from copy import deepcopy
 from unittest import TestCase
 from unittest.mock import Mock
 
-from .visitors import colour, evaluate
+from .visitors import colour, evaluate, validate
 
 # isort: split
 from community import contribution
@@ -40,6 +40,22 @@ def scorer(payloads, mapping):
 
 
 class VisitorChecks(TestCase):
+    def test_rescore_older_forecast_without_labelling_it_as_issued_v05(self):
+        old = submission(2)
+        _, _, original = validate(old)
+        old["forecasts"][0].update(version="india-0.4", index=original["v04_index"])
+        latest = submission(3)
+        result = evaluate([("a", old), ("b", latest)], {}, score=scorer)
+        self.assertEqual(result["paired_evenings"], 2)
+        self.assertEqual(result["issued_v05"], 1)
+        self.assertEqual(result["issued_v05_worthwhile"], 1)
+        self.assertEqual(
+            result["comparison_at_65"]["v05"]["average_score"],
+            round((original["index"] + latest["forecasts"][0]["index"]) / 2, 1),
+        )
+        self.assertEqual(result["comparison_at_65"]["adjusted_score"]["false_high"], 1)
+        self.assertEqual(result["issued_v05_only_at_65"]["adjusted_score"]["false_high"], 0)
+
     def test_new_revision_without_photo_consent_cannot_reuse_earlier_image(self):
         original = submission(3, share_photo=True)
         revision = dict(
