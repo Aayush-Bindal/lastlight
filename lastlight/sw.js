@@ -1,4 +1,4 @@
-const cacheName='saanjh-location-27';
+const cacheName='saanjh-hover-28';
 const files=['./','./index.html','./app.webmanifest','./punjab.webp','./icon-192.png','./icon-512.png',
   './app.mjs','./model.mjs','./weather.mjs','./outlook.mjs','./feedback.mjs',
   './experimental.mjs','./experimental-data.mjs',
