@@ -98,6 +98,13 @@ class Scoring(unittest.TestCase):
 
 
 class Data(unittest.TestCase):
+    def test_full_cloud_stays_in_range(self):
+        hourly = {"time": [0, 3600], "v": [100, 100]}
+        self.assertEqual(at(hourly, "v", 278), 100)
+        hourly["v"][1] = 101
+        with self.assertRaises(ValueError):
+            at(hourly, "v", 278)
+
     def test_interpolation_and_accumulation(self):
         h = {"time":[0,3600],"v":[20,80]}
         self.assertEqual(at(h,"v",900),35)

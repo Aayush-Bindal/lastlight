@@ -54,7 +54,7 @@ assert.throws(() => readCoordinate('39, 77'));
 
 const now = Date.parse('2026-12-11T13:20:00+05:30');
 const fixedClock = () => now;
-function providerResponse(url, { broken, limited, heights = true } = {}) {
+function providerResponse(url, { broken, limited, heights = true, high } = {}) {
   const { hostname, searchParams: p } = new URL(url);
   const day = p.get('start_date');
   const times = Array.from({ length: 24 }, (_, i) => Date.parse(day + 'T00:00:00Z') / 1000 + i * 3600);
@@ -80,7 +80,7 @@ function providerResponse(url, { broken, limited, heights = true } = {}) {
     hourly: {
       ...profile,
       time: times, cloud_cover_low: times.map(() => 3), cloud_cover_mid: times.map(() => 12),
-      cloud_cover_high: times.map(() => i === 0 ? 80 : 10),
+      cloud_cover_high: times.map(() => high ?? (i === 0 ? 80 : 10)),
       relative_humidity_2m: times.map(() => 60), precipitation: times.map(() => 0),
     },
   })));
@@ -88,6 +88,16 @@ function providerResponse(url, { broken, limited, heights = true } = {}) {
 
 const full = await fetchForecast('2026-12-11', point, { fetchData: providerResponse, clock: fixedClock });
 const gfs = full.data.models.gfs_global;
+// Sunset 278 seconds into the hour used to turn 100% into 100.00000000000001%.
+const overcast = await fetchForecast('2027-01-02', point, {
+  fetchData: url => providerResponse(url, { high: 100 }), clock: fixedClock,
+});
+assert.equal(overcast.time / 1000 % 3600, 278);
+assert.ok(overcast.data.models.gfs_global.every(cell => cell.high === 1));
+assert.ok(Number.isFinite(experimentalScore(overcast.data.models.gfs_global)));
+await assert.rejects(fetchForecast('2027-01-02', point, {
+  fetchData: url => providerResponse(url, { high: 101 }), clock: fixedClock,
+}), /cloud_cover_high/);
 assert.ok(Number.isFinite(experimentalScore(gfs)));
 assert.equal(experimentalScore(gfs.slice(0, 6)), null);
 assert.equal(experimentalScore(undefined), null);

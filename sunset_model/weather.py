@@ -53,7 +53,9 @@ def at(hourly, field, stamp, upper=100, accumulation=False):
         return value(hour)
     if accumulation:  # precipitation is the sum over the preceding hour
         return value(hour + 3600)
-    return (1-frac)*value(hour) + frac*value(hour+3600)
+    # Preserve constant layers exactly, including the 100% cloud boundary.
+    start, end = value(hour), value(hour+3600)
+    return start if start == end else (1-frac)*start + frac*end
 
 
 def parse(response, points, stamp, model):

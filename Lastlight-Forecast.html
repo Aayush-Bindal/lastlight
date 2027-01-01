@@ -749,7 +749,9 @@ function read(hourly, key, time, upper = 100, accumulated = false) {
   }
   if (fraction === 0) return readHour(hour);
   if (accumulated) return readHour(hour + 3600);
-  return (1 - fraction) * readHour(hour) + fraction * readHour(hour + 3600);
+  // Preserve a constant layer exactly. Roundoff above 100% invalidates the entire GFS snapshot.
+  const start = readHour(hour), end = readHour(hour + 3600);
+  return start === end ? start : (1 - fraction) * start + fraction * end;
 }
 
 function parseCells(payload, points, name, time) {
