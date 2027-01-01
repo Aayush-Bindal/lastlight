@@ -115,6 +115,20 @@ The folder `local-data/sky-study/india/2027-01-01-90/` holds CSV templates, a lo
 
 Initial private dry run: 270 scheduled city-evenings, zero sealed pairs, zero human outcomes. Decision **hold**.
 
+### Collect the two browser scores
+
+The local collector uses Python 3.12 and Node.js 22+. Initialize a new panel once with the trial command above. Do not initialize again for an existing panel. The first line below previews today's windows in IST without a network call. The second waits for today's windows only. Run it once per observation day before the earliest window, on one connected computer with an accurate clock. The third command verifies seals and reports matched outcomes.
+
+```powershell
+& $py -B -m research.sky_study.capture 2027-01-01 90
+& $py -B -m research.sky_study.capture 2027-01-01 90 --today
+& $py -B -m research.sky_study.trial 2027-01-01 90
+```
+
+At each public city reference point, request the current weather once between 55 and 45 minutes before sunset. The browser modules compute standard v0.5 and adjusted single-window v0.6 from the same request. The collector requires all 16 GFS samples, records the actual times and stores the weather packet and source digest locally. Availability is local receipt time. The upstream publication time is unknown. The seal covers the two decision rows. Keep input JSON files as additional records. Any change to the browser source digest requires a separate study.
+
+This screen compares **scores ≥65**. It does not reproduce the timing and uncertainty checks in the website's advice. The v0.6 threshold is exploratory. Leave probabilities blank. A late, incomplete or failed capture cannot be replaced with a replay. Check the missing and sealed counts separately. Keep observer forms independent of the website's feedback store. The command neither enrolls people nor installs a scheduled task.
+
 ## Follow-up · Does foreground visibility explain the failure?
 
 Run `& $py -B -m research.sky_study.visibility` after both forecasts. The test verifies both frozen digests, multiplies the moving result by the clear fraction in the local mask, and repeats the adjustment facing away from the sun. The open fraction alone is an additional control. This coarse measure cannot establish line-of-sight visibility or actual cloud bases. We chose it **after** inspecting these evenings.
