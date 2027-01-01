@@ -1,4 +1,4 @@
-const cacheName='saanjh-compare-23';
+const cacheName='saanjh-feedback-24';
 const files=['./','./index.html','./app.webmanifest','./punjab.webp','./icon-192.png','./icon-512.png',
   './app.mjs','./model.mjs','./weather.mjs','./outlook.mjs','./feedback.mjs',
   './experimental.mjs','./experimental-data.mjs',

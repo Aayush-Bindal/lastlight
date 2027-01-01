@@ -111,7 +111,7 @@ export function personalMessage(result) {
 
 async function preparePhoto(file, includeImage) {
   if (file.size > 15 * 1024 * 1024 || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-    throw new Error('Choose a JPEG, PNG or WebP up to 15 MB, or clear the photo to save just the rating.');
+    throw new Error('Choose a JPEG, PNG or WebP up to 15 MB, or remove the photo to continue.');
   }
   const image = await createImageBitmap(file);
   try {
@@ -141,7 +141,7 @@ async function preparePhoto(file, includeImage) {
       const [prefix, jpeg] = url.split(',');
       if (prefix === 'data:image/jpeg;base64' && jpeg && jpeg.length <= 1024 * 1024) return { summary, jpeg };
     }
-    throw new Error('Could not resize this photo. Choose another or uncheck photo sharing.');
+    throw new Error('Could not resize this photo. Choose another or remove it to send just your rating.');
   } finally {
     image.close();
   }
@@ -152,39 +152,36 @@ export function setupFeedback(get, download) {
   const photo = get('skyPhoto'), status = get('feedbackStatus');
   const reminder = get('rateReminder');
   const ratings = form.elements.namedItem('stars');
-  const consent = get('shareConsent');
-  const photoConsent = get('photoConsent');
+  const notice = get('shareNote');
   const shareButton = get('shareRating');
   const canSubmit = globalThis.location?.protocol === 'https:';
-  const submitButton = get('saveRating'), localButton = get('localRating');
-  submitButton.textContent = canSubmit ? 'Submit rating' : 'Save on this device';
+  const submitButton = get('saveRating'), skipButton = get('skipRating');
+  submitButton.textContent = canSubmit ? 'Submit rating' : 'Save rating';
+  get('photoNote').textContent = (canSubmit
+    ? 'Submit to share a private, resized copy. Use your own sky photo without faces or identifying details. '
+    : 'Only two colour measurements stay on this device. ') + 'JPEG, PNG or WebP up to 15 MB.';
   let active, timer;
 
-  function resetPhotoConsent() {
-    photoConsent.checked = false;
-    get('photoOption').hidden = form.hidden || get('shareOption').hidden || !consent.checked || !photo.files?.[0];
-    localButton.hidden = !canSubmit || consent.checked;
-  }
-  consent.addEventListener('change', resetPhotoConsent);
-
   function sharingOptions(current) {
-    const entry = current?.entry;
-    const saved = form.hidden && !!entry?.stars;
+    const saved = form.hidden && !!current.entry.stars;
     const offer = canSubmit && saved && !current.shared && !current.sending;
-    get('ratingActions').hidden = form.hidden;
-    get('shareOption').hidden = !canSubmit || (form.hidden && (!offer || !!current.retry));
-    consent.required = !get('shareOption').hidden;
-    get('forecastNotice').textContent = current?.forecasts.length
-      ? 'Your saved forecast and cloud comparison will also be sent.'
-      : 'No pre-sunset forecast was saved. This rating won’t count towards accuracy tests.';
-    get('shareSaved').hidden = !offer;
-    resetPhotoConsent();
-    shareButton.disabled = Boolean(current?.sending);
-    get('editRating').disabled = Boolean(current?.sending);
-    shareButton.textContent = current?.pendingPhoto ? 'Retry with photo'
-      : current?.retry ? 'Retry submission' : 'Submit saved rating';
-    get('shareSavedNote').textContent = current?.pendingPhoto
-      ? 'Retry sends the same observation and resized photo. Edit to change your choice.' : '';
+    const withPhoto = form.hidden ? current.pendingPhoto : current.file;
+    get('ratingActions').hidden = Boolean(current.sending);
+    submitButton.hidden = form.hidden;
+    skipButton.hidden = form.hidden || Boolean(current.entry.stars);
+    get('editRating').hidden = !form.hidden;
+    shareButton.hidden = !offer;
+    notice.hidden = form.hidden && !offer;
+    const forecasts = current.forecasts.length ? 'matching forecasts, ' : '';
+    const image = withPhoto ? 'a resized copy of your photo, ' : '';
+    notice.textContent = canSubmit
+      ? 'By submitting, you agree that Saanjh may privately store your rating, any sky details, ' +
+        forecasts + image + 'exact coordinates for this location and timestamps to improve forecasts.'
+      : 'This copy of Saanjh saves ratings only in this browser.';
+    submitButton.textContent = !canSubmit ? 'Save rating' : withPhoto ? 'Submit rating and photo' : 'Submit rating';
+    shareButton.disabled = Boolean(current.sending);
+    shareButton.textContent = current.pendingPhoto ? 'Retry with photo'
+      : current.retry ? 'Retry submission' : 'Submit saved rating';
     if (saved && current.shared) {
       const sent = current.forecasts.length ? 'Rating and forecast' : 'Rating';
       status.textContent = sent + ' received by Saanjh.' + (current.photoShared ? ' Private photo received too.'
@@ -193,11 +190,11 @@ export function setupFeedback(get, download) {
   }
 
   async function share(current) {
-    if (!canSubmit || !current?.entry?.stars || !current.authorized || current.sending || current.shared) return;
+    if (!canSubmit || !current.entry.stars || current.sending || current.shared) return;
     const { point, day, observedAt, stars, skyType, cloudMatch } = current.entry;
     current.sending = true;
     sharingOptions(current);
-    status.textContent = 'Saved on this device. Sending to Saanjh…';
+    status.textContent = 'Sending to Saanjh…';
     try {
       // Keep the private retry identifier out of observation downloads.
       const id = localStorage.getItem(current.shareKey) || crypto.randomUUID().replaceAll('-', '');
@@ -235,7 +232,7 @@ export function setupFeedback(get, download) {
     } catch {
       current.retry = !current.shared;
       if (active === current && form.hidden) {
-        status.textContent = 'Saved on this device. Delivery to Saanjh could not be confirmed. Try again when online.';
+        status.textContent = 'Delivery to Saanjh could not be confirmed. Please retry when online.';
       }
     } finally {
       current.sending = false;
@@ -243,18 +240,19 @@ export function setupFeedback(get, download) {
     }
   }
   shareButton.addEventListener('click', () => {
-    if (get('shareSaved').hidden || !active) return;
-    if (!active.retry && !consent.checked) return consent.reportValidity();
-    active.authorized = true;
+    if (shareButton.hidden || !active || !form.hidden) return;
     return share(active);
   });
 
   function updatePhoto() {
-    resetPhotoConsent();
+    if (!active || form.hidden) return;
     const file = photo.files?.[0];
-    get('photoName').textContent = file?.name || 'Choose photo';
+    active.file = file;
+    get('photoName').textContent = file?.name || 'Attach sky photo';
+    get('extrasLabel').textContent = file ? 'Photo attached · Sky details' : 'Add a photo or sky details';
     get('clearPhoto').hidden = !file;
     status.textContent = '';
+    sharingOptions(active);
   }
   photo.addEventListener('change', updatePhoto);
   get('clearPhoto').addEventListener('click', () => {
@@ -270,6 +268,8 @@ export function setupFeedback(get, download) {
     if (target === null || now < target) {
       panel.hidden = true;
       reminder.hidden = true;
+      get('exportRatings').hidden = get('exportNotice').hidden = true;
+      form.reset();
       active = null;
       if (target !== null && typeof window !== 'undefined') {
         timer = setTimeout(() => show(point, name, day), target - now);
@@ -282,14 +282,13 @@ export function setupFeedback(get, download) {
     reminder.hidden = true;
     const label = name === 'Custom coordinates' ? point.join(', ') : name;
     const date = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short' });
-    get('feedbackTitle').textContent = 'How was sunset in ' + label + ' on ' + date.format(target) + '?';
+    get('feedbackTitle').textContent = label + ' · ' + date.format(target);
     panel.hidden = false;
     form.reset();
-    consent.checked = false;
-    updatePhoto();
+    status.textContent = '';
+    get('skyExtras').open = false;
     form.hidden = true;
-    sharingOptions(null);
-    get('editRating').hidden = true;
+    get('ratingActions').hidden = notice.hidden = true;
     get('exportRatings').hidden = get('exportNotice').hidden = true;
     get('feedbackHint').textContent = '';
     try {
@@ -318,13 +317,12 @@ export function setupFeedback(get, download) {
       reminder.hidden = saved;
       reminder.textContent = 'Rate the ' + date.format(target) + ' sunset ↓';
       form.hidden = saved;
-      sharingOptions(active);
-      get('editRating').hidden = !saved;
+      if (saved) sharingOptions(active);
+      else updatePhoto();
       get('exportRatings').hidden = get('exportNotice').hidden = !observations(point).length;
       get('feedbackHint').textContent = saved
-        ? (entry.stars ? 'Saved on this device · ' + entry.stars + '/5' : 'Skipped this evening.')
-        : 'Choose 4 or 5 if it was worth stepping outside. ' + (active.forecasts.length
-          ? 'We’ll pair your rating with the saved forecast.' : 'Cloudy evenings count too.');
+        ? (entry.stars ? 'Your rating · ' + entry.stars + '/5' : 'Skipped this evening.')
+        : 'Choose 4 or 5 stars if it was worth stepping outside.';
     } catch {
       status.textContent = 'Enable browser storage to save observations.';
     }
@@ -335,20 +333,19 @@ export function setupFeedback(get, download) {
     if (!current?.entry || form.hidden || submitButton.disabled) return;
     const skip = action === 'skip';
     const send = action === 'submit' && canSubmit;
-    if (send && !consent.checked) return consent.reportValidity();
+    if (skip && skipButton.hidden) return;
     const stars = Number(ratings.value);
     if (!skip && (!Number.isInteger(stars) || stars < 1 || stars > 5)) return ratings[0].reportValidity();
     const entry = { ...current.entry, observedAt: Date.now(), stars: skip ? null : stars,
       skyType: skip ? null : get('skyType').value, photo: null,
       cloudMatch: skip || !current.forecasts.length ? null : get('cloudMatch').value };
-    const file = photo.files?.[0];
-    const includeImage = send && file && !get('photoOption').hidden && photoConsent.checked;
+    const file = current.file;
     let jpeg;
-    submitButton.disabled = localButton.disabled = get('skipRating').disabled = true;
+    submitButton.disabled = skipButton.disabled = true;
     try {
       if (!skip && file) {
         try {
-          const prepared = await preparePhoto(file, includeImage);
+          const prepared = await preparePhoto(file, send);
           entry.photo = prepared.summary;
           jpeg = prepared.jpeg;
         } catch (error) {
@@ -356,16 +353,18 @@ export function setupFeedback(get, download) {
           return;
         }
       }
-      if (active !== current || file !== photo.files?.[0] || (send && !consent.checked)) return;
+      if (active !== current || file !== current.file) return;
       const latest = readEvening(current.point, current.day);
+      if (latest.observedAt !== current.entry.observedAt) {
+        status.textContent = 'This rating changed in another tab. Reload to see the latest version.';
+        return;
+      }
       if (latest.forecasts.length) entry.forecasts = latest.forecasts;
       localStorage.setItem(current.key, JSON.stringify(entry));
-      const sendPhoto = includeImage && photoConsent.checked;
       active = null;
       show(current.point, current.name, current.day);
       if (send) {
-        active.authorized = true;
-        if (sendPhoto) active.pendingPhoto = jpeg;
+        active.pendingPhoto = jpeg;
         return share(active);
       } else if (!skip) {
         status.textContent = 'Saved only on this device. Nothing was sent to Saanjh.';
@@ -373,7 +372,7 @@ export function setupFeedback(get, download) {
     } catch {
       status.textContent = 'Could not save. Check available browser storage and try again.';
     } finally {
-      submitButton.disabled = localButton.disabled = get('skipRating').disabled = false;
+      submitButton.disabled = skipButton.disabled = false;
     }
   }
 
@@ -381,17 +380,16 @@ export function setupFeedback(get, download) {
     event.preventDefault();
     return save('submit');
   });
-  localButton.addEventListener('click', () => save('local'));
-  get('skipRating').addEventListener('click', () => save('skip'));
+  skipButton.addEventListener('click', () => save('skip'));
   get('editRating').addEventListener('click', () => {
+    if (!active || active.sending) return;
     active.pendingPhoto = null;
-    active.retry = active.authorized = false;
+    active.retry = false;
     form.hidden = false;
-    consent.checked = false;
-    status.textContent = '';
-    sharingOptions(active);
-    get('editRating').hidden = true;
-    get('feedbackHint').textContent = 'Saving replaces this observation, including its photo summary.';
+    updatePhoto();
+    get('feedbackHint').textContent = active.entry.photo && canSubmit
+      ? 'Attach a photo again to include it with this edit.'
+      : 'Choose 4 or 5 stars if it was worth stepping outside.';
     (form.querySelector(':checked[type=radio]') || ratings[0]).focus();
   });
   get('exportRatings').addEventListener('click', () => {

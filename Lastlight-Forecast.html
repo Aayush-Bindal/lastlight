@@ -145,53 +145,48 @@ nav{align-items:flex-start;flex-direction:column;padding:1rem 0 .82rem;gap:.45re
 #haze,#personal{font-size:.94rem;max-width:70ch}
 #skyAdvice:empty,#haze:empty,#personal:empty{display:none}
 .summary #skyAdvice{border-left:3px solid var(--orange);padding-left:.8rem;color:var(--ink);line-height:1.5}
-#feedback{padding:clamp(1.6rem,3vw,2.5rem) 0;border-bottom:1px solid var(--line);scroll-margin:1rem;
- display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.8fr);gap:clamp(1.5rem,5vw,5rem)}
-#feedback h2{font-size:clamp(1.5rem,2.2vw,2rem);line-height:1.17;letter-spacing:-.04em;text-wrap:balance;overflow-wrap:anywhere}
-#feedback p{margin:.75rem 0 0;max-width:58ch;font-size:.93rem;line-height:1.5}
+#feedback{padding:clamp(1.5rem,3vw,2.5rem) 0;border-bottom:1px solid var(--line);scroll-margin:1rem;
+ display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:clamp(1.5rem,5vw,5rem)}
+#feedback h2{font-size:clamp(1.55rem,2.4vw,2rem);letter-spacing:-.04em;line-height:1.2}
+#feedback p{margin:0;font-size:.94rem;line-height:1.5;color:var(--muted)}
 #feedback p:empty{display:none}
-#feedbackForm{display:grid;gap:1.25rem}
-#feedback fieldset{min-width:0;border:0;margin:0;padding:0}
-#feedback legend,.field-title{display:block;font-weight:600;font-size:.92rem;padding:0;margin:0 0 .6rem}
-.rating-scale{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.55rem}
+#feedback #feedbackTitle{color:var(--rust);margin-bottom:.4rem;overflow-wrap:anywhere}
+#feedback #feedbackHint{margin-top:.6rem;max-width:34ch}
+#feedbackTools{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;justify-items:start;gap:1rem}
+#feedbackForm{width:100%;min-width:0;display:grid;gap:.6rem}
+.rating-scale{display:grid;grid-template-columns:repeat(5,1fr);max-width:23rem;margin-left:-.8rem}
 .rating-scale label,.attach-photo{position:relative;cursor:pointer}
 .rating-scale input,.attach-photo input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer}
-.rating-scale span,.attach-photo,#skyType,#cloudMatch{border:1px solid #bfc4c3;border-radius:6px;background:transparent;color:var(--ink)}
-.rating-scale span{display:grid;text-align:center;padding:.85rem 0;gap:.35rem;font-size:.86rem}
-.rating-scale b{font-size:1.35rem;font-weight:500}
-.rating-scale label:hover span,.attach-photo:hover{border-color:var(--rust)}
-.rating-scale :checked+span{background:#fff0e5;color:#99300f;border-color:var(--rust);box-shadow:inset 0 0 0 1px var(--rust)}
-.rating-scale :focus-visible+span,.attach-photo:focus-within{outline:3px solid #147e9a;outline-offset:3px}
-.observation-fields{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
-.observation-fields>*{min-width:0}
-#skyType,#cloudMatch,.attach-photo{width:100%;height:2.85rem;padding:0 .8rem;font:inherit}
-#cloudField:not([hidden]){display:block;margin-top:1rem}
-#photoOption{margin:1rem 0 0;padding:1rem;border-radius:.5rem;background:#fff0e5}
-.attach-photo{display:flex;gap:.5rem;align-items:center;overflow:hidden}
-.attach-photo span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.attach-photo svg{flex:none}
-.rating-actions{display:flex;align-items:center;gap:.5rem 1.25rem;flex-wrap:wrap}
-#saveRating{background:var(--ink);color:var(--paper);border-radius:5px;padding:.8rem 1.4rem}
-#saveRating:hover{background:#324952}
-#skipRating,#feedback .link{color:var(--muted);text-decoration:underline;text-underline-offset:.22em;padding:.65rem 0;font-size:.92rem}
-#ratingActions{margin-top:1.1rem}
-#skipRating{display:block;margin-top:.35rem}
+.rating-scale span{display:grid;justify-items:center;padding:.25rem 0;gap:.35rem;font-size:.85rem;color:var(--muted);border-radius:5px}
+.rating-scale svg{width:2.1rem;height:2.1rem;fill:transparent;stroke:#818887;stroke-width:1.35;stroke-linejoin:round}
+.rating-scale :checked+span svg,.rating-scale label:has(~ label :checked) svg{fill:var(--orange);stroke:var(--orange)}
+.rating-scale :checked+span{color:var(--rust);font-weight:600}
+@media(hover:hover){.rating-scale label:hover svg,.rating-scale label:has(~ label:hover) svg{stroke:var(--rust)}}
+.rating-scale :focus-visible+span,.attach-photo:focus-within{outline:3px solid #147e9a;outline-offset:2px}
+#skyExtras{min-width:0;border:none}
+#skyExtras summary,.attach-photo{justify-content:flex-start;gap:.5rem;width:fit-content;max-width:100%;font-size:.94rem;letter-spacing:0;padding:.65rem 0}
+#skyExtras summary:after{font-size:1.05rem}
+#skyExtras summary svg{flex:none;width:1.2rem}
+.observation-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(14rem,100%),1fr));gap:1rem;margin:.4rem 0 .9rem}
+.observation-fields label{min-width:0;font-size:.88rem}
+#skyType,#cloudMatch{display:block;margin-top:.45rem;width:100%;height:2.7rem;padding:0 .6rem;font:1rem Arial,sans-serif;
+ border:1px solid #bfc4c3;border-radius:5px;background:var(--paper);color:var(--ink)}
+.photo-row{display:flex;gap:.8rem;align-items:center}
+.attach-photo{display:block;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:1px solid var(--line);padding:.65rem .85rem;border-radius:5px}
+.attach-photo:hover{border-color:var(--rust)}
+#feedback .link,#exportRatings{color:var(--muted);text-decoration:underline;text-underline-offset:.22em;padding:.6rem 0;font-size:.9rem;flex:none}
+#feedback .link:hover,#exportRatings:hover{color:var(--rust)}
+#feedback #shareNote,#feedback #photoNote,#exportNotice{font-size:.85rem;line-height:1.5;max-width:65ch}
+#feedback #photoNote{margin-top:.5rem}
+#feedback #feedbackStatus{color:var(--ink)}
+#ratingActions{display:flex;align-items:center;gap:.35rem 1.25rem;flex-wrap:wrap}
+#saveRating,#shareRating{background:var(--ink);color:var(--paper);border-radius:5px;padding:.8rem 1.3rem}
+#saveRating:hover,#shareRating:hover{background:#324952}
 #feedback button:disabled{opacity:.6;cursor:wait}
-#feedback .photo-note,#feedback #exportNotice{color:var(--muted);font-size:.86rem;margin-top:.55rem;max-width:70ch}
-#feedbackStatus{color:var(--rust)}
-#shareOption{margin-top:1.25rem;border-top:1px solid var(--line);padding-top:1rem}
-#shareOption label{display:flex;align-items:flex-start;gap:.6rem;font-weight:600;line-height:1.4;cursor:pointer}
-#shareOption input{width:1.1rem;height:1.1rem;accent-color:var(--rust);margin:.13rem 0 0;flex:none}
-#feedback #shareNote,#feedback #photoShareNote{font-size:.88rem;color:var(--muted);margin:.4rem 0 0 1.7rem}
-#shareSaved{margin:1rem 0 0}
-#feedback #shareRating{color:var(--rust);font-weight:600}
-#feedbackTools{min-width:0}
-#feedbackForm:not([hidden])~.rating-actions:has(button:not([hidden])){margin-top:1rem}
-@media(max-width:820px){#feedback{grid-template-columns:minmax(0,1fr);gap:1.3rem}}
-@media(max-width:540px){
-.observation-fields{grid-template-columns:minmax(0,1fr);gap:1rem}
-.rating-scale{gap:.35rem}.rating-scale span{font-size:.77rem;padding:.7rem 0}
-.rating-actions{gap:.25rem 1rem}#saveRating{padding:.8rem 1rem}
+@media(max-width:820px){
+#feedback{grid-template-columns:minmax(0,1fr);gap:1rem}
+#feedback #feedbackHint{max-width:none}
+.rating-scale{margin:0 -.5rem}
 }
 #rateReminder{color:var(--rust);font-size:.95rem;text-underline-offset:.2em}
 @media(max-width:660px){.location-form select{max-width:100%}#historyFields label{width:100%;justify-content:space-between}#status{font-size:.8rem}.location-form button{font-size:.9rem}}
@@ -258,59 +253,45 @@ nav{align-items:flex-start;flex-direction:column;padding:1rem 0 .82rem;gap:.45re
 <div class="ticks"><div><b id="early">—</b>30 min before</div><div><b id="middle">—</b>Sunset</div><div><b id="late">—</b>30 min after</div></div>
 </section>
 </div>
-<section id="feedback" hidden aria-labelledby="feedbackTitle" tabindex="-1">
-<div><h2 id="feedbackTitle"></h2>
+<section id="feedback" hidden aria-labelledby="feedbackTitle feedbackQuestion" tabindex="-1">
+<div><p id="feedbackTitle"></p>
+<h2 id="feedbackQuestion">How was the sunset?</h2>
 <p id="feedbackHint"></p>
 </div>
 <div id="feedbackTools">
-<form id="feedbackForm">
-<fieldset><legend>Rate the colour</legend>
-<div class="rating-scale">
-<label><input type="radio" name="stars" value="1" required><span><b>1</b>Dull</span></label>
-<label><input type="radio" name="stars" value="2"><span><b>2</b>Faint</span></label>
-<label><input type="radio" name="stars" value="3"><span><b>3</b>Fair</span></label>
-<label><input type="radio" name="stars" value="4"><span><b>4</b>Good</span></label>
-<label><input type="radio" name="stars" value="5"><span><b>5</b>Great</span></label>
-</div></fieldset>
-<div>
-<div class="observation-fields">
-<label><span class="field-title">Where was the colour?</span>
-<select id="skyType"><option value="unsure">Unsure</option><option value="horizon">Near the horizon</option><option value="overhead">In clouds overhead</option><option value="both">Across the sky</option><option value="clouds">Glowing clouds</option><option value="muted">Little colour</option></select></label>
-<div><label for="skyPhoto" class="field-title">Sky photo (optional)</label>
-<div class="attach-photo"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 6h4l2-3h6l2 3h4v14H3z"/><circle cx="12" cy="13" r="4"/></svg><span id="photoName">Choose photo</span>
-<input id="skyPhoto" aria-describedby="photoNote" type="file" accept="image/jpeg,image/png,image/webp"></div>
-<button type="button" id="clearPhoto" class="link" hidden>Remove photo</button></div>
+<form id="feedbackForm" autocomplete="off">
+<div class="rating-scale" role="radiogroup" aria-labelledby="feedbackQuestion" aria-describedby="feedbackHint">
+<svg style="position:absolute" width="0" height="0" aria-hidden="true"><defs><path id="ratingStar" d="m12 2 3.1 6.4 7.1 1-5.1 5 1.2 7-6.3-3.3-6.3 3.3 1.2-7-5.1-5 7.1-1Z"/></defs></svg>
+<label><input type="radio" name="stars" value="1" aria-label="1 of 5, Dull" required><span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ratingStar"/></svg>Dull</span></label>
+<label><input type="radio" name="stars" value="2" aria-label="2 of 5, Faint"><span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ratingStar"/></svg>Faint</span></label>
+<label><input type="radio" name="stars" value="3" aria-label="3 of 5, Fair"><span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ratingStar"/></svg>Fair</span></label>
+<label><input type="radio" name="stars" value="4" aria-label="4 of 5, Good"><span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ratingStar"/></svg>Good</span></label>
+<label><input type="radio" name="stars" value="5" aria-label="5 of 5, Great"><span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ratingStar"/></svg>Great</span></label>
 </div>
-<p id="photoNote" class="photo-note">JPEG, PNG or WebP up to 15 MB. We save two colour measurements on this device. Choosing a photo doesn’t upload it.</p>
-<label id="cloudField" hidden><span class="field-title">Did the cloud cover match the forecast?</span>
+<details id="skyExtras">
+<summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 6h4l2-3h6l2 3h4v14H3z"/><circle cx="12" cy="13" r="4"/></svg><span id="extrasLabel">Add a photo or sky details</span></summary>
+<div class="observation-fields">
+<label>Where was the colour?
+<select id="skyType"><option value="unsure">Unsure</option><option value="horizon">Near the horizon</option><option value="overhead">In clouds overhead</option><option value="both">Across the sky</option><option value="clouds">Glowing clouds</option><option value="muted">Little colour</option></select></label>
+<label id="cloudField" hidden>How did the clouds compare?
 <select id="cloudMatch"><option value="unsure">Not sure</option><option value="yes">About right</option><option value="more">Cloudier than predicted</option><option value="less">Clearer than predicted</option></select></label>
 </div>
+<div class="photo-row">
+<label class="attach-photo"><span id="photoName">Attach sky photo</span>
+<input id="skyPhoto" aria-describedby="photoNote" type="file" accept="image/jpeg,image/png,image/webp"></label>
+<button type="button" id="clearPhoto" class="link" hidden>Remove photo</button>
+</div>
+<p id="photoNote"></p>
+</details>
 </form>
-<div id="shareOption" hidden>
-<label><input id="shareConsent" form="feedbackForm" type="checkbox" autocomplete="off" aria-describedby="shareNote">I agree to send this rating to Saanjh</label>
-<p id="shareNote">By submitting, you let Saanjh store your rating, sky answers, exact coordinates, date and time on its private server to test and improve forecasts. A copy stays on this device. <span id="forecastNotice"></span></p>
-<div id="photoOption" hidden>
-<label><input id="photoConsent" type="checkbox" autocomplete="off" aria-describedby="photoShareNote">Also share a private copy of this sky photo</label>
-<p id="photoShareNote">Saanjh stores a resized copy with this observation for forecast research. We remove file metadata and never publish the image. Share only your own sky photo without people or identifying details.</p>
-</div>
-</div>
-<div id="ratingActions" hidden>
-<div class="rating-actions">
-<button type="submit" form="feedbackForm" id="saveRating">Submit rating</button>
-<button type="button" class="link" id="localRating">Save on this device only</button>
-</div>
-<button type="button" id="skipRating">I missed it or couldn’t see</button>
-</div>
-<div id="shareSaved" hidden>
-<p id="shareSavedNote" class="photo-note"></p>
-<button id="shareRating" class="link" type="button" aria-describedby="shareSavedNote">Submit saved rating</button>
-</div>
 <p id="feedbackStatus" role="status"></p>
-<div class="rating-actions">
-<button type="button" class="link" id="editRating" hidden>Edit observation</button>
-<button type="button" class="link" id="exportRatings" hidden>Download observations for this location</button>
+<p id="shareNote" hidden></p>
+<div id="ratingActions" hidden>
+<button type="submit" form="feedbackForm" id="saveRating" aria-describedby="shareNote">Submit rating</button>
+<button id="shareRating" type="button" aria-describedby="shareNote" hidden>Submit saved rating</button>
+<button type="button" class="link" id="skipRating">I missed it</button>
+<button type="button" class="link" id="editRating" hidden>Edit rating</button>
 </div>
-<p id="exportNotice" hidden>Includes this location’s coordinates, ratings, photo summaries and saved weather. Share the JSON only if you want to contribute it.</p>
 </div>
 </section>
 <details><summary>Forecast details</summary><p id="details"></p><button id="saveForecast" type="button" hidden>Download forecast data</button></details>
@@ -333,11 +314,13 @@ nav{align-items:flex-start;flex-direction:column;padding:1rem 0 .82rem;gap:.45re
 <button id="sampleMode" type="button" aria-pressed="false">Try sample forecasts</button></details>
 <details><summary>How will predictions improve?</summary>
 <p>Rate the sky you saw, including ordinary and overcast evenings. Saanjh pairs your rating with forecasts saved before sunset. Missed evenings and blocked views are skipped. Your photo can help describe the colour, but your rating decides whether it was worth going out.</p>
-<p>Submit rating sends your observation to Saanjh’s private storage and keeps a copy in your browser. With a saved live forecast, we can compare the prediction with what you saw. We keep ratings without a forecast separate from accuracy tests. Choose Save on this device only to keep the rating private to this browser.</p>
-<p>Photos need a separate opt-in. We store a private JPEG up to 1,024 pixels on its longest side. Editing needs fresh consent and doesn’t delete previously submitted copies. Photos are for reviewing forecasts and do not change the live score.</p>
+<p>On the website, submitting sends your rating, any sky details, the selected location’s exact coordinates, date, time and matching forecasts to Saanjh’s private storage. Your browser keeps a copy of the rating. Only ratings with a saved live forecast count towards accuracy checks. The standalone file keeps ratings on your device.</p>
+<p>If you attach a photo and submit it, we store a private JPEG up to 1,024 pixels on its longest side with file metadata removed. Your browser keeps two colour measurements. Photos help us review forecasts. Editing a rating leaves earlier submissions in private storage.</p>
 <p>After enough rated evenings, Saanjh checks whether a personal estimate at this location would have beaten the original estimate on later dates. If so, you’ll see it alongside the colour score.</p>
 <p>We compare v0.5 and v0.4 using the same saved forecasts and shared ratings. We track how often each version misses a beautiful evening or recommends an ordinary one. We need more rated evenings to tell how well this works across regions and seasons.</p>
-<p>We will test changes on later dates and in places held out of training. With the same number of recommendations, do we catch more worthwhile evenings and send fewer people out for dull skies?</p></details>
+<p>We will test changes on later dates and in places held out of training. With the same number of recommendations, do we catch more worthwhile evenings and send fewer people out for dull skies?</p>
+<button type="button" id="exportRatings" aria-describedby="exportNotice" hidden>Download observations for this location</button>
+<p id="exportNotice" hidden>Includes this location’s coordinates, ratings, photo summaries and saved weather.</p></details>
 <footer><span id="dateFoot"></span>
 <div class="city-links" role="navigation" aria-label="City forecasts">
 <a href="https://saanjh.aayushbindal.me/sunset-in-delhi.html" data-point="28.614,77.209" data-default>New Delhi</a>
@@ -1006,7 +989,7 @@ function personalMessage(result) {
 
 async function preparePhoto(file, includeImage) {
   if (file.size > 15 * 1024 * 1024 || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-    throw new Error('Choose a JPEG, PNG or WebP up to 15 MB, or clear the photo to save just the rating.');
+    throw new Error('Choose a JPEG, PNG or WebP up to 15 MB, or remove the photo to continue.');
   }
   const image = await createImageBitmap(file);
   try {
@@ -1036,7 +1019,7 @@ async function preparePhoto(file, includeImage) {
       const [prefix, jpeg] = url.split(',');
       if (prefix === 'data:image/jpeg;base64' && jpeg && jpeg.length <= 1024 * 1024) return { summary, jpeg };
     }
-    throw new Error('Could not resize this photo. Choose another or uncheck photo sharing.');
+    throw new Error('Could not resize this photo. Choose another or remove it to send just your rating.');
   } finally {
     image.close();
   }
@@ -1047,39 +1030,36 @@ function setupFeedback(get, download) {
   const photo = get('skyPhoto'), status = get('feedbackStatus');
   const reminder = get('rateReminder');
   const ratings = form.elements.namedItem('stars');
-  const consent = get('shareConsent');
-  const photoConsent = get('photoConsent');
+  const notice = get('shareNote');
   const shareButton = get('shareRating');
   const canSubmit = globalThis.location?.protocol === 'https:';
-  const submitButton = get('saveRating'), localButton = get('localRating');
-  submitButton.textContent = canSubmit ? 'Submit rating' : 'Save on this device';
+  const submitButton = get('saveRating'), skipButton = get('skipRating');
+  submitButton.textContent = canSubmit ? 'Submit rating' : 'Save rating';
+  get('photoNote').textContent = (canSubmit
+    ? 'Submit to share a private, resized copy. Use your own sky photo without faces or identifying details. '
+    : 'Only two colour measurements stay on this device. ') + 'JPEG, PNG or WebP up to 15 MB.';
   let active, timer;
 
-  function resetPhotoConsent() {
-    photoConsent.checked = false;
-    get('photoOption').hidden = form.hidden || get('shareOption').hidden || !consent.checked || !photo.files?.[0];
-    localButton.hidden = !canSubmit || consent.checked;
-  }
-  consent.addEventListener('change', resetPhotoConsent);
-
   function sharingOptions(current) {
-    const entry = current?.entry;
-    const saved = form.hidden && !!entry?.stars;
+    const saved = form.hidden && !!current.entry.stars;
     const offer = canSubmit && saved && !current.shared && !current.sending;
-    get('ratingActions').hidden = form.hidden;
-    get('shareOption').hidden = !canSubmit || (form.hidden && (!offer || !!current.retry));
-    consent.required = !get('shareOption').hidden;
-    get('forecastNotice').textContent = current?.forecasts.length
-      ? 'Your saved forecast and cloud comparison will also be sent.'
-      : 'No pre-sunset forecast was saved. This rating won’t count towards accuracy tests.';
-    get('shareSaved').hidden = !offer;
-    resetPhotoConsent();
-    shareButton.disabled = Boolean(current?.sending);
-    get('editRating').disabled = Boolean(current?.sending);
-    shareButton.textContent = current?.pendingPhoto ? 'Retry with photo'
-      : current?.retry ? 'Retry submission' : 'Submit saved rating';
-    get('shareSavedNote').textContent = current?.pendingPhoto
-      ? 'Retry sends the same observation and resized photo. Edit to change your choice.' : '';
+    const withPhoto = form.hidden ? current.pendingPhoto : current.file;
+    get('ratingActions').hidden = Boolean(current.sending);
+    submitButton.hidden = form.hidden;
+    skipButton.hidden = form.hidden || Boolean(current.entry.stars);
+    get('editRating').hidden = !form.hidden;
+    shareButton.hidden = !offer;
+    notice.hidden = form.hidden && !offer;
+    const forecasts = current.forecasts.length ? 'matching forecasts, ' : '';
+    const image = withPhoto ? 'a resized copy of your photo, ' : '';
+    notice.textContent = canSubmit
+      ? 'By submitting, you agree that Saanjh may privately store your rating, any sky details, ' +
+        forecasts + image + 'exact coordinates for this location and timestamps to improve forecasts.'
+      : 'This copy of Saanjh saves ratings only in this browser.';
+    submitButton.textContent = !canSubmit ? 'Save rating' : withPhoto ? 'Submit rating and photo' : 'Submit rating';
+    shareButton.disabled = Boolean(current.sending);
+    shareButton.textContent = current.pendingPhoto ? 'Retry with photo'
+      : current.retry ? 'Retry submission' : 'Submit saved rating';
     if (saved && current.shared) {
       const sent = current.forecasts.length ? 'Rating and forecast' : 'Rating';
       status.textContent = sent + ' received by Saanjh.' + (current.photoShared ? ' Private photo received too.'
@@ -1088,11 +1068,11 @@ function setupFeedback(get, download) {
   }
 
   async function share(current) {
-    if (!canSubmit || !current?.entry?.stars || !current.authorized || current.sending || current.shared) return;
+    if (!canSubmit || !current.entry.stars || current.sending || current.shared) return;
     const { point, day, observedAt, stars, skyType, cloudMatch } = current.entry;
     current.sending = true;
     sharingOptions(current);
-    status.textContent = 'Saved on this device. Sending to Saanjh…';
+    status.textContent = 'Sending to Saanjh…';
     try {
       // Keep the private retry identifier out of observation downloads.
       const id = localStorage.getItem(current.shareKey) || crypto.randomUUID().replaceAll('-', '');
@@ -1130,7 +1110,7 @@ function setupFeedback(get, download) {
     } catch {
       current.retry = !current.shared;
       if (active === current && form.hidden) {
-        status.textContent = 'Saved on this device. Delivery to Saanjh could not be confirmed. Try again when online.';
+        status.textContent = 'Delivery to Saanjh could not be confirmed. Please retry when online.';
       }
     } finally {
       current.sending = false;
@@ -1138,18 +1118,19 @@ function setupFeedback(get, download) {
     }
   }
   shareButton.addEventListener('click', () => {
-    if (get('shareSaved').hidden || !active) return;
-    if (!active.retry && !consent.checked) return consent.reportValidity();
-    active.authorized = true;
+    if (shareButton.hidden || !active || !form.hidden) return;
     return share(active);
   });
 
   function updatePhoto() {
-    resetPhotoConsent();
+    if (!active || form.hidden) return;
     const file = photo.files?.[0];
-    get('photoName').textContent = file?.name || 'Choose photo';
+    active.file = file;
+    get('photoName').textContent = file?.name || 'Attach sky photo';
+    get('extrasLabel').textContent = file ? 'Photo attached · Sky details' : 'Add a photo or sky details';
     get('clearPhoto').hidden = !file;
     status.textContent = '';
+    sharingOptions(active);
   }
   photo.addEventListener('change', updatePhoto);
   get('clearPhoto').addEventListener('click', () => {
@@ -1165,6 +1146,8 @@ function setupFeedback(get, download) {
     if (target === null || now < target) {
       panel.hidden = true;
       reminder.hidden = true;
+      get('exportRatings').hidden = get('exportNotice').hidden = true;
+      form.reset();
       active = null;
       if (target !== null && typeof window !== 'undefined') {
         timer = setTimeout(() => show(point, name, day), target - now);
@@ -1177,14 +1160,13 @@ function setupFeedback(get, download) {
     reminder.hidden = true;
     const label = name === 'Custom coordinates' ? point.join(', ') : name;
     const date = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short' });
-    get('feedbackTitle').textContent = 'How was sunset in ' + label + ' on ' + date.format(target) + '?';
+    get('feedbackTitle').textContent = label + ' · ' + date.format(target);
     panel.hidden = false;
     form.reset();
-    consent.checked = false;
-    updatePhoto();
+    status.textContent = '';
+    get('skyExtras').open = false;
     form.hidden = true;
-    sharingOptions(null);
-    get('editRating').hidden = true;
+    get('ratingActions').hidden = notice.hidden = true;
     get('exportRatings').hidden = get('exportNotice').hidden = true;
     get('feedbackHint').textContent = '';
     try {
@@ -1213,13 +1195,12 @@ function setupFeedback(get, download) {
       reminder.hidden = saved;
       reminder.textContent = 'Rate the ' + date.format(target) + ' sunset ↓';
       form.hidden = saved;
-      sharingOptions(active);
-      get('editRating').hidden = !saved;
+      if (saved) sharingOptions(active);
+      else updatePhoto();
       get('exportRatings').hidden = get('exportNotice').hidden = !observations(point).length;
       get('feedbackHint').textContent = saved
-        ? (entry.stars ? 'Saved on this device · ' + entry.stars + '/5' : 'Skipped this evening.')
-        : 'Choose 4 or 5 if it was worth stepping outside. ' + (active.forecasts.length
-          ? 'We’ll pair your rating with the saved forecast.' : 'Cloudy evenings count too.');
+        ? (entry.stars ? 'Your rating · ' + entry.stars + '/5' : 'Skipped this evening.')
+        : 'Choose 4 or 5 stars if it was worth stepping outside.';
     } catch {
       status.textContent = 'Enable browser storage to save observations.';
     }
@@ -1230,20 +1211,19 @@ function setupFeedback(get, download) {
     if (!current?.entry || form.hidden || submitButton.disabled) return;
     const skip = action === 'skip';
     const send = action === 'submit' && canSubmit;
-    if (send && !consent.checked) return consent.reportValidity();
+    if (skip && skipButton.hidden) return;
     const stars = Number(ratings.value);
     if (!skip && (!Number.isInteger(stars) || stars < 1 || stars > 5)) return ratings[0].reportValidity();
     const entry = { ...current.entry, observedAt: Date.now(), stars: skip ? null : stars,
       skyType: skip ? null : get('skyType').value, photo: null,
       cloudMatch: skip || !current.forecasts.length ? null : get('cloudMatch').value };
-    const file = photo.files?.[0];
-    const includeImage = send && file && !get('photoOption').hidden && photoConsent.checked;
+    const file = current.file;
     let jpeg;
-    submitButton.disabled = localButton.disabled = get('skipRating').disabled = true;
+    submitButton.disabled = skipButton.disabled = true;
     try {
       if (!skip && file) {
         try {
-          const prepared = await preparePhoto(file, includeImage);
+          const prepared = await preparePhoto(file, send);
           entry.photo = prepared.summary;
           jpeg = prepared.jpeg;
         } catch (error) {
@@ -1251,16 +1231,18 @@ function setupFeedback(get, download) {
           return;
         }
       }
-      if (active !== current || file !== photo.files?.[0] || (send && !consent.checked)) return;
+      if (active !== current || file !== current.file) return;
       const latest = readEvening(current.point, current.day);
+      if (latest.observedAt !== current.entry.observedAt) {
+        status.textContent = 'This rating changed in another tab. Reload to see the latest version.';
+        return;
+      }
       if (latest.forecasts.length) entry.forecasts = latest.forecasts;
       localStorage.setItem(current.key, JSON.stringify(entry));
-      const sendPhoto = includeImage && photoConsent.checked;
       active = null;
       show(current.point, current.name, current.day);
       if (send) {
-        active.authorized = true;
-        if (sendPhoto) active.pendingPhoto = jpeg;
+        active.pendingPhoto = jpeg;
         return share(active);
       } else if (!skip) {
         status.textContent = 'Saved only on this device. Nothing was sent to Saanjh.';
@@ -1268,7 +1250,7 @@ function setupFeedback(get, download) {
     } catch {
       status.textContent = 'Could not save. Check available browser storage and try again.';
     } finally {
-      submitButton.disabled = localButton.disabled = get('skipRating').disabled = false;
+      submitButton.disabled = skipButton.disabled = false;
     }
   }
 
@@ -1276,17 +1258,16 @@ function setupFeedback(get, download) {
     event.preventDefault();
     return save('submit');
   });
-  localButton.addEventListener('click', () => save('local'));
-  get('skipRating').addEventListener('click', () => save('skip'));
+  skipButton.addEventListener('click', () => save('skip'));
   get('editRating').addEventListener('click', () => {
+    if (!active || active.sending) return;
     active.pendingPhoto = null;
-    active.retry = active.authorized = false;
+    active.retry = false;
     form.hidden = false;
-    consent.checked = false;
-    status.textContent = '';
-    sharingOptions(active);
-    get('editRating').hidden = true;
-    get('feedbackHint').textContent = 'Saving replaces this observation, including its photo summary.';
+    updatePhoto();
+    get('feedbackHint').textContent = active.entry.photo && canSubmit
+      ? 'Attach a photo again to include it with this edit.'
+      : 'Choose 4 or 5 stars if it was worth stepping outside.';
     (form.querySelector(':checked[type=radio]') || ratings[0]).focus();
   });
   get('exportRatings').addEventListener('click', () => {

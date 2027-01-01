@@ -439,7 +439,7 @@ assert.equal(elements.score.textContent, '—');
 assert.equal(elements.confidence.hidden, true);
 assert.match(elements.details.textContent, /rate limit/);
 localStorage.setItem('lastlight-location', JSON.stringify({ name: 'Invalid', point: [52.5, 13.4] }));
-assert.equal(elements.saveRating.textContent, 'Save on this device');
+assert.equal(elements.saveRating.textContent, 'Save rating');
 globalThis.location = { protocol: 'https:' };
 await import('./lastlight/app.mjs?reload=invalid');
 assert.equal(elements.saveRating.textContent, 'Submit rating');
@@ -464,24 +464,25 @@ assert.match(elements.status.textContent,/Replay/);
 assert.equal(elements.confidence.hidden, true);
 assert.equal(elements.historyDay.value,'2026-12-10');
 assert.match(elements.feedbackTitle.textContent, /10 Dec/);
-assert.equal(elements.shareOption.hidden, false);
-assert.match(elements.forecastNotice.textContent, /No pre-sunset/);
+assert.equal(elements.shareNote.hidden, false);
+assert.match(elements.shareNote.textContent, /By submitting, you agree.*exact coordinates/);
+assert.doesNotMatch(elements.shareNote.textContent, /matching forecasts/);
+assert.doesNotMatch(html.match(/<section id="feedback"[\s\S]*?<\/section>/)[0], /type="checkbox"|localRating|Save on this device/);
 assert.equal(elements.feedbackForm.hidden, false);
 assert.equal(elements.rateReminder.hidden, false);
 elements.historyDay.validity = { valid: true };
 elements.historyDay.value = '2026-12-08';
 elements.historyDay.listeners.change();
 assert.match(elements.feedbackTitle.textContent, /8 Dec/);
-assert.equal(elements.shareOption.hidden, false);
-assert.equal(elements.shareConsent.checked, false);
+assert.equal(elements.shareNote.hidden, false);
+assert.equal(elements.skyExtras.open, false);
 elements.historyDay.value = '2026-12-09';
 const beforeDateChange = archivedCalls.length;
 elements.historyDay.listeners.change();
 assert.match(elements.feedbackTitle.textContent, /9 Dec/);
 assert.equal(elements.feedbackForm.hidden, false);
-assert.equal(elements.shareOption.hidden, false);
-assert.equal(elements.shareConsent.required, true);
-assert.equal(elements.shareConsent.checked, false);
+assert.equal(elements.shareNote.hidden, false);
+assert.equal(elements.saveRating.hidden, false);
 assert.match(elements.title.textContent, /Ready to replay/);
 assert.equal(archivedCalls.length, beforeDateChange);
 for(const [date,lead,expected,count] of [
@@ -511,11 +512,10 @@ assert.doesNotMatch(elements.copy.textContent,/unavailable|CAMS/);
 assert.match(elements.feedbackTitle.textContent, /30\.34, 76\.387.*11 Dec/);
 assert.equal(elements.feedback.hidden, false);
 assert.equal(elements.rateReminder.hidden, false);
-assert.match(elements.feedbackHint.textContent, /saved forecast/);
+assert.match(elements.shareNote.textContent, /matching forecasts/);
 const observationKey = 'saanjh-evening/30.34,76.387/2026-12-11';
 const readRating = () => JSON.parse(localStorage.getItem(observationKey));
-assert.equal(elements.shareOption.hidden, false);
-assert.equal(elements.shareConsent.checked, false);
+assert.equal(elements.shareNote.hidden, false);
 const sharedRequests = [];
 globalThis.fetch = async (url, options) => {
   assert.equal(url, '/api/ratings');
@@ -523,45 +523,43 @@ globalThis.fetch = async (url, options) => {
   sharedRequests.push(JSON.parse(options.body));
   return sharedRequests.length === 1 ? new Response('', { status: 503 }) : Response.json({ result: 'shared' });
 };
-elements.shareConsent.checked = true;
 await elements.skipRating.listeners.click();
 assert.equal(sharedRequests.length, 0);
-assert.equal(elements.shareSaved.hidden, true);
+assert.equal(elements.shareRating.hidden, true);
+assert.equal(elements.shareNote.hidden, true);
 assert.equal(elements.rateReminder.hidden, true);
 assert.equal(readRating().stars, null);
 assert.equal(elements.exportRatings.hidden, true);
 elements.editRating.listeners.click();
-assert.equal(elements.shareConsent.checked, false);
-ratings.value = '4';
-elements.skyType.value = 'clouds';
-let closed = false;
-globalThis.createImageBitmap = async () => ({ close() { closed = true; } });
-document.createElement = () => ({ getContext: () => ({
-  drawImage() {}, getImageData: () => ({ data: new Uint8ClampedArray([255, 80, 0, 255, 0, 0, 0, 255]) }),
-}) });
-elements.skyPhoto.files = [{ name: 'private.jpg', type: 'image/jpeg', size: 100 }];
 await elements.feedbackForm.listeners.submit(submit);
-assert.equal(elements.shareConsent.validationShown, true);
+assert.equal(ratings[0].validationShown, true);
 assert.equal(sharedRequests.length, 0);
 assert.equal(readRating().stars, null);
-await elements.localRating.listeners.click();
-assert.ok(closed);
+ratings.value = '4';
+elements.skyType.value = 'clouds';
+elements.skyPhoto.files = [{ name: 'private.jpg', type: 'image/jpeg', size: 100 }];
+elements.skyPhoto.listeners.change();
+assert.match(elements.shareNote.textContent, /resized copy/);
+assert.equal(elements.saveRating.textContent, 'Submit rating and photo');
+elements.skyPhoto.files = [];
+elements.clearPhoto.listeners.click();
+assert.doesNotMatch(elements.shareNote.textContent, /photo/);
+assert.equal(elements.saveRating.textContent, 'Submit rating');
+assert.equal(sharedRequests.length, 0);
+await elements.feedbackForm.listeners.submit(submit);
+assert.equal(sharedRequests.length, 1);
+assert.equal(sharedRequests[0].consent, true);
 assert.equal(readRating().stars, 4);
 assert.equal(readRating().observedAt, sunset('2026-12-11', ...point).time);
 assert.equal(readRating().forecasts.length, 1);
 assert.equal(readRating().forecasts[0].fetchedAt, now);
 assert.equal(readRating().forecasts[0].kind, 'live');
-assert.deepEqual(readRating().photo, { warmFraction: 1, meanSaturation: 1 });
+assert.equal(readRating().photo, null);
 assert.doesNotMatch(localStorage.getItem(observationKey), /private.jpg/);
 assert.equal(elements.exportRatings.hidden, false);
 assert.equal(elements.feedbackForm.hidden, true);
-assert.equal(sharedRequests.length, 0);
-assert.equal(elements.shareSaved.hidden, false);
-await elements.shareRating.listeners.click();
-assert.equal(sharedRequests.length, 0);
-elements.shareConsent.checked = true;
-await elements.shareRating.listeners.click();
-assert.equal(readRating().stars, 4);
+assert.equal(elements.shareRating.hidden, false);
+assert.equal(elements.shareNote.hidden, false);
 assert.match(elements.feedbackStatus.textContent, /could not be confirmed/);
 assert.equal(elements.shareRating.disabled, false);
 await elements.shareRating.listeners.click();
@@ -570,41 +568,29 @@ assert.deepEqual(sharedRequests[0], sharedRequests[1]);
 assert.equal(sharedRequests[0].entry.photo, null);
 assert.ok(!('photoJpeg' in sharedRequests[0]) && !('photoConsent' in sharedRequests[0]));
 assert.doesNotMatch(JSON.stringify(sharedRequests[0]), /private.jpg|warmFraction|meanSaturation/);
-assert.equal(elements.shareSaved.hidden, true);
+assert.equal(elements.shareRating.hidden, true);
+assert.equal(elements.shareNote.hidden, true);
 assert.match(elements.feedbackStatus.textContent, /received by Saanjh/);
-let download;
-URL.createObjectURL = blob => { download = blob; return 'blob:test'; };
-const makeCanvas = document.createElement;
-document.createElement = () => ({ click() {} });
-elements.exportRatings.listeners.click();
-const downloaded = await download.text();
-assert.deepEqual(JSON.parse(downloaded).entries, [readRating()]);
 elements.editRating.listeners.click();
-assert.equal(elements.shareConsent.checked, false);
-elements.shareConsent.checked = true;
+assert.equal(elements.shareNote.hidden, false);
 clock += 1000;
 await elements.feedbackForm.listeners.submit(submit);
 await flush();
 assert.equal(sharedRequests.length, 3);
 assert.equal(sharedRequests[2].id, sharedRequests[0].id);
 assert.equal(sharedRequests[2].entry.observedAt, clock);
-// A photo needs its own fresh consent. Retries retain a resized copy in memory only.
+// Attaching opts into photo sharing on submit. Retain the resized JPEG only in memory for retries.
 elements.editRating.listeners.click();
-globalThis.createImageBitmap = async () => ({ width: 3000, height: 1500, close() {} });
-const canvas = makeCanvas();
-canvas.toDataURL = () => 'data:image/jpeg;base64,ZmFrZQ==';
+let closed = false;
+globalThis.createImageBitmap = async () => ({ width: 3000, height: 1500, close() { closed = true; } });
+const canvas = { getContext: () => ({
+  drawImage() {}, getImageData: () => ({ data: new Uint8ClampedArray([255, 80, 0, 255, 0, 0, 0, 255]) }),
+}), toDataURL: () => 'data:image/jpeg;base64,ZmFrZQ==' };
 document.createElement = () => canvas;
 elements.skyPhoto.files = [{ name: 'private.jpg', type: 'image/jpeg', size: 200 }];
 elements.skyPhoto.listeners.change();
-assert.equal(elements.photoOption.hidden, true);
-elements.shareConsent.checked = true;
-elements.shareConsent.listeners.change();
-assert.equal(elements.photoConsent.checked, false);
-assert.equal(elements.photoOption.hidden, false);
-elements.photoConsent.checked = true;
-elements.skyPhoto.listeners.change();
-assert.equal(elements.photoConsent.checked, false);
-elements.photoConsent.checked = true;
+assert.equal(sharedRequests.length, 3);
+assert.match(elements.shareNote.textContent, /resized copy/);
 elements.cloudMatch.value = 'less';
 const photoRequests = [];
 globalThis.fetch = async (url, options) => {
@@ -618,21 +604,37 @@ await elements.feedbackForm.listeners.submit(submit);
 await flush();
 assert.equal(canvas.width, 1024);
 assert.equal(canvas.height, 512);
+assert.ok(closed);
+assert.deepEqual(readRating().photo, { warmFraction: 1, meanSaturation: 1 });
+assert.equal(photoRequests[0].consent, true);
 assert.equal(photoRequests[0].photoConsent, true);
 assert.equal(photoRequests[0].photoJpeg, 'ZmFrZQ==');
 assert.equal(photoRequests[0].entry.cloudMatch, 'less');
 assert.doesNotMatch(JSON.stringify(localStorage), /ZmFrZQ==|private.jpg/);
 assert.match(elements.feedbackStatus.textContent, /photo upload failed/);
 assert.match(elements.shareRating.textContent, /with photo/);
+assert.match(elements.shareNote.textContent, /resized copy/);
 await elements.shareRating.listeners.click();
 assert.deepEqual(photoRequests[0], photoRequests[1]);
 assert.match(elements.feedbackStatus.textContent, /Private photo received/);
-assert.equal(elements.shareSaved.hidden, true);
+assert.equal(elements.shareRating.hidden, true);
+let download;
+URL.createObjectURL = blob => { download = blob; return 'blob:test'; };
+document.createElement = () => ({ click() {} });
+elements.exportRatings.listeners.click();
+const downloaded = await download.text();
+assert.deepEqual(JSON.parse(downloaded).entries, [readRating()]);
+elements.editRating.listeners.click();
+assert.doesNotMatch(elements.shareNote.textContent, /photo/);
+assert.equal(elements.saveRating.textContent, 'Submit rating');
+elements.skyPhoto.files = [{ name: 'unsent.jpg', type: 'image/jpeg', size: 100 }];
+elements.skyPhoto.listeners.change();
 elements.historyDay.value = '2026-12-09';
 elements.historyDay.listeners.change();
 assert.equal(elements.feedbackForm.hidden, false);
 ratings.value = '2';
-assert.equal(elements.shareConsent.checked, false);
+assert.equal(photoRequests.length, 2);
+assert.doesNotMatch(elements.shareNote.textContent, /photo/);
 assert.equal(elements.cloudField.hidden, true);
 const unpaired = [];
 globalThis.fetch = async (url, options) => {
@@ -640,7 +642,6 @@ globalThis.fetch = async (url, options) => {
   unpaired.push(JSON.parse(options.body));
   return Response.json({result:'shared'});
 };
-elements.shareConsent.checked = true;
 await elements.feedbackForm.listeners.submit(submit);
 assert.equal(unpaired.length, 1);
 assert.deepEqual(unpaired[0].entry.forecasts, []);
@@ -652,7 +653,7 @@ assert.match(elements.feedbackTitle.textContent, /9 Dec/);
 assert.equal(JSON.parse(localStorage.getItem(observationKey.replace('12-11', '12-09'))).stars, 2);
 assert.equal(readRating().stars, 4);
 assert.equal(sharedRequests.length, 3);
-assert.equal(elements.shareSaved.hidden, true);
+assert.equal(elements.shareRating.hidden, true);
 clock = sunset('2026-12-12', ...point).time + 1;
 elements.historyDay.value = '2026-12-12';
 elements.historyDay.listeners.change();
@@ -713,7 +714,7 @@ with patch.dict("os.environ", {"CRON_SECRET":"synthetic"}), patch.object(evaluat
     assert json.loads(store.call_args.args[1])["ratings"] == 1
 `], { encoding: 'utf8', input: JSON.stringify(sharedRequests[0]) });
 assert.equal(endpoint.status, 0, endpoint.stderr);
-console.log('Opt-in, private payload, retry, shared forecast validation and paired evaluation passed');
+console.log('Consent on submit, private payload, retry, shared forecast validation and paired evaluation passed');
 
 const imported = spawnSync('python', ['-B', '-c', `
 import json, sys, copy
@@ -738,7 +739,7 @@ for field, value in (("kind", "replay"), ("fetchedAt", bundle["entries"][0]["obs
         pass
     assert db.execute("SELECT count(*) FROM ratings").fetchone()[0] == 0
 early = copy.deepcopy(bundle)
-early["entries"][0]["observedAt"] -= 1
+early["entries"][0]["observedAt"] = early["entries"][0]["forecasts"][0]["time"] - 1
 try:
     load(early)
     raise AssertionError("Ratings before sunset should be rejected")

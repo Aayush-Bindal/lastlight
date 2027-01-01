@@ -15,7 +15,6 @@ The most important product question is whether the advice correctly distinguishe
 ## Current live product
 
 - Production is deployed from `main`. The standard forecast is india-0.5.
-- At the time this handoff was written, `main` was at `648a538`. Verify the current revision before relying on this.
 - Visitors may enable **Compare experimental v0.6** to see the adjusted single-window v0.6 score alongside the standard score. The comparison uses the 16 GFS cloud samples at sunset and is explicitly experimental for India.
 - v0.5 remains responsible for the main score, advice, confidence, saved forecast inputs, and feedback version. The comparison may be included as a separate field in JSON export.
 - The website does not have the six-hour historical cloud averages needed to reproduce the two-window research model. Short twilight samples must not be used as a substitute.
@@ -40,7 +39,9 @@ The v0.7 camera models and GOES-18 experiments remain offline. Current camera an
 
 ### Website ratings and photos
 
-The website supports optional, consented rating submissions and separate optional private photo sharing. Submissions are stored through the private Vercel Blob-backed API. They do not automatically train or change the live model. An on-demand research check can compare eligible, consented ratings with their matching saved forecasts. An image is eligible only with its matching consent and observation revision. Do not use unrelated visitors' forecasts, stale photos, or changed submissions in a match.
+On the website, choose stars and submit to agree to the sharing notice beside the button. Sky answers and photos are optional. Attaching a photo changes the notice and button to include it. There are no consent checkboxes or local save alternative on the hosted form. The browser retains a rating copy for history and retries. Older local ratings stay private until submitted. The standalone file works locally.
+
+Submissions go through the private Vercel Blob-backed API. They do not automatically train or change the live model. An on-demand research check can compare eligible, consented ratings with their matching saved forecasts. An image is eligible only with its matching consent and observation revision. Do not use unrelated visitors' forecasts, stale photos, or changed submissions in a match.
 
 Read [API and privacy instructions](api/README.md) and the [private feedback evaluation protocol](research/v0_7/HIGH_SCORES.md#private-website-feedback). Keep credentials, downloaded records, photos, reports and CLI output out of Git. A new ChatGPT account may not have the local ignored datasets, Vercel connection, deployment credentials, or access to the private store. Never copy secrets or private observations into tracked documentation to bridge accounts.
 

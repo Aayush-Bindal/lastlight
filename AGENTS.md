@@ -11,6 +11,7 @@ Read [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) before starting substantial work. 
 - The only browser model artifact is `lastlight/experimental-data.mjs`. It contains numeric tree parameters and an empirical interpolation curve. Do not edit it by hand. See [export instructions](research/v0_6/README.md#browser-comparison). Check browser parity with the trusted local research bundle before changing the model. No private visitor or camera data belongs in browser assets.
 - Read [progress](research/PROGRESS.md), [decisions](research/DECISIONS.md) and [high-score checks](research/v0_7/HIGH_SCORES.md) before new experiments. Keep the previously reviewed Patiala dates diagnostic only. The next benchmark needs unseen Indian evenings, ordinary conditions, several locations and fixed lead times. Check both misses and false alarms.
 - Evaluate shared feedback only with the [private workflow](research/v0_7/HIGH_SCORES.md#private-website-feedback). Match consent, observation revision and forecast. Never reuse a previous photo after an edit or borrow another visitor's forecast. Keep private reports, CLI output and photos out of Git.
+- The hosted [rating form](api/README.md#evaluate-shared-observations) uses consent on submission. Keep the notice next to the button. Send photo consent only for an explicitly attached photo on that submission or its retry. Selecting stars, attaching a file, skipping and reopening an evening send nothing.
 
 ## Project layout
 

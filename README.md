@@ -30,10 +30,10 @@ flowchart TD
 ```mermaid
 flowchart TD
     A[After sunset on the selected date] --> B[Rate the evening]
-    B --> C[Save on this device only]
-    B --> D[Consent to share and submit on the hosted site]
+    B -->|Standalone file| C[Save in the browser]
+    B -->|Website| D[Read the sharing notice and submit]
     D --> E[Rating and any matching saved forecasts]
-    D --> F[Optional photo with separate consent]
+    D --> F[Resized photo only if attached]
     E --> G[Private storage via the Saanjh API]
     F --> G
     G --> H{Eligible forecast saved before sunset?}
@@ -158,7 +158,7 @@ Saanjh checks up to 16 points along three paths at three times around sunset. It
 
 ## Learn from real sunsets
 
-Rate an evening after sunset. You can keep the rating on your device or consent to sharing it privately with matching forecasts. Photo sharing needs separate consent. The standalone file saves locally. See the [ratings and privacy guide](api/README.md) for storage, retries and evaluation.
+After sunset, choose one to five stars and press **Submit rating**. The notice by the button explains what you agree to share privately with Saanjh. Open **Add a photo or sky details** for optional fields. Attaching an image changes the button to **Submit rating and photo**. The standalone file saves locally. See the [ratings and privacy guide](api/README.md) for storage, retries and evaluation.
 
 ### Evaluate shared observations
 
