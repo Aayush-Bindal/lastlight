@@ -27,33 +27,41 @@ SEASON = [
 ]
 
 
-def path(day, lead):
-    return OUT / "gfs" / f"{day}-{lead}.nc"
+WEST = (55, 44, -133, -111)
+EAST = (56, 42, -115, -50)
 
 
-def subset(key):
+def path(day, lead, region=WEST):
+    if region not in (WEST, EAST):
+        raise ValueError("Unknown grid")
+    return OUT / ("gfs" if region == WEST else "gfs-east") / f"{day}-{lead}.nc"
+
+
+def subset(key, region=WEST):
     day, lead = key
-    target = path(day, lead)
+    target = path(day, lead, region)
     if target.exists():
         return True
     d = day.strftime("%Y%m%d")
     url = BASE + f"{d[:4]}/{d}/gfs.0p25.{d}12.f{lead:03}.grib2?"
+    north, south, west, east = region
     url += urlencode(
         {
             "var": ",".join(FIELDS),
-            "north": 55,
-            "south": 44,
-            "west": -133,
-            "east": -111,
+            "north": north,
+            "south": south,
+            "west": west,
+            "east": east,
             "accept": "netcdf",
         }
     )
     for attempt in range(3):
         time.sleep(1)
         try:
-            with urlopen(url, timeout=45) as f:
+            with urlopen(url, timeout=90) as f:
                 raw = f.read(500000)
-            if not raw.startswith(b"CDF") or not 45000 < len(raw) < 150000:
+            size = 12 * (4 * (north - south) + 1) * (4 * (east - west) + 1)
+            if not raw.startswith(b"CDF") or not size < len(raw) < size + 20000:
                 raise ValueError("Unexpected NCSS subset")
             tmp = target.with_suffix(".tmp")
             tmp.write_bytes(raw)
@@ -66,7 +74,10 @@ def subset(key):
             if attempt == 2:
                 print(key, exc, flush=True)
             else:
-                time.sleep(60 if getattr(exc, "code", 0) == 429 else 2**attempt)
+                if getattr(exc, "code", 0) == 429:
+                    time.sleep(max(60, int(exc.headers.get("Retry-After", "60"))))
+                else:
+                    time.sleep(2**attempt)
     return False
 
 

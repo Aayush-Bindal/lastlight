@@ -59,6 +59,8 @@ Read [API and privacy instructions](api/README.md) and the [private feedback eva
 
 ## Recommended next work
 
+First check the [January camera transfer results and next tests](research/v0_7/TRANSFER.md). The one-shot overnight extension targets seven further airports. Look for the ignored local `saanjh-0.7/east.json` report under `local-data/` and check that no collector is running before resuming. For India, the [local collector](research/sky_study/README.md#collect-the-two-browser-scores) can capture the two browser scores each day. There is no recurring schedule or enrolled panel.
+
 The most valuable next milestone is prospective Indian validation, not another fit to the small anecdotal set.
 
 1. Confirm what access is actually available in the current workspace, including private local research inputs and Vercel credentials. Do not assume the new account inherits another account's connections.

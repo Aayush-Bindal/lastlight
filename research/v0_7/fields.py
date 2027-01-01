@@ -8,14 +8,17 @@ from scipy.io import netcdf_file
 
 from sunset_model.sky import sample_points, sunset
 
-from .fetch import FIELDS, path
+from .fetch import FIELDS, WEST, path
 
 
 @lru_cache(maxsize=24)
-def grid(day, lead):
+def grid(day, lead, region=WEST):
     if lead not in (12, 18):
         raise ValueError("Unexpected lead")
-    with netcdf_file(path(day, lead), "r", mmap=False) as ds:
+    north, south, west, east = region
+    expected_lat = np.arange(north, south - 0.01, -0.25)
+    expected_lon = np.arange(west, east + 0.01, 0.25)
+    with netcdf_file(path(day, lead, region), "r", mmap=False) as ds:
         v = ds.variables
         clock = f"Hour since {day}T12:00:00Z".encode()
         if v["reftime"].units != clock or v["reftime"].data.item() != 0:
@@ -27,7 +30,7 @@ def grid(day, lead):
             bounds = v[dim + "_bounds"]
             if (
                 x.dimensions[1:] != ("latitude", "longitude")
-                or x.shape != (1, 45, 89)
+                or x.shape != (1, len(expected_lat), len(expected_lon))
                 or x.units != b"%"
                 or bounds.units != clock
                 or not np.array_equal(bounds[:], [[lead - 6, lead]])
@@ -37,8 +40,7 @@ def grid(day, lead):
         lat = v["latitude"][:].astype(float)
         lon = v["longitude"][:].astype(float) - 360
         if not (
-            np.array_equal(lat, np.arange(55, 43.99, -0.25))
-            and np.array_equal(lon, np.arange(-133, -110.99, 0.25))
+            np.array_equal(lat, expected_lat) and np.array_equal(lon, expected_lon)
         ):
             raise ValueError("Unexpected grid")
         a = np.stack(layers, axis=-1)
@@ -54,11 +56,16 @@ def nearest(axis, values):
     return distances.argmin(axis=1)
 
 
-def windows(coords, day, opposite=False):
+def hours_since_run(coords, day):
     when, bearing = sunset(day, *coords)
     hours = (
         when.astimezone(UTC) - datetime.combine(day, time(12), UTC)
     ).total_seconds() / 3600
+    return hours, bearing
+
+
+def windows(coords, day, opposite=False, region=WEST):
+    hours, bearing = hours_since_run(coords, day)
     if not 8.75 <= hours < 18:
         raise ValueError("Invalid lead or inadequate publication buffer")
     points = np.asarray(
@@ -66,6 +73,6 @@ def windows(coords, day, opposite=False):
     )
     blocks = []
     for lead in (12, 18):
-        lat, lon, cells = grid(day, lead)
+        lat, lon, cells = grid(day, lead, region)
         blocks.append(cells[nearest(lat, points[:, 0]), nearest(lon, points[:, 1])])
     return *blocks, hours

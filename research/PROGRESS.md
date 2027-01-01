@@ -1,5 +1,11 @@
 # Saanjh research checkpoints
 
+## 2 January 2027 · Camera transfer and Indian collection
+
+- The [new checks](v0_7/TRANSFER.md) compare 644 matched western camera evenings with two outcomes. Neither change v0.7 nor two-window v0.6 showed a conclusive lead over the other. The Brown probe found that mean colour missed warm patches in 59 of 233 warm crops.
+- The seven additional airport sites have a fixed 300-evening schedule. Check the ignored eastern grid cache and report before resuming the overnight command. No eastern performance result is claimed at this checkpoint.
+- Added a [local one-day collector](sky_study/README.md#collect-the-two-browser-scores) to the existing pilot. The Patiala adapter smoke test was outside the decision window and never entered the panel. Keep the live models fixed.
+
 ## December 2026 · Website comparison
 
 The public comparison uses the adjusted v0.6 single-window forecast. v0.5 still supplies the main forecast and advice. The original Phase 1–3 notes below describe earlier work.

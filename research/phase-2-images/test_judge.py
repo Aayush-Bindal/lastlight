@@ -5,6 +5,7 @@ from unittest.mock import patch
 import numpy as np
 import pandas as pd
 from images import describe, pixels
+from colour_check import mean_heat
 from judge import METHODS, compare, fit, fold, predict, sensitivity
 from PIL import Image
 from range_judge import band, calibrate, rating, score, train
@@ -12,6 +13,15 @@ from vision import ENCODER_SHA, embeddings, fit_ranker, prepare
 
 
 class JudgeTests(unittest.TestCase):
+    def test_recover_mean_heat_from_crop_statistics(self):
+        rng = np.random.default_rng(33)
+        for rgb in ([50, 55, 80], [230, 110, 150], [65, 20, 10]):
+            image = (rng.random((96, 128, 3)) * 15 + rgb) / 255
+            r, g, b = image[6:42, 6:-6].mean((0, 1)) * 255
+            peak = max(r, g, b)
+            expected = max(0, r - (g + b) / 2) / (40 + peak) * min(1, peak / 100)
+            self.assertAlmostEqual(mean_heat(pd.Series(describe(image))), expected)
+
     def test_scale_is_independent_of_other_photos(self):
         curve = calibrate([1, 2, 3, 4], [0, 0.3, 0.7, 1])
         values = rating(curve, np.arange(-3, 9))

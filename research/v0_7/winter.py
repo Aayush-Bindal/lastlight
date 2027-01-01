@@ -60,7 +60,7 @@ def freeze(digest, airports=False):
     print("Evaluate with --evaluate", sha256(path.read_bytes()).hexdigest())
 
 
-def intervals(frame):
+def intervals(frame, comparisons=("temporal", "v07", "open")):
     # Reuse resampled calendar weeks across all locations and model comparisons.
     # A repeated evening cannot form a comparable pair with itself.
     weeks = (pd.to_datetime(frame.day) - pd.Timestamp(frame.day.min())).dt.days // 7
@@ -77,7 +77,7 @@ def intervals(frame):
         if not np.any(total):
             return None
 
-        forecasts = g[["change", "temporal", "v07", "open"]].to_numpy()
+        forecasts = g[["change", *comparisons]].to_numpy()
         credits = (np.sign(forecasts[i] - forecasts[j]) * diff[:, None] + 1) / 2
         contrasts = credits[:, :1] - credits[:, 1:]
         deltas.append((weight @ contrasts) / np.where(total, total, np.nan)[:, None])
@@ -89,7 +89,7 @@ def intervals(frame):
         draws=len(valid),
         **{
             k: np.quantile(valid[:, i], [0.025, 0.975]).tolist()
-            for i, k in enumerate(("temporal", "v07", "open"))
+            for i, k in enumerate(comparisons)
         },
     )
 
