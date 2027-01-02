@@ -55,7 +55,9 @@ const data = __PAYLOAD__;
 const el=id=>document.getElementById(id);
 const names={day:"Evening",reference:"Steven",warm_percent:"Warm sky %",v05:"v0.5",snapshot_adjusted:"v0.6 website",single_adjusted:"v0.6 single",temporal_adjusted:"v0.6 two",v07_original:"v0.7 original",v07_change:"v0.7 change",ecmwf_ifs:"ECMWF",icon_global:"ICON",gfs_global:"GFS",photo_rating:"Brown / 100",rank:"CatBoost",vision:"CLIP",sat:"Saturation",bottom:"Lower crop",laion:"LAION",nima:"NIMA"};
 Object.assign(names,{legacy:"v0.1",v02:"v0.2",v03:"v0.3",v04:"v0.4",v05_reduced:"v0.5 reduced"});
+Object.assign(names,{v08:"v0.8",v08_mean:"v0.8 six-hour",local08:"v0.8 local"});
 const notes={
+ "v0.8 research":"v0.8 uses the cloud forecast at sunset. Compare it with a version using six-hour averages and a separate fit using only local clouds. These are estimates of relative colour, not chances of seeing a beautiful sunset.",
  "Image judges":"These models saw only the 100 × 100 crop after sunset. Brown uses a 0–100 scale. LAION and NIMA use native scores. Other columns show raw ranks or colour fractions.",
  "Satellite":"Experimental cloud and motion scores. Opposite and reverse look in the wrong direction as checks. Motion was unavailable on 15 December.",
  "Earlier NCAR study":"The previous 28-day study used native six-hour means. Compare those columns with the hourly reconstruction. Blank dates were outside that study.",

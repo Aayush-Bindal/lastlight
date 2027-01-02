@@ -1,5 +1,10 @@
 # Saanjh research checkpoints
 
+## 2 January 2027 · v0.8 offline candidate
+
+- [v0.8 study and reproduction steps](v0_8/README.md). Trained on 355 SkyPixel evenings, then scored 644 matched later evenings at seven other sites and the 50 Burnaby reports. The snapshot candidate ordered 78.7% of unequal Burnaby pairs correctly but flagged 9 grey evenings at 36. Two-window v0.6 still did better on peak warmth across seven sites. Keep the live forecast unchanged.
+- Eight directions were comparable on 426 evenings. True solar direction beat the opposite but did not consistently lead. Morning data are needed for a sunrise swap. Keep the private visitor summary and all generated files under ignored `local-data/saanjh-0.8/`.
+
 ## 2 January 2027 · Burnaby daily reports
 
 - [Replayed 50 consecutive evenings](burnaby/README.md) with both website models and the offline candidates. Verified both website functions against Python on all 50. Local images, scores, agreement tables and gallery stay under `local-data/burnaby/`.

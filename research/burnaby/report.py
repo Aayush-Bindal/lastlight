@@ -123,21 +123,25 @@ def report(digest):
     )
     stats = metrics(df)
     stats.to_csv(OUT / "agreement.csv", index=False)
+    gallery(OUT / "gallery.html", df, images, stats, GROUPS)
+    print(len(df), "dates,", len(KEYS), "scores and controls")
+
+
+def gallery(path, df, images, stats, groups):
     payload = {
-        "groups": GROUPS,
+        "groups": groups,
         "images": images,
         "revision": REV,
         "rows": json.loads(df.to_json(orient="records")),
         "metrics": json.loads(stats.to_json(orient="records")),
     }
     template = Path(__file__).with_name("gallery.html").read_text(encoding="utf-8")
-    (OUT / "gallery.html").write_text(
+    path.write_text(
         template.replace(
             "__PAYLOAD__", json.dumps(payload, allow_nan=False).replace("<", r"\u003c")
         ),
         encoding="utf-8",
     )
-    print(len(df), "dates,", len(KEYS), "scores and controls")
 
 
 if __name__ == "__main__":

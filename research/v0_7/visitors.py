@@ -152,7 +152,7 @@ def photo_summary(images):
     return report
 
 
-def evaluate(entries, mapping, *, load_photo=private_jpeg, score=rescore):
+def evaluate(entries, mapping, *, load_photo=private_jpeg, score=rescore, summarize_pairs=None):
     counts = Counter(
         latest=0,
         consented=0,
@@ -222,6 +222,7 @@ def evaluate(entries, mapping, *, load_photo=private_jpeg, score=rescore):
 
     selected = []
     labels = []
+    medians = []
     for group in groups.values():
         vote = sum(1 if s >= 4 else -1 for s, _ in group)
         if vote == 0:
@@ -231,6 +232,7 @@ def evaluate(entries, mapping, *, load_photo=private_jpeg, score=rescore):
             max((p for _, p in group), key=lambda x: (x["asof"], x["version"]))
         )
         labels.append(vote > 0)
+        medians.append(median(s for s, _ in group))
     comparisons, promising, issued_only = {}, {}, {}
     issued = [i for i, p in enumerate(selected) if p["version"] == VERSION]
     if selected:
@@ -248,7 +250,7 @@ def evaluate(entries, mapping, *, load_photo=private_jpeg, score=rescore):
                 issued_only[name] = summary(
                     [values[i] for i in issued], [labels[i] for i in issued], PROMISING
                 )
-    return {
+    result = {
         "submissions": dict(counts),
         "worthwhile_ratings": stars[4] + stars[5],
         "paired_evenings": len(labels),
@@ -261,6 +263,9 @@ def evaluate(entries, mapping, *, load_photo=private_jpeg, score=rescore):
         "issued_v05_only_at_65": issued_only,
         "photo_review": photo_summary(photos),
     }
+    if selected and summarize_pairs is not None:
+        result["paired_summary"] = summarize_pairs(forecasts, labels, medians)
+    return result
 
 
 def run(digest):
