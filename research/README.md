@@ -6,6 +6,7 @@ Experiments run offline after data collection. Each study has its own inputs and
 
 | Start here | What it covers |
 | --- | --- |
+| [50 evenings in Burnaby](burnaby/README.md) | Replay the website and research models, then compare the forecasts with Project Sunset crops and daily colour scores |
 | [Camera transfer and next tests](v0_7/TRANSFER.md) | Compare forecasts against two colour measures, check averaging on Brown and prepare Indian field trials |
 | [Saanjh 0.7 and 0.6 calibration](v0_7/README.md) | Predict recorded sky colour and separate a relative activity score from a probability |
 | [Satellite and camera study](sky_study/README.md) | Compare camera colour, replay satellite scans and evaluate outing advice separately |

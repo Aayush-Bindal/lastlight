@@ -1,5 +1,10 @@
 # Saanjh research checkpoints
 
+## 2 January 2027 · Burnaby daily reports
+
+- [Replayed 50 consecutive evenings](burnaby/README.md) with both website models and the offline candidates. Verified both website functions against Python on all 50. Local images, scores, agreement tables and gallery stay under `local-data/burnaby/`.
+- The website v0.6 comparison ordered 77.7% of unequal pairs correctly against the camera colour index, versus 68.8% for v0.5. Both gave low scores on two of the three colourful evenings. The old v0.1 control reached 78.4% while missing all three at a 36-point cutoff. Ranking alone is insufficient for advice. No change to production scoring.
+
 ## 2 January 2027 · Camera transfer and Indian collection
 
 - The [new checks](v0_7/TRANSFER.md) compare 644 matched western camera evenings with two outcomes. Neither change v0.7 nor two-window v0.6 showed a conclusive lead over the other. The Brown probe found that mean colour missed warm patches in 59 of 233 warm crops.

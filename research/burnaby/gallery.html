@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>50 evenings in Burnaby · Saanjh</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#fbf8f2;color:#252b37;font:15px/1.5 system-ui,sans-serif}
+main{margin:auto;max-width:1350px;padding:4vh 3vw}
+header{display:flex;align-items:center;gap:14px;color:#914122;font-weight:650;letter-spacing:.08em;font-size:12px;text-transform:uppercase}
+header:before{content:"";width:36px;height:19px;border-radius:30px 30px 0 0;background:linear-gradient(#da5940,#ffb457);border-bottom:2px solid #252b37}
+h1{font:normal clamp(35px,5vw,58px)/1.1 Georgia,serif;letter-spacing:-.04em;margin:16px 0}
+p{max-width:85ch;margin:10px 0;color:#53545a}
+a{color:#8f381c}label{font-size:12px;font-weight:700}
+select{display:block;color:inherit;max-width:92vw;border:1px solid #cfc8ba;border-radius:8px;background:#fff;padding:10px;font:15px system-ui;margin-top:4px}
+nav{display:flex;flex-wrap:wrap;align-items:end;gap:12px;margin:24px 0 12px}
+#count{padding:9px 0;margin-left:auto;color:#6b625a}
+#panel{max-height:72vh;overflow:auto;border-radius:10px;border:1px solid #ded9d1;background:white}
+table{width:100%;border-spacing:0;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+thead{position:sticky;top:0;z-index:2;background:#282f3d;color:white}
+td,th{border-bottom:1px solid #e9e5de;padding:8px 14px}
+td:first-child,th:first-child{text-align:left;position:sticky;left:0;background:inherit}
+tbody tr{background:white}tbody tr:hover{background:#fff2db}
+td:first-child>div{display:flex;align-items:center;gap:12px}
+td:nth-child(2){font-weight:650;color:#914122;background:#fff6ec}
+img{border-radius:5px;width:74px;height:74px}
+button{cursor:pointer;font:inherit;color:inherit;border:0;background:none;padding:8px 0}
+button:hover,button:focus-visible{text-decoration:underline}
+small{display:block;color:#70675d;font-weight:400}
+th small{color:#d9deeb}
+footer{font-size:13px;margin:20px 0}
+</style>
+<main>
+<header>Saanjh &nbsp; / &nbsp; Field notes &nbsp; · &nbsp; Burnaby, BC</header>
+<h1>50 evenings in Burnaby</h1>
+<p>12 November – 31 December 2026. Compare forecasts made from archived data with Steven Smethurst’s daily colour score. The crop shows one moment near sunset. The reference score measures colour over several frames. Neither measures how much people enjoyed the view.</p>
+<nav>
+<label>Compare<select id="group"></select></label>
+<label>Camera<select id="period"><option value="all">All setups</option><option value="stable">Same setup from 21 Nov</option></select></label>
+<label>Sky<select id="sky"><option value="">All conditions</option><option>grey</option><option>some colour</option><option>colourful</option></select></label>
+<span id="count"></span>
+</nav>
+<p id="caption"></p>
+<div id="panel" tabindex="0" aria-label="Scrollable comparison">
+<table><thead id="head"></thead><tbody id="body"></tbody></table>
+</div>
+<footer>
+<p>Click a heading to sort. The percentage under each method counts how often it ranked two evenings in the same order as Steven’s score. Equal reference scores are excluded. Tied predictions earn half credit. Each # shows the evening’s rank, with #1 highest. Ranks and percentages cover the selected camera period across <b>all</b> conditions. A dash means unavailable.</p>
+<p>Forecasts use a city location, 49.25° N, 122.97° W. The cutoff is 50 minutes before computed sunset. A star marks an earlier forecast cycle. These are historical replays without aerosols. Delivery times are unknown. Full precision and forecast times are in scores.csv.</p>
+<p>Local research copy · Photos and colour scores from <a id="source">Steven’s Project Sunset</a> · Modified <a href="https://open-meteo.com/">Open-Meteo</a> data (CC BY 4.0), ECMWF IFS, NOAA GFS, DWD ICON · NOAA GOES-18 · NCAR GFS archive.</p>
+</footer>
+</main>
+<script>
+const data = __PAYLOAD__;
+const el=id=>document.getElementById(id);
+const names={day:"Evening",reference:"Steven",warm_percent:"Warm sky %",v05:"v0.5",snapshot_adjusted:"v0.6 website",single_adjusted:"v0.6 single",temporal_adjusted:"v0.6 two",v07_original:"v0.7 original",v07_change:"v0.7 change",ecmwf_ifs:"ECMWF",icon_global:"ICON",gfs_global:"GFS",photo_rating:"Brown / 100",rank:"CatBoost",vision:"CLIP",sat:"Saturation",bottom:"Lower crop",laion:"LAION",nima:"NIMA"};
+Object.assign(names,{legacy:"v0.1",v02:"v0.2",v03:"v0.3",v04:"v0.4",v05_reduced:"v0.5 reduced"});
+const notes={
+ "Image judges":"These models saw only the 100 × 100 crop after sunset. Brown uses a 0–100 scale. LAION and NIMA use native scores. Other columns show raw ranks or colour fractions.",
+ "Satellite":"Experimental cloud and motion scores. Opposite and reverse look in the wrong direction as checks. Motion was unavailable on 15 December.",
+ "Earlier NCAR study":"The previous 28-day study used native six-hour means. Compare those columns with the hourly reconstruction. Blank dates were outside that study.",
+ "Stanford models":"Trained on city-level sunset activity. The ranker uses its native units. Other columns are scaled by 100.",
+ "Weather providers":"Each column shows v0.5 using just that provider. The final column combines the providers."
+};
+el("source").href="https://github.com/funvill/project-sunshine/tree/"+data.revision+"/reports";
+for (const key of Object.keys(data.groups)) el("group").add(new Option(key,key));
+let order="day",sign=1;
+const rows=data.rows.map((r,i)=>({...r,image:data.images[i]}));
+function render(){
+ const group=el("group").value,period=el("period").value,sky=el("sky").value;
+ const keys=["day","reference","warm_percent",...data.groups[group].split(" ")];
+ const cohort=rows.filter(r=>period==="all"||r.setup==="cm4-window-4");
+ const filtered=cohort.filter(r=>!sky||sky===r.colour);
+ filtered.sort((a,b)=>a[order]==null?Number(b[order]!=null):b[order]==null?-1:sign*(order==="day"?a.day.localeCompare(b.day):a[order]-b[order]));
+ el("count").textContent=filtered.length+" evenings";
+ el("caption").textContent=notes[group]||"Scores are indices, not probabilities. The website comparison uses clouds at sunset. Single and two-window research scores use six-hour averages.";
+ const head=el("head"),body=el("body");head.replaceChildren();body.replaceChildren();
+ const tr=head.insertRow();
+ for (const k of keys){
+  const th=document.createElement("th"),btn=document.createElement("button");
+  btn.textContent=(names[k]||k.replaceAll("_"," "))+(order===k?(sign===1?" ↑":" ↓"):"");
+  btn.onclick=()=>{sign=order===k?-sign:k==="day"?1:-1;order=k;render()};
+  th.append(btn);tr.append(th);
+  const stat=data.metrics.find(m=>m.method===k&&m.period===period);
+  if(stat){const sub=document.createElement("small");sub.textContent=(100*stat.agreement).toFixed(1)+"% · "+stat.days+" days";th.append(sub)}
+ }
+ for(const r of filtered){
+  const row=body.insertRow(),box=document.createElement("div"),img=new Image(),date=document.createElement("b"),sub=document.createElement("small");
+  const prior=["gfs_global","ecmwf_ifs","icon_global"].some(k=>!r[k+"_utc"].endsWith("T12:00Z"));
+  img.src="data:image/jpeg;base64,"+r.image;img.alt="Sunset crop for "+r.day;
+  date.textContent=r.day.slice(-2)+(r.day[6]==="1"?" Nov":" Dec")+(prior?" *":"");
+  sub.textContent=r.colour+" · "+r.local_time;date.append(sub);box.append(img,date);row.insertCell().append(box);
+  for(const k of keys.slice(1)){
+   const cell=row.insertCell(),v=r[k];
+   cell.textContent=v==null?"—":v.toFixed(k==="reference"?0:k==="warm_percent"?2:["vision","rank","ridge","bottom","warm","sat","p1_rank","laion","nima"].includes(k)?3:1);
+   if(v!=null){
+    const rank=document.createElement("small");
+    rank.textContent="#"+(1+cohort.filter(x=>x[k]!=null&&x[k]>v).length);
+    cell.append(rank);
+   }
+  }
+ }
+ el("panel").scrollTop=0;
+}
+el("group").onchange=()=>{order="day";sign=1;render()};
+el("period").onchange=el("sky").onchange=render;render();
+</script>
+</html>
