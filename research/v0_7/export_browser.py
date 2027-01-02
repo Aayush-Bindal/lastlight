@@ -13,7 +13,7 @@ from .camera_model import original
 from .high_scores import read_mapping
 
 ROOT = Path(__file__).resolve().parents[2]
-OUTPUT = ROOT / "lastlight/experimental-data.mjs"
+OUTPUT = ROOT / "research/v0_6/experimental-data.mjs"
 DIGEST = "09da23cc71ab09f0444e14aeaa573018fb15a7a75150f98490b7dc17dbc5c4cc"
 
 
@@ -69,7 +69,7 @@ def run():
     )
     raw = v6.predict(bundle, v6.features(x)).saanjh
     expected = transform(mapping, raw).adjusted.to_numpy() * 100
-    script = """import {experimentalScore} from './lastlight/experimental.mjs';
+    script = """import {experimentalScore} from './research/v0_6/experimental.mjs';
 import {readFileSync} from 'node:fs';
 const rows=JSON.parse(readFileSync(0,'utf8'));
 console.log(JSON.stringify(rows.map(points=>experimentalScore(points.map(([low,mid,high])=>({low,mid,high}))))));"""

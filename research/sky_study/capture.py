@@ -1,4 +1,4 @@
-"""Capture both browser scores locally before sunset. Never backfill a missed cutoff."""
+"""Capture the website score and research comparison locally before sunset. Never backfill a missed cutoff."""
 
 import argparse
 import csv
@@ -16,14 +16,13 @@ from . import trial
 
 SCRIPT = Path(__file__).with_suffix(".mjs")
 BROWSER = SCRIPT.parents[2] / "lastlight"
-FILES = [SCRIPT] + [
-    BROWSER / name
-    for name in (
-        "model.mjs",
-        "weather.mjs",
-        "experimental.mjs",
-        "experimental-data.mjs",
-    )
+OFFLINE = SCRIPT.parents[1] / "v0_6"
+FILES = [
+    SCRIPT,
+    BROWSER / "model.mjs",
+    BROWSER / "weather.mjs",
+    OFFLINE / "experimental.mjs",
+    OFFLINE / "experimental-data.mjs",
 ]
 WINDOW = timedelta(minutes=10)
 THRESHOLD = 65

@@ -1,11 +1,12 @@
 # Saanjh research
 
-The website offers an optional [single-window comparison](v0_6/README.md#browser-comparison) using exported parameters. v0.5 remains the standard forecast. The other research models run offline. New sessions should first read the repository's [project handoff](../PROJECT_CONTEXT.md), then the [latest results and plans](PROGRESS.md), [research decisions](DECISIONS.md), [high-score study](v0_7/HIGH_SCORES.md) and [private ratings check](v0_7/HIGH_SCORES.md#private-website-feedback).
+The website uses only v0.5. The [former v0.6 comparison](v0_6/README.md#browser-comparison) runs offline. The other research models run offline. New sessions should first read the repository's [project handoff](../PROJECT_CONTEXT.md), then the [latest results and plans](PROGRESS.md), [research decisions](DECISIONS.md), [high-score study](v0_7/HIGH_SCORES.md) and [private ratings check](v0_7/HIGH_SCORES.md#private-website-feedback).
 
 Experiments run offline after data collection. Each study has its own inputs and evaluation rules. Neither the PWA nor the rating API imports research code. Keep data and generated reports under the ignored `local-data/` directory.
 
 | Start here | What it covers |
 | --- | --- |
+| [Forecast errors](FORECAST_ERRORS.md) | Research priorities before another fit, including human ratings, cloud timing and haze |
 | [v0.8 sun-relative forecast](v0_8/README.md) | Test cloud geometry, eight directions, held-out cameras and private saved forecasts |
 | [50 evenings in Burnaby](burnaby/README.md) | Replay the website and research models, then compare the forecasts with Project Sunset crops and daily colour scores |
 | [Camera transfer and next tests](v0_7/TRANSFER.md) | Compare forecasts against two colour measures, check averaging on Brown and prepare Indian field trials |

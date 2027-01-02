@@ -1,5 +1,9 @@
 # Saanjh research checkpoints
 
+## January 2027 · Investigation before another fit
+
+The site now shows only v0.5. The adjusted v0.6 comparison lives in `research/v0_6/` for reproducing the earlier experiments. The next task is [understanding the errors](FORECAST_ERRORS.md). Historical references to website v0.6 below describe the retired comparison.
+
 ## 2 January 2027 · v0.8 offline candidate
 
 - [v0.8 study and reproduction steps](v0_8/README.md). Trained on 355 SkyPixel evenings, then scored 644 matched later evenings at seven other sites and the 50 Burnaby reports. The snapshot candidate ordered 78.7% of unequal Burnaby pairs correctly but flagged 9 grey evenings at 36. Two-window v0.6 still did better on peak warmth across seven sites. Keep the live forecast unchanged.

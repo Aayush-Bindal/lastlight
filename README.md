@@ -6,7 +6,7 @@ Saanjh estimates how much colour to expect at sunset and when to step outside. S
 
 ## How Saanjh works today
 
-Choose **Compare experimental v0.6** next to **Fetch forecast** to see two scores for the same location and date. You can also turn it on after loading a forecast. The standard v0.5 score still drives the advice, confidence, timing and rating history. Comparison works on live forecasts and replays with all 16 GFS cloud samples. With partial data the site explains why the second score is unavailable.
+Saanjh uses v0.5 for the score, advice, confidence, timing and rating history. Earlier experiments remain available in [research](research/README.md).
 
 The [live forecast](https://saanjh.aayushbindal.me/) runs in the browser. Its colour index is a heuristic. A score of 70 does not imply a 70% chance of a beautiful sunset.
 
@@ -20,9 +20,6 @@ flowchart TD
     E --> F
     F --> G[Colour index, viewing window and outing advice]
     F --> H[Save live forecast snapshots on this device]
-    D -->|Optional comparison| I[16 GFS cloud samples at sunset]
-    I --> J[Adjusted v0.6 single-window score]
-    J --> K[Compare alongside v0.5]
 ```
 
 ### What happens when someone rates a sunset?
@@ -48,13 +45,13 @@ Submitting a rating does not automatically change the public model. The [evaluat
 | Work | Result and decision |
 |---|---|
 | [v0.5](sunset_model/README.md) | Standard India forecast. Combines cloud geometry, light paths, model agreement, haze and timing. |
-| [v0.6 weather](research/v0_6/README.md) | Two CatBoost variants trained on 1,791 Stanford city-days. The two-window version ranked activity better on the combined city and date test. Only the single-window version is offered as an optional comparison. |
+| [v0.6 weather](research/v0_6/README.md) | Two CatBoost variants trained on 1,791 Stanford city-days. The two-window version ranked activity better on the combined city and date test. Both versions are offline research. |
 | [High scores](research/v0_7/HIGH_SCORES.md) | The adjusted score reduces the gap between the forecast percentile and the underlying model index when the percentile is higher. It reduced false highs but missed more strong evenings. Keep advice on v0.5. |
 | [Image judge](research/CAMERA_RESULTS.md) | Brown image preferences and camera checks help assess pictures. Composition, exposure and selection affect the result. |
 | [v0.7 cameras](research/v0_7/README.md) | Steven Smethurst’s SkyPixel colour histories supported two experimental targets. The airport study found no clear gain over two-window v0.6. Both camera fits remain offline. |
 | [Satellite study](research/sky_study/README.md) | Archived scans and camera comparisons remain separate from production. No IMD credentials or private feeds in the browser. |
 
-The browser comparison uses a sunset snapshot in place of a six-hour training average. It estimates a signal learned from US posting activity. A high value cannot establish how much people in India will enjoy that sunset. The [full-season study](research/v0_7/HIGH_SCORES.md#full-season-camera-check) found little change in average error across 2,078 camera evenings. Those results concern camera colour.
+The retired browser comparison used a sunset snapshot in place of a six-hour training average. It estimated a signal learned from US posting activity. A high value cannot establish how much people in India will enjoy that sunset. The [full-season study](research/v0_7/HIGH_SCORES.md#full-season-camera-check) found little change in average error across 2,078 camera evenings. Those results concern camera colour.
 
 **Next milestones.** Record predictions before sunset on consecutive Indian dates, including ordinary evenings. Compare saved forecasts with opted-in ratings across lead times. Keep whole locations and later dates out of fitting. Track false alarms alongside missed worthwhile evenings and check whether a change holds across seasons. Review any change to the default separately. See the [research checkpoints](research/PROGRESS.md).
 
@@ -148,9 +145,7 @@ python sunset.py replay patiala 2026-12-09 --lead 180
 
 Location suggestions appear after three characters. Choose **Save** to add a city or coordinates to **Favourites**. Choose **Saved** to remove it. Clearing site data also clears favourites.
 
-The date buttons cover yesterday, today, and the next two days in IST. Choosing a sunset that has already passed opens its archived forecast. Use **Past dates** for older evenings. **Forecast details** explains which clouds might light up or block the view and why the forecast has its confidence level. Select **Compare with v0.6** there to read both interpretations. **Weather data and model checks** holds the provider scores, haze reading, cloud profiles, older scores and JSON download.
-
-The experimental sky description uses simple rules to describe the same GFS cloud layers that v0.6 receives. It illustrates a possible view. The learned model ranks cloud patterns and cannot predict an exact hue or identify which feature caused a particular score.
+The date buttons cover yesterday, today, and the next two days in IST. Choosing a sunset that has already passed opens its archived forecast. Use **Past dates** for older evenings. **Forecast details** explains which clouds might light up or block the view and why the forecast has its confidence level. **Weather data and model checks** holds the provider scores, haze reading, cloud profiles and JSON download.
 
 The summary explains whether to step outside, what could bring colour or block the light, and when to look. It accounts for missing data, stale forecasts and disagreement between models. Past forecasts describe what was predicted. The [Delhi](https://saanjh.aayushbindal.me/sunset-in-delhi.html), [Mumbai](https://saanjh.aayushbindal.me/sunset-in-mumbai.html) and [Bengaluru](https://saanjh.aayushbindal.me/sunset-in-bengaluru.html) links open the predictor for that city and fetch the next forecast when online. Visiting a city URL leaves your saved location unchanged.
 

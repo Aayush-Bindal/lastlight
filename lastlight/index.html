@@ -47,12 +47,6 @@ header{padding:1.4rem 0;border-bottom:1px solid var(--line)}
 .location-form select,.location-form input,.location-form button{font:inherit;padding:.58rem .72rem;border:1px solid var(--line);border-radius:4px;background:var(--paper);color:var(--ink)}
 .location-form button{background:var(--ink);color:var(--paper)}
 .location-form button:hover{background:#324952}
-.experiment-toggle{display:inline-flex;align-items:center;gap:.52rem;min-height:2.6rem;padding:0 .45rem;cursor:pointer;font-size:.95rem}
-#compareModel{margin:0;width:1.15rem;height:1.15rem;accent-color:var(--rust)}
-#comparison{display:flex;align-items:center;gap:1rem 2rem;border-top:1px solid var(--line);padding:1.25rem 0;flex-wrap:wrap}
-#comparison strong{display:block;font-size:1.8rem;font-weight:500;margin-top:.25rem;font-variant-numeric:tabular-nums}
-#comparison p{flex:1 1 17rem;margin:0;line-height:1.5;font-size:.95rem;color:var(--muted)}
-#experimentValue{color:var(--rust)}
 .location-form [type=search]{flex:1 1 13rem;min-width:0;max-width:19rem}
 .location-search{margin-bottom:.55rem}
 .location-results{list-style:none;margin:0 0 .75rem;padding:0;display:flex;flex-wrap:wrap;gap:.4rem}
@@ -65,15 +59,12 @@ header{padding:1.4rem 0;border-bottom:1px solid var(--line)}
 #saveForecast,#sampleMode{border-bottom:1px solid currentColor;padding:.2rem 0;margin-bottom:1.35rem}
 #forecastDetails{overflow-wrap:anywhere}
 #forecastDetails p:empty{display:none}
-#modelReadings{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr));gap:1.5rem 2.5rem}
 #modelReadings h3{display:flex;align-items:baseline;gap:.8rem;font-size:1rem;font-weight:500;color:var(--muted);margin:0}
 #modelReadings strong{color:var(--ink);font-size:1.65rem;font-weight:500;letter-spacing:-.04em}
-#modelReadings #experimentalDetailScore{color:var(--rust)}
 #modelReadings p{margin:.55rem 0 0;max-width:55ch}
 #modelReadings .method{font-size:.92rem;color:var(--muted)}
 #readingNotes{padding-bottom:1.25rem}
 #readingNotes>p{margin:1rem 0 0}
-#compareDetails{color:var(--rust);padding:.85rem 0 0;text-decoration:underline;text-underline-offset:.2rem}
 #weatherData{border-top:1px solid var(--line);border-bottom:0}
 #weatherData summary{font-size:1rem;letter-spacing:normal;color:var(--muted);padding:1rem 0}
 #details{white-space:pre-line;font-size:.93rem;line-height:1.65}
@@ -242,7 +233,6 @@ Use my current location</button>
 <label>Forecast lead <select id="historyLead"><option value="180">3 hours before</option><option value="45">45 minutes before</option><option value="360">6 hours before</option></select></label>
 </div>
 <button id="fetchButton">Fetch forecast</button>
-<label class="experiment-toggle"><input type="checkbox" id="compareModel" aria-controls="comparison experimentalReading" autocomplete="off">Compare experimental v0.6</label>
 <button type="button" class="history-toggle" id="historyToggle" aria-expanded="false" aria-controls="historyFields">Past dates</button><span id="locationError" role="status"></span>
 <a id="rateReminder" href="#feedback" hidden></a>
 </form>
@@ -261,11 +251,6 @@ Use my current location</button>
 <path d="M41 5h18v13H41z" fill="#fcfbf7"/><text x="50" y="16" font-size="13" text-anchor="middle" fill="currentColor">N</text>
 <g id="pointer" transform="rotate(244 50 50)"><path d="M50 14 57 50H43Z" fill="#ef5224"/><path d="M50 86 57 50H43Z" fill="#223441"/><circle cx="50" cy="50" r="3" fill="white"/></g></svg>
 <div><span class="label">Direction</span><b id="bearing">—</b><span id="direction" class="label"></span></div></div>
-</section>
-<section id="comparison" aria-label="Model comparison" hidden>
-<div><span class="label">Standard · v0.5</span><strong id="standardValue"></strong></div>
-<div><span class="label">Experimental · v0.6</span><strong id="experimentValue"></strong></div>
-<p id="experimentNote"></p>
 </section>
 <section class="evening">
 <div class="when"><h2>Evening light</h2><strong id="windowText">Solar times shown in IST</strong></div>
@@ -318,18 +303,10 @@ Use my current location</button>
 <p id="forecastMessage"></p>
 <div id="readingNotes" hidden>
 <div id="modelReadings">
-<div>
-<h3><strong id="standardDetailScore"></strong>Standard · v0.5</h3>
+<h3><strong id="standardDetailScore"></strong>Saanjh v0.5</h3>
 <p id="standardSky"></p>
 <p class="method" id="standardMethod"></p>
 </div>
-<div id="experimentalReading" tabindex="-1" hidden>
-<h3><strong id="experimentalDetailScore"></strong>Experimental · v0.6</h3>
-<p id="experimentalSky"></p>
-<p class="method" id="experimentalMethod"></p>
-</div>
-</div>
-<button id="compareDetails" type="button" aria-controls="comparison experimentalReading">Compare with v0.6</button>
 <p id="confidenceReason"></p>
 <p id="forecastWarning"></p>
 </div>
@@ -339,7 +316,6 @@ Use my current location</button>
 </details>
 <details id="help"><summary>How does the sunset predictor work?</summary>
 <p>Forecast confidence is a guide based on how far ahead the forecast was fetched, how much weather data is available and how closely the weather models agree. It’s separate from the colour score. Check Forecast details for the reason.</p>
-<p>Choose Compare experimental v0.6 to see a second score for the same sunset. This single-window model learned from cloud forecasts and sunset posting activity in ten US cities. We reduce high rankings when the underlying score is weaker. The website uses a GFS snapshot at sunset in place of the six-hour average used in training. We’re still testing how well it works in India. Advice and confidence follow v0.5.</p>
 <h3>Is it worth going outside for sunset?</h3>
 <p>A score of 65 or more is promising when the forecasts agree. For a score from 36 to 64, try a quick look nearby. Below 36, expect subtler colour. Check the timing too. A brief window of light can be easy to miss.</p>
 <h3>Where will the light travel?</h3>
@@ -359,7 +335,7 @@ Use my current location</button>
 <p>On the website, submitting sends your rating, any sky details, the selected location’s exact coordinates, date, time and matching forecasts to Saanjh’s private storage. Your browser keeps a copy of the rating. Only ratings with a saved live forecast count towards accuracy checks. The standalone file keeps ratings on your device.</p>
 <p>If you attach a photo and submit it, we store a private JPEG up to 1,024 pixels on its longest side with file metadata removed. Your browser keeps two colour measurements. Photos help us review forecasts. Editing a rating leaves earlier submissions in private storage.</p>
 <p>After enough rated evenings, Saanjh checks whether a personal estimate at this location would have beaten the original estimate on later dates. If so, you’ll see it alongside the colour score.</p>
-<p>We compare v0.5 and v0.4 using the same saved forecasts and shared ratings. We track how often each version misses a beautiful evening or recommends an ordinary one. We need more rated evenings to tell how well this works across regions and seasons.</p>
+<p>We compare saved forecasts with shared ratings to check how often Saanjh misses a beautiful evening or recommends an ordinary one. We need more rated evenings to tell how well this works across regions and seasons.</p>
 <p>We will test changes on later dates and in places held out of training. With the same number of recommendations, do we catch more worthwhile evenings and send fewer people out for dull skies?</p>
 <button type="button" id="exportRatings" aria-describedby="exportNotice" hidden>Download observations for this location</button>
 <p id="exportNotice" hidden>Includes this location’s coordinates, ratings, photo summaries and saved weather.</p></details>

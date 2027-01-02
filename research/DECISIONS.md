@@ -1,6 +1,10 @@
 # Research decisions
 
-## Current decision · December 2026
+## Current decision · January 2027
+
+Show only v0.5 on the website. Keep the earlier comparison available to offline studies. Pause new fits and [investigate forecast errors](FORECAST_ERRORS.md) against direct observations.
+
+## Previous decision · December 2026
 
 Offer the adjusted single-window score alongside v0.5 as an optional comparison. It can use the existing GFS snapshot. The site cannot reproduce two adjacent six-hour cloud averages from its three twilight samples. Keep the two-window and camera models offline. The [held-out tests](v0_7/HIGH_SCORES.md) show that reducing high scores can also hide worthwhile evenings. Keep the current outing advice until prospective Indian ratings support a replacement. Earlier phase decisions below are historical.
 

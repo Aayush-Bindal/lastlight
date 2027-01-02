@@ -117,7 +117,7 @@ Initial private dry run: 270 scheduled city-evenings, zero sealed pairs, zero hu
 
 ### Collect the two browser scores
 
-The local collector uses Python 3.12 and Node.js 22+. Initialize a new panel once with the trial command above. Do not initialize again for an existing panel. The first line below previews today's windows in IST without a network call. The second waits for today's windows only. Run it once per observation day before the earliest window, on one connected computer with an accurate clock. The third command verifies seals and reports matched outcomes.
+The local collector pairs the website score with the retired v0.6 comparison in research. It uses Python 3.12 and Node.js 22+. Initialize a new panel once with the trial command above. Do not initialize again for an existing panel. The first line below previews today's windows in IST without a network call. The second waits for today's windows only. Run it once per observation day before the earliest window, on one connected computer with an accurate clock. The third command verifies seals and reports matched outcomes.
 
 ```powershell
 & $py -B -m research.sky_study.capture 2027-01-01 90

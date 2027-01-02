@@ -54,30 +54,6 @@ export function standardSky(result) {
   return sky;
 }
 
-// Describe the actual sunset inputs. These cues neither explain individual
-// tree weights nor change the adjusted score or the outing advice.
-export function experimentalSky(cells) {
-  const local = cells[0];
-  const paths = [1, 6, 11].map(i => cells.slice(i, i + 5));
-  const nearby = paths.flatMap(path => path.slice(0, 2));
-  const bank = paths.every(path => path.some(c => c.low >= .6));
-  const upper = [local, ...nearby].some(c => Math.max(c.mid, c.high) >= .3);
-  if (local.low >= .6) return 'The cloud forecast shows low cloud across much of the sky here. It could hide colour higher up, even if there’s light in the distance.';
-  if (bank) return upper
-    ? 'Higher clouds are in the forecast, but lower clouds towards sunset could cut off their light. The brightest colour may be confined to gaps.'
-    : 'Low clouds lie across the paths towards sunset. They could hide the sun and leave only a faint glow at the edges.';
-  if (upper) {
-    const open = local.low < .2 && paths.some(path => path.every(c => c.low < .2));
-    return open
-      ? 'The forecast shows higher clouds nearby and little low cloud in their way. Their edges could glow gold or pink against a cooler sky.'
-      : 'The forecast shows middle or high cloud nearby. If sunlight gets through, patches of colour could appear above the horizon.';
-  }
-  if ([local, ...nearby].every(c => Math.max(c.low, c.mid, c.high) < .1)) {
-    return 'The forecast shows very little nearby cloud to catch the light. A clear gradient of gold fading into blue is more plausible than glowing clouds.';
-  }
-  return 'The forecast shows little middle or high cloud nearby. Colour could stay close to the setting sun, with a few bright streaks between clouds.';
-}
-
 export function outingAdvice(result, now, stale, formatTime) {
   const { index, verdict, time, phases, reasons, shift_sensitive } = result;
   const { scores, mixed, limited } = weatherUncertainty(result);

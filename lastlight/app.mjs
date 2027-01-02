@@ -1,6 +1,5 @@
 import { modelVersion, sunset } from './model.mjs';
-import { experimentalScore } from './experimental.mjs';
-import { experimentalSky, forecastConfidence, outingAdvice, standardSky } from './outlook.mjs';
+import { forecastConfidence, outingAdvice, standardSky } from './outlook.mjs';
 import { setupFeedback, retainForecast, personalMessage } from './feedback.mjs';
 import { areaName, fetchForecast, indiaDay, readCoordinate, providers, searchLocations } from './weather.mjs';
 
@@ -185,37 +184,13 @@ function drawHeader() {
   text('dateFoot', dateLabel(days[selected]) + ' · ' + days[selected].slice(0, 4));
 }
 
-function drawComparison() {
-  const show = Boolean(byId('compareModel').checked) && mode !== 'sample';
-  byId('comparison').hidden = !show;
-  const result = show && displayedForecast;
-  const cells = result?.data?.models?.gfs_global;
-  const value = result ? experimentalScore(cells) : null;
-  text('standardValue', result ? result.index + '/100' : '—');
-  const experimentalLabel = value == null ? '—' : Math.round(value) + '/100';
-  text('experimentValue', experimentalLabel);
-  const missing = 'Some cloud data is missing. v0.6 needs all 16 forecast points towards sunset.';
-  text('experimentNote', !result ? 'Load a forecast to compare both models.' :
-    value == null ? missing : 'We’re still testing v0.6 in India. Advice and confidence follow v0.5. Open Forecast details to compare the two views.');
-  byId('readingNotes').hidden = byId('weatherData').hidden = !displayedForecast;
-  byId('experimentalReading').hidden = !result;
-  byId('compareDetails').hidden = show;
-  text('experimentalDetailScore', experimentalLabel);
-  text('experimentalSky', !result ? '' : value == null ? missing : experimentalSky(cells));
-  text('experimentalMethod', value == null ? '' :
-    'v0.6 looks at low, middle and high clouds in one weather forecast (GFS) at 16 locations. Patterns that drew more sunset posts in US cities score higher. Rain and haze are left out.');
-  return value;
+function setDisplayedForecast(result) {
+  displayedForecast = result;
+  for (const id of ['readingNotes', 'weatherData', 'saveForecast']) byId(id).hidden = !result;
 }
-byId('compareModel').addEventListener('change', drawComparison);
-byId('compareDetails').addEventListener('click', () => {
-  byId('compareModel').checked = true;
-  drawComparison();
-  byId('experimentalReading').focus();
-});
 
 function drawSample() {
-  displayedForecast = undefined;
-  drawComparison();
+  setDisplayedForecast();
   const example = examples[selected];
   const time = Date.parse(days[selected] + 'T17:' + example.time + ':00+05:30');
   drawGeometry(time, 244);
@@ -224,13 +199,11 @@ function drawSample() {
   text('status', 'Sample data');
   text('windowText', 'Sample viewing window');
   text('forecastMessage', 'This is a sample sunset. Choose Forecast to see the weather behind a real prediction.');
-  byId('saveForecast').hidden = true;
 }
 
 let adviceTimer;
 function drawForecast(result, cached = false, stale = false) {
-  displayedForecast = result;
-  drawComparison();
+  setDisplayedForecast(result);
   const colour = Math.max(0, Math.min(result.index, 100)) / 100;
   document.body.dataset.day = 'forecast';
   document.body.style.setProperty('--sky-saturation', 0.35 + 0.75 * colour);
@@ -287,13 +260,9 @@ function drawForecast(result, cached = false, stale = false) {
   const position = result.shift_range
     ? ['Cloud position test (±25 km) ' + result.shift_range.join('–') + '/100']
     : ['Cloud position test unavailable'];
-  const previous = result.v03_index == null ? [] : [
-    'v0.3 central path ' + result.v03_index + '/100', 'v0.2 with fixed heights ' + result.v02_index + '/100'];
   text('details', [modelVersion, ...provenance, profiles, modelScores.join(' · '), phaseScores.join(' · '),
     'Complete side views from ' + result.wide_models + ' of ' + modelScores.length + ' models',
-    ...position, 'v0.4 on the same inputs ' + result.v04_index + '/100', ...previous,
-    'v0.1 on the same inputs ' + result.legacy_index + '/100', ...reasons, ...result.warnings].join('\n'));
-  byId('saveForecast').hidden = false;
+    ...position, ...reasons, ...result.warnings].join('\n'));
 }
 
 function savedForecast(key, { forCleanup = false } = {}) {
@@ -364,9 +333,7 @@ async function render({ fetchWeather = true } = {}) {
     drawForecast(saved, true);
     return;
   }
-  displayedForecast = undefined;
-  drawComparison();
-  byId('saveForecast').hidden = true;
+  setDisplayedForecast();
   text('windowText', 'Solar times shown in IST');
   text('details', '');
   text('forecastMessage', fetchWeather ? 'Checking cloud cover and light…'
@@ -623,10 +590,7 @@ function downloadJSON(value, filename) {
 }
 byId('saveForecast').addEventListener('click', () => {
   if (!displayedForecast) return;
-  const value = drawComparison();
-  const output = value == null ? displayedForecast : { ...displayedForecast,
-    experimental: { version: '0.6-single-adjusted', input: 'gfs_global-sunset-snapshot', index: Math.round(value * 10) / 10 } };
-  downloadJSON(output, 'saanjh-' + displayedForecast.day + '.json');
+  downloadJSON(displayedForecast, 'saanjh-' + displayedForecast.day + '.json');
 });
 
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {

@@ -15,10 +15,10 @@ The most important product question is whether the advice correctly distinguishe
 ## Current live product
 
 - Production is deployed from `main`. The standard forecast is india-0.5.
-- Visitors may enable **Compare experimental v0.6** to see the adjusted single-window v0.6 score alongside the standard score. The comparison uses the 16 GFS cloud samples at sunset and is explicitly experimental for India.
-- v0.5 remains responsible for the main score, advice, confidence, saved forecast inputs, and feedback version. The comparison may be included as a separate field in JSON export.
+- The website offers just v0.5. v0.6 through v0.8 are offline research only.
+- v0.5 supplies the forecast, advice, confidence, saved inputs, export and feedback version.
 - The website does not have the six-hour historical cloud averages needed to reproduce the two-window research model. Short twilight samples must not be used as a substitute.
-- `lastlight/experimental-data.mjs` is generated from the trusted research bundle. Never hand-edit it. Follow [the exporter instructions](research/v0_6/README.md#browser-comparison) and check parity before changing it.
+- `research/v0_6/experimental-data.mjs` is generated from the trusted research bundle. Never hand-edit it. Follow [the exporter instructions](research/v0_6/README.md#browser-comparison) and check parity before changing it.
 - **Use my current location** requests a single position only when pressed. Saanjh rounds it to three decimal places before sending it to Photon for an area name. The named point is remembered in the browser and used for forecasts. If lookup fails, the previous selection stays in place.
 - Indian place and PIN code search uses Photon with OpenStreetMap data. The shared public endpoint can throttle traffic. Direct coordinate entry bypasses search.
 - The site runs in the browser using Open-Meteo weather products, GFS, ECMWF and ICON forecasts, and optional CAMS aerosol data. It must work without the offline research tree or private local files.
@@ -27,7 +27,7 @@ The most important product question is whether the advice correctly distinguishe
 
 ### Weather ranking from Stanford data
 
-The Stanford sunset study provides city-day posting activity for ten US cities across 180 dates, or 1,791 city-days. It is an indirect signal of interest, not a direct vote on sky beauty. The research trained weather models from scratch and tested later-date and held-city splits. The original single-window v0.6 model is the only learned candidate currently shown in the site. The two-window variant had stronger combined ranking results in that retrospective study, but its data requirements cannot be met by the current browser forecast.
+The Stanford sunset study provides city-day posting activity for ten US cities across 180 dates, or 1,791 city-days. It is an indirect signal of interest, not a direct vote on sky beauty. The research trained weather models from scratch and tested later-date and held-city splits. The former v0.6 comparison now runs only in research. The two-window variant had stronger combined ranking results in that retrospective study, but its data requirements cannot be met by the current browser forecast.
 
 ### Image preference model
 
@@ -50,7 +50,7 @@ Read [API and privacy instructions](api/README.md) and the [private feedback eva
 ## Main scientific constraints
 
 1. Stanford activity is a proxy, Brown is scene appeal, and webcam colour is a camera measurement. Keep these outcomes distinct from direct Indian reports of whether an evening was worth watching.
-2. The high-score adjustment reduces some overconfident tails, but the held-out activity evaluation also loses worthwhile high events. The full-season Canadian camera check showed no clear error reduction. The adjusted mapping is offered as a comparison, not an established correction for India.
+2. The high-score adjustment reduces some overconfident tails, but the held-out activity evaluation also loses worthwhile high events. The full-season Canadian camera check showed no clear error reduction. The adjusted mapping remains an offline comparison.
 3. Keep the anecdotal Patiala dates diagnostic only. The next useful benchmark should capture forecasts before sunset on consecutive Indian evenings, include ordinary and poor conditions, cover multiple locations, and compare the same fixed leads against consented human outcomes.
 4. Test both false alarms and misses. Use a time-based holdout and hold out whole locations where possible. Decide evaluation measures and thresholds before inspecting the final test results.
 5. Satellite inputs are only valid for a forecast if their acquisition and publication times precede the forecast cutoff. Historical or later observations can explain errors but cannot be passed into a past prediction.
@@ -59,7 +59,9 @@ Read [API and privacy instructions](api/README.md) and the [private feedback eva
 
 ## Recommended next work
 
-First check the [January camera transfer results and next tests](research/v0_7/TRANSFER.md). The one-shot overnight extension targets seven further airports. Look for the ignored local `saanjh-0.7/east.json` report under `local-data/` and check that no collector is running before resuming. For India, the [local collector](research/sky_study/README.md#collect-the-two-browser-scores) can capture the two browser scores each day. There is no recurring schedule or enrolled panel.
+Pause new model development. Start with [evidence on forecast errors](research/FORECAST_ERRORS.md) and [v0.8 results](research/v0_8/README.md). Investigate observation coverage, cloud placement and visibility before fitting anything else.
+
+First check the [January camera transfer results and next tests](research/v0_7/TRANSFER.md). The one-shot overnight extension targets seven further airports. Look for the ignored local `saanjh-0.7/east.json` report under `local-data/` and check that no collector is running before resuming. For India, the [local collector](research/sky_study/README.md#collect-the-two-browser-scores) can reproduce the live and retired comparison scores offline each day. There is no recurring schedule or enrolled panel.
 
 The most valuable next milestone is prospective Indian validation, not another fit to the small anecdotal set.
 

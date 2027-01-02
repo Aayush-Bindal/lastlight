@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { forecast } from '../../lastlight/model.mjs';
-import { experimentalScore } from '../../lastlight/experimental.mjs';
+import { experimentalScore } from '../v0_6/experimental.mjs';
 
 const cases = JSON.parse(readFileSync(0, 'utf8'));
 for (const {day, bearing, weather, standard, experimental} of cases) {

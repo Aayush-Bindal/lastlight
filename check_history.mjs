@@ -3,10 +3,9 @@ import { readFileSync } from 'node:fs';
 import { cityPages } from './tools/city_pages.mjs';
 import { spawnSync } from 'node:child_process';
 import { forecast, samplePoints, sunset } from './lastlight/model.mjs';
-import { experimentalScore } from './lastlight/experimental.mjs';
 import { fetchForecast, readCoordinate, searchLocations } from './lastlight/weather.mjs';
 import { personalOutlook, retainForecast } from './lastlight/feedback.mjs';
-import { experimentalSky, forecastConfidence, outingAdvice, standardSky } from './lastlight/outlook.mjs';
+import { forecastConfidence, outingAdvice, standardSky } from './lastlight/outlook.mjs';
 
 const fixtures = spawnSync('python', ['-B', '-c', `
 import json, random
@@ -87,21 +86,15 @@ function providerResponse(url, { broken, limited, heights = true, high } = {}) {
 }
 
 const full = await fetchForecast('2026-12-11', point, { fetchData: providerResponse, clock: fixedClock });
-const gfs = full.data.models.gfs_global;
 // Sunset 278 seconds into the hour used to turn 100% into 100.00000000000001%.
 const overcast = await fetchForecast('2027-01-02', point, {
   fetchData: url => providerResponse(url, { high: 100 }), clock: fixedClock,
 });
 assert.equal(overcast.time / 1000 % 3600, 278);
 assert.ok(overcast.data.models.gfs_global.every(cell => cell.high === 1));
-assert.ok(Number.isFinite(experimentalScore(overcast.data.models.gfs_global)));
 await assert.rejects(fetchForecast('2027-01-02', point, {
   fetchData: url => providerResponse(url, { high: 101 }), clock: fixedClock,
 }), /cloud_cover_high/);
-assert.ok(Number.isFinite(experimentalScore(gfs)));
-assert.equal(experimentalScore(gfs.slice(0, 6)), null);
-assert.equal(experimentalScore(undefined), null);
-assert.equal(experimentalScore([{ ...gfs[0], low: NaN }, ...gfs.slice(1)]), null);
 assert.equal(full.phases.length, 3);
 assert.equal(full.profile_points, 16);
 assert.equal(full.wide_models, 3);
@@ -153,10 +146,6 @@ const clear = { low: 0, mid: 0, high: 0, rh: 55, rain: 0 };
 assert.match(standardSky(bright), /High clouds.*bright/);
 assert.match(standardSky({ ...bright, reasons: [...bright.reasons, 'A cloud bank could hide the solar disk.'] }), /hide the sun.*still glow/);
 assert.match(standardSky({ reasons: ['Rain is forecast around sunset.'] }), /Rain/);
-assert.match(experimentalSky(Array(16).fill(clear)), /gold fading into blue/);
-assert.match(experimentalSky(gfs), /higher clouds.*gold or pink/);
-assert.match(experimentalSky(gfs.map(c => ({ ...c, low: .9 }))), /low cloud/);
-assert.match(experimentalSky([gfs[0], ...gfs.slice(1).map(c => ({ ...c, low: .8 }))]), /cut off/);
 function scene(...bright) {
   const models = {}, windows = {};
   bright.forEach((index, i) => {
@@ -250,6 +239,8 @@ const element = () => ({
   replaceChildren() { this.children = []; },
   addEventListener(type, handler) { this.listeners[type] = handler; },
 });
+assert.doesNotMatch(html, /compareModel|compareDetails|experimentalReading|v0\.6/);
+assert.doesNotMatch(readFileSync('lastlight/sw.js', 'utf8'), /experimental/);
 const elements = Object.fromEntries([...html.matchAll(/\bid="([^"]+)"/g)].map(m => [m[1], element()]));
 const ratings = { 0: element(), value: '' };
 elements.feedbackForm.elements = { namedItem: name => name === 'stars' ? ratings : null };
@@ -341,28 +332,11 @@ assert.deepEqual(buttons.map(button => button.textContent),
 elements.locationForm.listeners.submit(submit);
 await flush();
 assert.equal(calls, 4);
-assert.equal(elements.comparison.hidden, true);
 const mainScore = elements.score.textContent;
 assert.equal(elements.readingNotes.hidden, false);
-assert.equal(elements.experimentalReading.hidden, true);
-assert.equal(elements.compareDetails.hidden, false);
 assert.equal(elements.standardDetailScore.textContent, mainScore + '/100');
 assert.match(elements.standardMethod.textContent, /3 weather forecasts.*sunlight/);
 assert.match(elements.standardSky.textContent, /High clouds/);
-elements.compareDetails.listeners.click();
-assert.equal(elements.compareModel.checked, true);
-assert.equal(elements.experimentalReading.hidden, false);
-assert.equal(elements.experimentalDetailScore.textContent, elements.experimentValue.textContent);
-assert.match(elements.experimentalSky.textContent, /higher clouds/);
-assert.match(elements.experimentalMethod.textContent, /16 locations/);
-elements.compareModel.checked = false;
-elements.compareModel.listeners.change();
-assert.equal(elements.experimentalReading.hidden, true);
-elements.compareModel.checked = true;
-elements.compareModel.listeners.change();
-assert.equal(elements.comparison.hidden, false);
-assert.match(elements.experimentValue.textContent, /^\d+\/100$/);
-assert.equal(elements.score.textContent, mainScore);
 assert.equal(calls, 4);
 
 elements.locationQuery.value = 'My';
@@ -436,13 +410,24 @@ assert.equal(elements.locationHeading.textContent, 'Sunset in Patiala');
 elements.locationForm.listeners.submit(submit);
 await flush();
 assert.equal(elements.score.textContent, full.index);
-assert.equal(elements.experimentValue.textContent, Math.round(experimentalScore(gfs)) + '/100');
 assert.match(elements.details.textContent, /CAMS.*0\.300/);
 assert.match(elements.details.textContent, /GFS cloud profiles at sunset for 16 of 16/);
 assert.match(elements.details.textContent, /DWD ICON/);
 assert.match(elements.details.textContent, /Cloud position test/);
 assert.match(elements.details.textContent, /india-0\.5/);
-assert.ok(elements.details.textContent.includes('v0.4 on the same inputs ' + full.v04_index));
+assert.doesNotMatch(elements.details.textContent, /v0\.[12346]\b/);
+let forecastDownload;
+const previousCreateURL = URL.createObjectURL;
+const previousCreateElement = document.createElement;
+document.createElement = () => ({ click() {} });
+URL.createObjectURL = blob => { forecastDownload = blob; return 'blob:forecast'; };
+elements.saveForecast.listeners.click();
+URL.createObjectURL = previousCreateURL;
+document.createElement = previousCreateElement;
+const savedJSON = JSON.parse(await forecastDownload.text());
+assert.equal(savedJSON.version, 'india-0.5');
+assert.equal(savedJSON.index, full.index);
+assert.equal(savedJSON.experimental, undefined);
 assert.equal(calls, 8);
 elements.locationForm.listeners.submit(submit);
 await flush();
@@ -450,10 +435,8 @@ assert.equal(calls, 8);
 const savedPatiala = localStorage.getItem('lastlight-location');
 elements.help.open = true;
 elements.sampleMode.listeners.click();
-assert.equal(elements.comparison.hidden, true);
 assert.equal(elements.readingNotes.hidden, true);
 assert.equal(elements.weatherData.hidden, true);
-assert.equal(elements.experimentValue.textContent, '—');
 assert.equal(elements.favouriteToggle.hidden, true);
 assert.equal(elements.help.open, false);
 assert.equal(elements.locationPicker.hidden, true);
@@ -595,11 +578,6 @@ for(const [date,lead,expected,count] of [
  assert.match(elements.status.textContent,/Replay/);
  assert.match(elements.forecastMessage.textContent, /replay/);
  assert.equal(elements.confidenceReason.textContent, '');
- if (count === 1) {
-   assert.equal(elements.experimentalDetailScore.textContent, '—');
-   assert.match(elements.experimentalSky.textContent, /missing/);
-   assert.equal(elements.experimentalMethod.textContent, '');
- }
  assert.match(elements.feedbackTitle.textContent, /9 Dec/);
  assert.equal(elements.feedback.hidden, false);
  assert.equal(archivedCalls.length-before,count);

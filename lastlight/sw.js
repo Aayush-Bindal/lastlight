@@ -1,7 +1,6 @@
-const cacheName='saanjh-cloud-31';
+const cacheName='saanjh-cloud-32';
 const files=['./','./index.html','./app.webmanifest','./punjab.webp','./icon-192.png','./icon-512.png',
   './app.mjs','./model.mjs','./weather.mjs','./outlook.mjs','./feedback.mjs',
-  './experimental.mjs','./experimental-data.mjs',
   './sunset-in-delhi.html','./sunset-in-mumbai.html','./sunset-in-bengaluru.html'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(cacheName).then(c=>c.addAll(files))));
 self.addEventListener('activate',e=>e.waitUntil((async()=>{

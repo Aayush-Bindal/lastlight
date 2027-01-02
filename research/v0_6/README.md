@@ -2,7 +2,7 @@
 
 ## Browser comparison
 
-The website offers the [adjusted single-window index](../v0_7/HIGH_SCORES.md) alongside v0.5. This is a browser approximation using the full 16-point GFS cloud snapshot at sunset. It has no dedicated advice threshold. The comparisons below concern the original archived weather study.
+The retired website comparison used the [adjusted single-window index](../v0_7/HIGH_SCORES.md) alongside v0.5. This was a browser approximation using the full 16-point GFS cloud snapshot at sunset. It has no dedicated advice threshold. The comparisons below concern the original archived weather study.
 
 After reproducing this study and the high-score mappings, run the following from the repository root with the research Python environment. The first command checks the tracked artifact and compares the JavaScript predictions with Python. Use the second only when intentionally regenerating the model.
 
@@ -11,7 +11,7 @@ python -B -m research.v0_7.export_browser
 python -B -m research.v0_7.export_browser --write
 ```
 
-The exporter pins the mapping digest. It keeps numeric splits, leaf values and the percentile lookup for the browser. Only load a trusted local training bundle. If you update the export, bump the service worker cache, rebuild the standalone page, run the project checks and commit the two generated artifacts with the source. The deployed site needs no Python ML runtime.
+The exporter pins the mapping digest. It keeps numeric splits, leaf values and the percentile lookup for the browser. Only load a trusted local training bundle. Keep both JavaScript files in `research/v0_6/` for offline reproduction only. They are excluded from the website and standalone build. The deployed site needs no Python ML runtime.
 
 ## Original study
 

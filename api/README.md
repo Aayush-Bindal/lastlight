@@ -1,6 +1,6 @@
 # Ratings, photos and evaluation
 
-The website's optional v0.6 comparison is separate from the saved standard forecast. The private rating API and daily job continue to use the original live forecasts. The [on-demand research check](../research/v0_7/HIGH_SCORES.md#private-website-feedback) can reconstruct the experimental score from complete GFS snapshots. A rating does not indicate which score the visitor viewed.
+The website shows only v0.5. The former v0.6 comparison was never part of the saved standard forecast. The private rating API and daily job continue to use the original live forecasts. The [on-demand research check](../research/v0_7/HIGH_SCORES.md#private-website-feedback) can reconstruct the experimental score from complete GFS snapshots. Older ratings do not indicate whether the visitor viewed the comparison.
 
 Choose an evening to rate the sunset for that date and location. The form opens when sunset has passed and is available for dates you revisit. Fetch a live forecast before sunset if you want to pair it with your rating.
 
